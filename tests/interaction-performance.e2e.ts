@@ -38,7 +38,17 @@ test('manual cart interaction benchmark preserves every add and size change',asy
 
 test('revised voice benchmark commits only matching final speech',async({app,screen,browser})=>{
  let requests=0;const transcripts:string[]=[];
- await browser.addInitScript(()=>{class Recognition{lang='';continuous=false;interimResults=false;onresult:((event:unknown)=>void)|null=null;onend=null;onerror=null;start(){(window as unknown as {testRecognition:Recognition}).testRecognition=this;}stop(){}abort(){}};(window as unknown as {SpeechRecognition:typeof Recognition}).SpeechRecognition=Recognition;});
+ await browser.addInitScript(()=>{
+  class Recognition{
+   onresult:((event:unknown)=>void)|null=null;
+   start(){(window as unknown as {testRecognition:Recognition}).testRecognition=this;}
+   stop(){}
+   abort(){}
+  }
+  Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:Recognition});
+  Object.defineProperty(window,'SpeechSynthesisUtterance',{configurable:true,value:class{constructor(public text:string){}}});
+  Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{speak(){},cancel(){}}});
+ });
  await browser.route('https://cloudassets.starbucks.com/**',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'}));
  await browser.route('**/api/config',route=>route.fulfill({json:{liveAvailable:true,pricing:{available:false}}}));
  await browser.route('**/api/turn',async route=>{
