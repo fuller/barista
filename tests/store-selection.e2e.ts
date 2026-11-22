@@ -5,7 +5,7 @@ for(const width of [1440,390])test(`store location input accepts keyboard ZIP an
  await browser.setViewport({width,height:900});
  const queries:string[]=[];
  await browser.route('**/api/stores?*',route=>{queries.push(new URL(route.request.url).searchParams.get('q')??'');return route.fulfill({json:{stores:fixtureStores}});});
- await app.open('/');const input=screen.getByLabel('ZIP code or city');
+ await app.open('/');await chooseStore(screen,{browse:false,typing:false});await screen.getByRole('button',{name:'Change store'}).click();const input=screen.getByLabel('ZIP code or city');
  await expect(input).toBeVisible();
  const geometry=await input.boundingBox();
  expect(geometry?.width??0).toBeGreaterThanOrEqual(160);
@@ -19,23 +19,6 @@ for(const width of [1440,390])test(`store location input accepts keyboard ZIP an
  await app.screenshot(`store-location-input-${width}`);
 });
 
-test('fresh visit requires explicit store confirmation before manual, typed or voice ordering',async({app,screen,browser})=>{
- await browser.setViewport({width:1440,height:900});await installStoreFixture(browser);await app.open('/');
- await expect(screen.getByRole('heading',{name:'Choose your store'})).toBeVisible();
- await expect(screen.getByLabel('ZIP code or city')).toHaveValue('11201');
- await expect(screen.getByRole('region',{name:'Full menu'})).toHaveCount(0);
- await expect(screen.getByLabel('Tell us your order')).toHaveCount(0);
- await expect(screen.getByRole('button',{name:'Talk to barista'})).toHaveCount(0);
- await expect(screen.getByRole('button',{name:'Use this store'})).toBeDisabled();
- await screen.getByRole('button',{name:'Search stores'}).click();
- await expect(screen.getByText('104 Jay St · Brooklyn, NY 11201',{exact:true})).toBeVisible();
- await expect(screen.getByRole('region',{name:'Full menu'})).toHaveCount(0);
- await screen.getByRole('radio').first().click();await screen.getByRole('button',{name:'Use this store'}).click();
- await screen.getByRole('button',{name:'Browse menu',exact:true}).click();await expect(screen.getByRole('region',{name:'Full menu'})).toBeVisible();
- await expect(screen.getByRole('button',{name:'Change store',exact:true})).toBeVisible();
- await app.screenshot('selected-store-desktop');
-});
-
 test('search errors and empty results recover; latest city search wins',async({app,screen,browser})=>{
  let release:()=>void=()=>{};const held=new Promise<void>(resolve=>{release=resolve;});
  await browser.route('**/api/stores?*',async route=>{
@@ -45,7 +28,7 @@ test('search errors and empty results recover; latest city search wins',async({a
   if(q==='old'){await held;try{await route.fulfill({json:{stores:[fixtureStores[0]]}});}catch{}return;}
   return route.fulfill({json:{stores:[fixtureStores[1]]}});
  });
- await app.open('/');const input=screen.getByLabel('ZIP code or city'),search=screen.getByRole('button',{name:'Search stores'});
+ await app.open('/');await chooseStore(screen,{browse:false,typing:false});await screen.getByRole('button',{name:'Change store'}).click();const input=screen.getByLabel('ZIP code or city'),search=screen.getByRole('button',{name:'Search stores'});
  await input.fill('fail');await search.click();await expect(screen.getByRole('alert')).toHaveText('Store search is unavailable. Try again.');
  await input.fill('empty');await search.click();await expect(screen.getByText('No stores found. Try another ZIP code or city.',{exact:true})).toBeVisible();
  await input.fill('old');await search.click();await expect(screen.getByText('Finding stores…',{exact:true})).toBeVisible();

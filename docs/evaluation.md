@@ -1,6 +1,6 @@
 # Evaluation
 
-Four authored corpora exercise full-menu identity, size, quantity, literal requests, prior history and atomic clarification:
+Five authored corpora exercise full-menu identity, size, quantity, literal requests, prior history and atomic clarification:
 
 | Corpus | Cases | Role |
 | --- | ---: | --- |
@@ -8,6 +8,7 @@ Four authored corpora exercise full-menu identity, size, quantity, literal reque
 | `evals/menu-selection-holdout.json` | 12 | Consumed holdout regression |
 | `evals/menu-single-copy-regression.json` | 12 | Targeted quantity regression |
 | `evals/menu-cart-context-regression.json` | 10 | Authored large-cart development regression |
+| `evals/menu-singleton-modifier-regression.json` | 4 | Bare modifier follow-ups and ambiguous targets |
 
 The holdout has been inspected and must not be described as blind. These small corpora do not establish general model accuracy, physical voice accuracy, recipe correctness, pricing or real fulfillment.
 
@@ -18,6 +19,7 @@ npm run eval:menu
 npm run eval:menu -- --live --profile lean-v10 --split dev --max-requests 160 --output work/new-dev.json
 npm run eval:menu -- --live --profile lean-v10 --corpus evals/menu-single-copy-regression.json --max-requests 160 --output work/new-target.json
 npm run eval:menu -- --live --profile lean-v10 --corpus evals/menu-cart-context-regression.json --max-requests 160 --output work/new-cart.json
+npm run eval:menu -- --live --profile lean-v10 --corpus evals/menu-singleton-modifier-regression.json --max-requests 30 --output work/new-modifiers.json
 npm run eval:menu -- --live --profile lean-v10 --split holdout --max-requests 160 --output work/new-holdout.json
 npm run benchmark:menu -- --live --profile lean-v10 --control-profile lean-v9 --max-requests 250 --scheduling guarded-overlap --control-scheduling guarded-overlap --output work/new-latency.json
 node scripts/compare-menu-evals.mjs baseline.json candidate.json

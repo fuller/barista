@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "menuVersion": "starbucks-menu-b06e76b0e1761aef",
+  "evidenceClass": "targeted-development-regression",
+  "cases": [
+    {
+      "id": "singleton-extra-foam",
+      "split": "dev",
+      "text": "extra foam",
+      "seedCommands": [
+        {
+          "type": "add-menu",
+          "identity": "407:Hot",
+          "size": "Grande",
+          "quantity": 2,
+          "instructions": [
+            "Oat milk, please"
+          ]
+        }
+      ],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "407:Hot",
+            "size": "Grande",
+            "quantity": 2,
+            "instructionIncludes": [
+              "Oat milk, please",
+              "extra foam"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "update-menu"
+        ]
+      },
+      "tags": [
+        "singleton-modifier",
+        "regression"
+      ]
+    },
+    {
+      "id": "singleton-half-milk",
+      "split": "dev",
+      "text": "half the milk",
+      "seedCommands": [
+        {
+          "type": "add-menu",
+          "identity": "407:Hot",
+          "size": "Grande",
+          "quantity": 2,
+          "instructions": [
+            "Oat milk, please"
+          ]
+        }
+      ],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "407:Hot",
+            "size": "Grande",
+            "quantity": 2,
+            "instructionIncludes": [
+              "Oat milk, please",
+              "half the milk"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "update-menu"
+        ]
+      },
+      "tags": [
+        "singleton-modifier",
+        "regression"
+      ]
+    },
+    {
+      "id": "singleton-extra-shot",
+      "split": "dev",
+      "text": "add an extra shot",
+      "seedCommands": [
+        {
+          "type": "add-menu",
+          "identity": "407:Hot",
+          "size": "Grande",
+          "quantity": 2,
+          "instructions": [
+            "Oat milk, please"
+          ]
+        }
+      ],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "407:Hot",
+            "size": "Grande",
+            "quantity": 2,
+            "instructionIncludes": [
+              "Oat milk, please",
+              "add an extra shot"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "update-menu"
+        ]
+      },
+      "tags": [
+        "singleton-modifier",
+        "regression"
+      ]
+    },
+    {
+      "id": "multi-line-extra-foam-needs-target",
+      "split": "dev",
+      "text": "extra foam",
+      "seedCommands": [
+        {
+          "type": "add-menu",
+          "identity": "407:Hot",
+          "size": "Grande",
+          "quantity": 2,
+          "instructions": [
+            "Oat milk, please"
+          ]
+        },
+        {
+          "type": "add-menu",
+          "identity": "406:Hot",
+          "size": "Tall",
+          "quantity": 1,
+          "instructions": [
+            "Keep the lid on"
+          ]
+        }
+      ],
+      "expected": {
+        "outcome": "clarify",
+        "items": [
+          {
+            "identity": "407:Hot",
+            "size": "Grande",
+            "quantity": 2,
+            "instructionIncludes": [
+              "Oat milk, please"
+            ],
+            "instructionExcludes": [
+              "extra foam"
+            ]
+          },
+          {
+            "identity": "406:Hot",
+            "size": "Tall",
+            "quantity": 1,
+            "instructionIncludes": [
+              "Keep the lid on"
+            ],
+            "instructionExcludes": [
+              "extra foam"
+            ]
+          }
+        ],
+        "expectedCommandTypes": []
+      },
+      "tags": [
+        "singleton-modifier",
+        "regression",
+        "ambiguous-target"
+      ]
+    }
+  ]
+}

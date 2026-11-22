@@ -180,6 +180,14 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
                         questions.sizeRequested.instructions += ' Serving ounces, package weight and package contents such as 12-count are also sizes. Use the final explicitly corrected size; superseded earlier sizes are not conflicting.';
                         questions.quantityRequested.instructions += ' Preserve means no copy change, including milk/ice/caffeine-only changes. Use the final explicit count correction; earlier superseded counts are not conflicting.';
                     }
+                    if (all.length === 1 && draft.menuItems?.length === 1) {
+                        state.implicitModifierTargetId = all[0].id;
+                        const bareModifier = 'An unaddressed ingredient customization such as "extra foam", "half the milk", or "add an extra shot" targets the only existing menu line, state.implicitModifierTargetId. This applies only to an ingredient edit without an explicit item target or a new menu product.';
+                        questions.coverage.instructions += ' ' + bareModifier + ' Choose complete for this one edit.';
+                        questions.action.instructions += ' ' + bareModifier + ' Choose update and keep the ingredient wording verbatim.';
+                        questions.target.instructions += ' ' + bareModifier + ' Choose the ID in state.implicitModifierTargetId.';
+                        questions.targetScope.instructions += ' ' + bareModifier + ' Choose item scope.';
+                    }
                     const singleAddEligible = ['lean-v9', 'lean-v10'].includes(questionProfile) && extracted.clauses.length === 1 && !/\b(?:short|tall|grande|venti|trenta|trenti|ounces?|oz|pounds?|lbs?|grams?|kilograms?|kg)\b/i.test(clause.text) && beverageSchedulingHint({ text: clause.text, clauseIndex, initiallyEmpty: order.items.length + (order.menuItems?.length ?? 0) === 0, draftEmpty: all.length === 0, requests: transport.attemptsUsed, remainingClauses: 1 }) !== null;
                     if (singleAddEligible)
                         questions.singleAddQuantity = choice('Optional ADD shortcut: is the final LINE-COPY outcome confidently one copy? single covers all noun-only additions, articles a/an and explicit final absolute one. Package pounds/ounces/12-count contents, ingredient amounts/pumps, ordinal positions and cart totals do not count item copies. Explicit self-correction uses the final count. detail for every non-ADD action, other numeric counts, relative counts such as one more, one of each, conflicting or unresolved copy instructions. Never guess; uncertainty uses detail.', { single: 'ADD with confidently one final line copy, whether implicit default, article a/an or explicit final one.', detail: 'Non-ADD, or ADD requiring selected-product quantity detail because copies are other than one, relative, conflicting or unresolved.' });

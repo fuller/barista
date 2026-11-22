@@ -1,8 +1,16 @@
 import {useEffect,useRef,useState} from 'react';
 export type Store={storeId:string;source:'starbucks';sourceStoreNumber:string;name:string;address:{lines:string[];city:string;region:string;postalCode:string;countryCode:string};coordinates:{latitude:number;longitude:number};selectionToken:string};
+export const defaultStoreZip='11201';
+export async function searchStores(params:URLSearchParams,signal:AbortSignal):Promise<Store[]>{
+ const response=await fetch('/api/stores?'+params,{signal});
+ if(!response.ok)throw new Error('Store search is unavailable. Try again.');
+ const data=await response.json();
+ if(!Array.isArray(data.stores))throw new Error('Store search is unavailable. Try again.');
+ return data.stores;
+}
 export function storeAddress(store:Store){const lines=store.address.lines.filter(Boolean);return (lines.length?lines:[[store.address.city,store.address.region,store.address.postalCode].filter(Boolean).join(', ')]).join(' · ');}
-export function StorePicker({onConfirm,onCancel}:{onConfirm:(store:Store)=>void;onCancel?:()=>void}){
- const [query,setQuery]=useState('11201'),[stores,setStores]=useState<Store[]>([]),[selected,setSelected]=useState(''),[phase,setPhase]=useState<'idle'|'locating'|'searching'>('idle'),[searched,setSearched]=useState(false),[error,setError]=useState('');
+export function StorePicker({onConfirm,onCancel,initialError=''}:{onConfirm:(store:Store)=>void;onCancel?:()=>void;initialError?:string}){
+ const [query,setQuery]=useState(defaultStoreZip),[stores,setStores]=useState<Store[]>([]),[selected,setSelected]=useState(''),[phase,setPhase]=useState<'idle'|'locating'|'searching'>('idle'),[searched,setSearched]=useState(false),[error,setError]=useState(initialError);
  const controller=useRef<AbortController|null>(null),heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{heading.current?.focus();return()=>controller.current?.abort();},[]);
  function beginSearch(phase:'locating'|'searching'){
@@ -12,10 +20,8 @@ export function StorePicker({onConfirm,onCancel}:{onConfirm:(store:Store)=>void;
  async function search(params=new URLSearchParams({q:query.trim()}),current=beginSearch('searching')){
   if(current.signal.aborted)return;setPhase('searching');
   try{
-   const response=await fetch('/api/stores?'+params,{signal:current.signal});
-   if(!response.ok)throw new Error('Store search is unavailable. Try again.');
-   const data=await response.json();if(!Array.isArray(data.stores))throw new Error('Store search is unavailable. Try again.');
-   if(current.signal.aborted)return;setStores(data.stores);setSearched(true);
+   const results=await searchStores(params,current.signal);
+   if(current.signal.aborted)return;setStores(results);setSearched(true);
   }catch(reason){if(!current.signal.aborted)setError(reason instanceof Error?reason.message:'Store search is unavailable. Try again.');}
   finally{if(!current.signal.aborted)setPhase('idle');}
  }

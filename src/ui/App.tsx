@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import type {Drink,IngredientPath} from '../contracts';
-import {StorePicker,storeAddress} from './StorePicker';
+import {StorePicker,defaultStoreZip,searchStores,storeAddress} from './StorePicker';
 import type {Store} from './StorePicker';
 import {VoicePreview} from './VoicePreview';
 import {MenuView} from './MenuView';
@@ -21,7 +21,8 @@ export default function App(){
  const catalog=useCatalog(),menuDirectory=useMenuDirectory();
  const [menuOpen,setMenuOpen]=useState(false),[typing,setTyping]=useState(false),[text,setText]=useState('');
  const menuTrigger=useRef<HTMLButtonElement>(null),textInput=useRef<HTMLInputElement>(null);
- const [store,setStore]=useState<Store|null>(null),[choosingStore,setChoosingStore]=useState(true);
+ const [store,setStore]=useState<Store|null>(null),[choosingStore,setChoosingStore]=useState(false),[storeError,setStoreError]=useState('');
+ const defaultStoreRequest=useRef<AbortController|null>(null);
  const activeStore=choosingStore?null:store;
  const [configReady,setConfigReady]=useState(false);
  const [connectionAttempt,setConnectionAttempt]=useState(0),[connectionError,setConnectionError]=useState('');
@@ -29,8 +30,9 @@ export default function App(){
  const workflow=useOrdering({ready:configReady,available:config.liveAvailable,error:connectionError});
  const {order,change,pending,messages,error,busy,listening,voiceSupported,replies,metrics,interim,preparing,preview,localTiming,commit,cancel,cancelQuestion,setReplies,setError,conversation,speaking,startConversation,endConversation}=workflow;
  const liveReady=configReady&&config.liveAvailable&&Boolean(activeStore);
- function confirmStore(next:Store){workflow.changeStore(next.storeId);setStore(next);setChoosingStore(false);}
- function changeStore(){workflow.changeStore(null);setChoosingStore(true);setMenuOpen(false);}
+ const setOrderingStore=workflow.changeStore;
+ const confirmStore=useCallback((next:Store)=>{setOrderingStore(next.storeId);setStore(next);setChoosingStore(false);},[setOrderingStore]);
+ function changeStore(){defaultStoreRequest.current?.abort();setOrderingStore(null);setStoreError('');setChoosingStore(true);setMenuOpen(false);}
  function selectProduct(identity:string,size:string|null){if(!activeStore){setError('Choose a store before ordering.');return false;}setError('');return commit([{type:'add-menu',identity,size}]);}
  function startNewOrder(){workflow.newOrder(catalog.data?.version??defaultCatalogService.version);}
  function submit(value:string){if(workflow.submit(value))setText('');}
@@ -38,6 +40,24 @@ export default function App(){
  function openMenu(){if(conversation)endConversation();setMenuOpen(true);}
  const closeMenu=useCallback(()=>{setMenuOpen(false);menuTrigger.current?.focus();},[]);
  useEffect(()=>{if(typing)textInput.current?.focus();},[typing]);
+ useEffect(()=>{
+  const controller=new AbortController();
+  defaultStoreRequest.current=controller;
+  const start=window.setTimeout(async()=>{
+   try{
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(8000)]);
+    const [first]=await searchStores(new URLSearchParams({q:defaultStoreZip}),signal);
+    if(signal.aborted)throw signal.reason;
+    if(!first?.storeId||!first.selectionToken)throw new Error('No default store');
+    confirmStore(first);
+   }catch{
+    if(controller.signal.aborted)return;
+    setStoreError('Could not load the default store. Search to choose a store.');
+    setChoosingStore(true);
+   }
+  },0);
+  return()=>{window.clearTimeout(start);controller.abort();};
+ },[confirmStore]);
  useEffect(()=>{
   const controller=new AbortController();let timedOut=false;
   setConfigReady(false);setConnectionError('');
@@ -66,7 +86,7 @@ export default function App(){
  const lastAnswer=messages.slice(lastUserIndex+1).filter(message=>message.role==='assistant').at(-1)?.text;
  const voiceState=speaking?'Your barista is speaking…':busy?'Getting that ready…':listening?'Listening. What can I get you?':conversation?'Just a moment…':voiceSupported?'One tap. Order naturally, then keep the conversation going.':'Voice isn’t available in this browser. You can type your order.';
  return <div className="page"><header><a className="brand" href="/" aria-label="barista home">barista<span className="brand-dot">.</span></a><span className="simulation">A little practice café</span></header><main>
-  {choosingStore?<StorePicker onConfirm={confirmStore} onCancel={store?()=>confirmStore(store):undefined}/>:<>
+  {choosingStore?<StorePicker onConfirm={confirmStore} onCancel={store?()=>confirmStore(store):undefined} initialError={storeError}/>:!store?<div className="counter-location"><span role="status">Loading your store…</span><button type="button" onClick={changeStore}>Change store</button></div>:<>
    <div className="counter-location"><span>{store?.name}<span className="location-detail"> · {store?[store.address.city,store.address.region].filter(Boolean).join(', '):''}</span></span><button type="button" onClick={changeStore}>Change store</button></div>
    <div className="counter-layout"><section className="counter-conversation" aria-label="Order conversation">
     <CafeScene state={speaking?'speaking':busy?'preparing':listening?'listening':hasItems?'ready':'idle'}/>

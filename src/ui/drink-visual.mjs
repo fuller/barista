@@ -1,3 +1,5 @@
+import { drinkVisualRequests } from './drink-visual-requests.mjs';
+
 const families = [
   ['blended', /frappuccino|blended/],
   ['cappuccino', /cappuccino/],
@@ -13,21 +15,30 @@ const families = [
   ['coffee', /brewed coffee|coffee traveler|pike place|\broast\b/],
 ];
 
-const palette = {
+export const drinkPalette = {
   espresso: ['Espresso', '#623622'],
+  water: ['Water', '#b27d56'],
+  coffee: ['Coffee', '#814627'],
+  tea: ['Tea', '#c08755'],
+  chai: ['Chai', '#bd804c'],
+  matcha: ['Matcha', '#819451'],
+  chocolate: ['Chocolate', '#995a43'],
+  blended: ['Blended drink', '#be927a'],
   milk: ['Milk', '#e7bc8d'],
   foam: ['Foam', '#fff0d6'],
   coldFoam: ['Cold foam', '#fff1de'],
-  water: ['Water', '#b27d56'],
-  coffee: ['Coffee', '#814627'],
-  chocolate: ['Chocolate', '#995a43'],
-  matcha: ['Matcha', '#819451'],
-  chai: ['Chai', '#bd804c'],
-  tea: ['Tea', '#c08755'],
-  blended: ['Blended drink', '#be927a'],
 };
 
 const espressoFamilies = new Set(['latte', 'cappuccino', 'flat-white', 'americano', 'espresso']);
+
+const familyCapacities = {
+  cappuccino: 82,
+  espresso: 40,
+  coffee: 72,
+  'cold-brew': 72,
+  chocolate: 108,
+  blended: 72,
+};
 
 export function drinkVisual(item, product) {
   const structured = 'productId' in item;
@@ -40,20 +51,28 @@ export function drinkVisual(item, product) {
     : structured && item.temperature === 'blended' ? 'blended'
     : families.find(([, pattern]) => pattern.test(name))?.[0] ?? 'beverage';
   const iced = structured ? item.temperature === 'iced' : form === 'iced' && !food && !packaged;
-  const milk = structured ? item.milk !== 'none' && item.milkAmount !== 'none'
-    : ['latte', 'cappuccino', 'flat-white', 'matcha', 'chai', 'chocolate'].includes(family)
-      || (family === 'tea' && name.includes('latte'));
-  const hasEspresso = structured ? item.shots > 0 : espressoFamilies.has(family) || (family === 'chocolate' && name.includes('mocha'));
-  const foam = structured ? item.milkFoam : family === 'cappuccino' ? 'extra' : 'regular';
+  const requests = structured || food || packaged ? {} : drinkVisualRequests(item.instructions);
+  const baselineMilk = ['latte', 'cappuccino', 'flat-white', 'matcha', 'chai', 'chocolate'].includes(family)
+    || (family === 'tea' && name.includes('latte'));
+  const capacity = family === 'latte' || family === 'flat-white' ? (iced ? 72 : 82)
+    : family === 'tea' ? (baselineMilk ? 84 : 72)
+    : familyCapacities[family] ?? 84;
+  const milkAmount = structured ? item.milkAmount : requests.milk;
+  const milk = milkAmount !== 'none' && (structured ? item.milk !== 'none' : Boolean(milkAmount || baselineMilk));
+  const baselineShots = espressoFamilies.has(family) || (family === 'chocolate' && name.includes('mocha')) ? 2 : 0;
+  const shots = structured ? item.shots : requests.shots?.total ?? baselineShots + (requests.shots?.delta ?? 0);
+  const baselineFoam = family === 'cappuccino' ? 'extra' : 'regular';
+  const foam = structured ? item.milkFoam : requests.foam ?? baselineFoam;
+  const coldFoam = structured ? item.coldFoam?.id !== 'none' && item.coldFoam?.amount : requests.coldFoam;
   const layers = [];
   const add = (kind, height) => {
-    const [label, color] = palette[kind];
+    const [label, color] = drinkPalette[kind];
     layers.push({ kind, label, color, height });
   };
 
-  if (hasEspresso) {
+  if (shots > 0) {
     const baseHeight = family === 'espresso' ? 24 : 18;
-    const additionalHeight = structured ? 5 * Math.min(item.shots - 1, 4) : 6;
+    const additionalHeight = structured ? 5 * Math.min(shots - 1, 4) : 6 * Math.min(shots - 1, 4);
     add('espresso', baseHeight + additionalHeight);
   }
   if (family === 'americano' && (!structured || item.water !== 'none')) add('water', 55);
@@ -62,22 +81,22 @@ export function drinkVisual(item, product) {
     add(family, milk && family !== 'blended' ? 36 : 72);
   }
   if (milk && family !== 'blended') {
-    const defaultHeight = foam === 'extra' && !iced ? 32 : 48;
-    const milkHeight = item.milkAmount === 'light' ? 20 : item.milkAmount === 'extra' ? 62 : defaultHeight;
+    const defaultHeight = (structured ? foam : baselineFoam) === 'extra' && !iced ? 32 : 48;
+    const milkHeight = milkAmount === 'light' ? 20 : milkAmount === 'extra' ? 62 : defaultHeight;
     add('milk', milkHeight);
   }
-  if (milk && !iced && espressoFamilies.has(family) && foam !== 'none') {
+  if (!iced && foam !== 'none' && ((milk && espressoFamilies.has(family)) || requests.foam)) {
     add('foam', foam === 'extra' ? 26 : foam === 'light' ? 5 : 10);
   }
-  if (structured && item.coldFoam?.id !== 'none' && item.coldFoam?.amount && item.coldFoam.amount !== 'none') {
-    add('coldFoam', item.coldFoam.amount === 'extra' ? 24 : item.coldFoam.amount === 'light' ? 8 : 15);
+  if (coldFoam && coldFoam !== 'none') {
+    add('coldFoam', coldFoam === 'extra' ? 24 : coldFoam === 'light' ? 8 : 15);
   }
   const whip = structured ? Boolean(item.whip || item.toppings?.some(topping => topping.id === 'whipped-cream' && topping.amount !== 'none'))
     : ['blended', 'chocolate'].includes(family) && /mocha|hot chocolate/.test(name);
   const baselineIce = name.includes('nitro') ? 'none' : 'regular';
   return {
-    family, iced, layers, whip,
-    ice: iced && family !== 'blended' ? structured ? item.ice : baselineIce : 'none',
+    family, iced, layers, whip, capacity,
+    ice: iced && family !== 'blended' ? structured ? item.ice : requests.ice ?? baselineIce : 'none',
     size: String((structured && item.cupSize !== 'standard' ? item.cupSize : null) ?? item.size ?? product?.defaultSize?.displayName ?? '').toLowerCase(),
   };
 }

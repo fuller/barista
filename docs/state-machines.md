@@ -4,7 +4,7 @@ The client uses XState 5 and `@xstate/react`. The executable definitions are [or
 
 ## Ownership
 
-The ordering actor gates input on an explicit store selection and owns the committed cart, pending clarification, conversation, errors, metrics, draft transcript and preview. React subscribes through [use-ordering.ts](../src/ui/use-ordering.ts); loading and listening indicators come from machine tags. React keeps input text, connection fetching, media-query/dialog state, and DOM refs.
+The ordering actor gates input on a resolved store (automatic default or manual selection) and owns the committed cart, pending clarification, conversation, errors, metrics, draft transcript and preview. React subscribes through [use-ordering.ts](../src/ui/use-ordering.ts); loading and listening indicators come from machine tags. React keeps input text, connection fetching, media-query/dialog state, and DOM refs.
 
 The root callback actor creates the native speech input/output and preparation machine. Its cleanup disposes those resources, clears timers, cancels owned work and invalidates timing. Each final submission runs in a promise actor: leaving `submitting` aborts its transport and ignores late completion. Manual edits, new microphone sessions and replacement submissions invalidate old work.
 

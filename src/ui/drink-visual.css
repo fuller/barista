@@ -27,7 +27,7 @@
 }
 
 .drink-visual-layer {
-  transition: transform 220ms ease, opacity 150ms ease;
+  transition: transform 480ms cubic-bezier(.22,1,.36,1), opacity 360ms ease;
 }
 
 .drink-visual-key {
@@ -42,3 +42,16 @@
   .drink-visual svg,
   .drink-visual-layer { transition: none; }
 }
+
+.drink-visual-fluid { transform-origin: 0 0; transition: transform 480ms cubic-bezier(.22,1,.36,1); animation: drink-fill 620ms cubic-bezier(.22,1,.36,1) backwards; }
+.drink-layer-surface { transition: transform 480ms cubic-bezier(.22,1,.36,1); }
+.drink-pour { opacity: 0; transform-origin: 75px 2px; animation: drink-pour 560ms ease-in-out backwards; }
+.drink-top-surface { animation: drink-surface 300ms ease backwards; }
+@keyframes drink-fill { from { transform: scaleY(0); } }
+@keyframes drink-pour { 0% { opacity: 0; transform: scaleY(0); } 22%,65% { opacity: .85; transform: scaleY(1); } 100% { opacity: 0; transform: scaleY(1); } }
+@keyframes drink-surface { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+ .drink-visual *, .drink-visual svg { animation: none !important; transition: none !important; }
+ .drink-pours { display: none; }
+}
+.drink-visual-layer[data-layer-active="false"] .drink-visual-fluid { animation: none; }

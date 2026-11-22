@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import type {Order} from '../../src/contracts';
+import {chooseStore} from '../../tests/store-fixture';
 
 type Expected={identity:string;size:string|null;quantity:number;instructions:string[]};
 type SafeTurn={status:number;totalRequests:number|null;extractionRequests:number|null;decisionRequests:number|null;cacheHits:number|null;finalToResponseMs?:number|null};
@@ -82,7 +83,7 @@ test('real OpenRouter accuracy and latency with synthetic recognition, cold warm
   const config=await(await configResponse).json() as {liveAvailable?:boolean;model?:string;provider?:string};
   expect(config.liveAvailable).toBe(true);model=typeof config.model==='string'?config.model:'';provider=typeof config.provider==='string'?config.provider:'';
   const initialBudget=await budget();expect(initialBudget.maxRequests).toBe(providerBudget);await browser.evaluate(max=>(window as unknown as {liveVoice:Harness}).liveVoice.maxRequests=max,providerBudget);expect(initialBudget.serverRequests??initialBudget.requestCount).toBe(0);providerStart=initialBudget.requestCount;
-  await screen.getByRole('button',{name:'Search stores',exact:true}).click();await screen.getByRole('radio').first().click();await screen.getByRole('button',{name:'Use this store',exact:true}).click();
+  await chooseStore(screen,{browse:false,typing:false});
   await screen.getByText('Conversation settings & details',{exact:true}).click();
   await screen.getByRole('checkbox',{name:'Spoken replies',exact:true}).uncheck();
   for(const c of cases){

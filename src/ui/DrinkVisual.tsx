@@ -1,7 +1,7 @@
-import { memo, useId } from 'react';
+import { memo, useId, useLayoutEffect, useRef } from 'react';
 import type { Drink, MenuLine } from '../contracts';
 import type { MenuDirectoryProduct } from '../catalog/menu-directory-contracts';
-import { drinkVisual } from './drink-visual.mjs';
+import { drinkPalette, drinkVisual } from './drink-visual.mjs';
 import './drink-visual.css';
 
 type Props = { item: Drink | MenuLine; product?: MenuDirectoryProduct; compact?: boolean };
@@ -12,6 +12,23 @@ const cubes = [
   [53, 36, -12], [80, 43, 18], [58, 62, 8], [84, 69, -13], [69, 84, 18],
 ];
 
+function IngredientPour({kind,height,top,color,stage}:{kind:string;height:number;top:number;color:string;stage:number}) {
+  const path=useRef<SVGPathElement>(null);
+  const initial=useRef({height,stage});
+  const previous=useRef(height);
+  useLayoutEffect(()=>{
+    const before=previous.current;
+    previous.current=height;
+    const node=path.current;
+    if(!node||height===before)return;
+    node.getAnimations().forEach(animation=>animation.cancel());
+    if(height<before||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const animation=node.animate([{opacity:0,transform:'scaleY(0)'},{opacity:.85,transform:'scaleY(1)',offset:.22},{opacity:.85,transform:'scaleY(1)',offset:.65},{opacity:0,transform:'scaleY(1)'}],{duration:560,easing:'ease-in-out'});
+    return()=>animation.cancel();
+  },[height]);
+  return <path ref={path} data-pour-ingredient={kind} className="drink-pour" d={`M75 2V${Math.max(24,top)}`} stroke={color} strokeWidth="5" strokeLinecap="round" style={{animationDelay:`${initial.current.stage*180}ms`,animationName:initial.current.height?'drink-pour':'none'}}/>;
+}
+
 export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = false }: Props) {
   const clip = useId();
   const shine = useId();
@@ -20,15 +37,18 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
   const tall = iced || family === 'blended';
   const outline = tall ? glass : mug;
   const iceCount = ice === 'extra' ? 5 : ice === 'regular' ? 3 : ice === 'light' ? 1 : 0;
-  const liquidHeight = layers.reduce((total, layer) => total + layer.height, 0);
   const displayHeight = family === 'espresso' ? 35 : tall ? 85 : 72;
-  const liquidScale = liquidHeight ? displayHeight / Math.max(liquidHeight, 64) : 1;
+  const liquidScale = displayHeight / visual.capacity;
+  const levels = new Map(layers.map(layer => [layer.kind, layer.height]));
   let bottom = 114;
-  const parts = layers.map(layer => {
-    const height = layer.height * liquidScale;
-    bottom -= height;
-    return { ...layer, top: bottom, displayHeight: height };
+  const parts = Object.entries(drinkPalette).map(([kind, [label, color]]) => {
+    const height = levels.get(kind) ?? 0;
+    const displayHeight = height * liquidScale;
+    const part = {kind, label, color, height, bottom, top: bottom - displayHeight, displayHeight};
+    bottom -= displayHeight;
+    return part;
   });
+  const activeParts = parts.filter(layer => layer.height > 0);
   const visualKey = [family, size, iced, ice, whip, ...layers.map(layer => `${layer.kind}:${layer.height}`)].join("/");
   const key = [...layers.map(layer => layer.label), ...(iceCount ? ['Ice'] : []), ...(whip ? ['Whip'] : [])];
 
@@ -69,11 +89,16 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
               </g>
             )}
             <path d={outline} fill={tall ? '#e7dcc6' : '#f0d5ac'} />
+            <g className="drink-pours">
+              {parts.map(layer => <IngredientPour key={layer.kind} kind={layer.kind} height={layer.height} top={layer.top} color={layer.color} stage={Math.max(0, activeParts.findIndex(active => active.kind === layer.kind))}/>)}
+            </g>
             <g clipPath={`url(#${clip})`}>
               {parts.map(layer => (
-                <g className="drink-visual-layer" key={layer.kind} data-layer={layer.kind} data-layer-height={layer.height} style={{ transform: `translateY(${layer.top}px)` }}>
-                  <rect x="30" width="94" height={layer.displayHeight + 0.5} fill={layer.color} />
-                  <path d="M33 2Q52 -1 74 1T121 1" fill="none" stroke="#fff3da" strokeOpacity=".48" strokeWidth="1.3" />
+                <g className="drink-visual-layer" key={layer.kind} data-layer={layer.kind} data-layer-height={layer.height} data-layer-active={layer.height > 0} style={{transform: `translateY(${layer.bottom}px)`, opacity: layer.height ? 1 : 0}}>
+                  <g className="drink-visual-fluid" style={{transform: `scaleY(${layer.displayHeight})`, animationDelay: `${Math.max(0, activeParts.findIndex(active => active.kind === layer.kind)) * 180}ms`}}>
+                    <rect x="30" y="-1" width="94" height="1.01" fill={layer.color}/>
+                  </g>
+                  <path className="drink-layer-surface" d="M33 0Q52 -2 74 0T121 0" style={{transform: `translateY(${-layer.displayHeight}px)`}} fill="none" stroke="#fff3da" strokeOpacity=".48" strokeWidth="1.3"/>
                 </g>
               ))}
               {!!iceCount && cubes.slice(0, iceCount).map(([x, y, angle]) => (
@@ -86,7 +111,7 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
               <path d={tall ? 'M51 33L60 103M109 44L103 97' : 'M42 43L47 83M110 55L106 89'} fill="none" stroke="#fff5dc" strokeWidth="2.4" strokeLinecap="round" opacity=".52" />
             </g>
             <path d={outline} fill="none" stroke="#744b36" strokeWidth="1.7" strokeLinejoin="round" />
-            <path d={tall ? 'M43 24Q79 19 116 24Q82 31 43 24Z' : 'M34 36Q76 27 119 36Q80 46 34 36Z'} fill={parts.at(-1)?.color ?? '#ebd4b3'} fillOpacity={tall ? '.4' : '.86'} stroke="#84583e" strokeWidth="1.3" />
+            <path d={tall ? 'M43 24Q79 19 116 24Q82 31 43 24Z' : 'M34 36Q76 27 119 36Q80 46 34 36Z'} className="drink-top-surface" style={{animationDelay: `${activeParts.length * 180}ms`}} fill={layers.at(-1)?.color ?? '#ebd4b3'} fillOpacity={tall ? '.4' : '.86'} stroke="#84583e" strokeWidth="1.3" />
             {whip && <path data-layer="whip" d={tall
               ? 'M52 23Q52 17 63 17Q60 12 73 12Q70 8 85 5Q90 8 83 12Q99 11 97 17Q107 16 108 23Q78 28 52 23Z'
               : 'M43 36Q43 29 58 28Q56 23 69 23Q66 17 84 14Q90 17 83 22Q101 21 99 28Q109 27 112 35Q79 44 43 36Z'}

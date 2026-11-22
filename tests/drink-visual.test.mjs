@@ -3,7 +3,7 @@ import test from 'node:test';
 import { drinkVisual } from '../src/ui/drink-visual.mjs';
 
 const menu = (name, formCode, knownProductId, productType = 'Beverage') => ({
-  item: { identity: `123:${formCode}`, name, size: 'grande', instructions: ['no milk', 'extra ice'] },
+  item: { identity: `123:${formCode}`, name, size: 'grande', instructions: [] },
   product: { name, formCode, knownProductId, productType },
 });
 
@@ -18,19 +18,19 @@ test('cappuccino has a visibly thicker foam cap than latte', () => {
   assert.ok(b.layers.at(-1).height > a.layers.at(-1).height);
 });
 
-test('iced menu visuals use identity temperature without reading instructions', () => {
+test('iced menu visuals use identity temperature and project requests', () => {
   const { item } = menu('Iced Caffè Latte', 'Iced');
-  const visual = drinkVisual(item);
+  const visual = drinkVisual({ ...item, instructions: ['no milk', 'extra ice'] });
   assert.equal(visual.iced, true);
   assert.equal(visual.family, 'latte');
-  assert.deepEqual(visual.layers.map(layer => layer.label), ['Espresso', 'Milk']);
-  assert.equal(visual.ice, 'regular');
+  assert.deepEqual(visual.layers.map(layer => layer.label), ['Espresso']);
+  assert.equal(visual.ice, 'extra');
 });
 
 test('structured modifiers remove absent ingredients and show actual cold foam and whip', () => {
   const visual = drinkVisual({
     productId: 'latte', temperature: 'iced', shots: 0, milk: 'none', milkAmount: 'none',
-    milkFoam: 'extra', ice: 'none', coldFoam: { id: 'vanilla', amount: 'extra' },
+    milkFoam: 'extra', ice: 'none', instructions: ['extra shot, extra milk, extra ice'], coldFoam: { id: 'vanilla', amount: 'extra' },
     toppings: [{ id: 'whipped-cream', amount: 'regular' }],
   });
   assert.deepEqual(visual.layers.map(layer => layer.label), ['Cold foam']);

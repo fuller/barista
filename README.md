@@ -23,12 +23,12 @@ Conversational ordering uses OpenRouter and sends text and relevant cart context
 
 ## What to expect
 
-- Choose a store using a ZIP code, city, or **Use my location** before ordering. Location is requested only after clicking that button; permission failures leave manual search available. Changing stores keeps your cart and requests new prices.
+- The first store returned for ZIP **11201** is selected automatically. **Change store** opens ZIP, city, and **Use my location** search; changing stores keeps your cart and requests new prices. Location permission is requested only after clicking that button. Failed default lookups leave manual search available.
 - The menu is a recorded snapshot, not current store inventory.
 - Customization requests remain literal text unless resolved by the recipe model. They do not establish a verified café recipe.
 - Stored illustrative USD prices appear immediately. Verified store quotes are requested automatically through an optional HTTP service; unavailable live quotes retain clearly labeled demo estimates. See [pricing setup](docs/pricing.md).
 - One tap starts a voice conversation that listens between turns until you end it. Recognition pauses during final interpretation and replies; leaving the page or a speech error stops it. Browser speech recognition depends on browser and service availability. Stable interim text may be interpreted before speech finishes; only final matching speech can update the cart. Audio is not stored by this application.
-- An illustrated barista follows the conversation state. Drink sketches distinguish typical espresso, milk, and foam layers; they are illustrative, not verified recipes. Structured ingredient edits update the sketch, while free-text requests remain listed separately. All animation respects reduced motion.
+- An illustrated barista follows the conversation state. Drink sketches distinguish typical espresso, milk, and foam layers; they are illustrative, not verified recipes. New drinks fill in stages. Structured ingredient edits and clear accepted requests such as “extra shot,” “half the milk,” or “no foam” adjust the matching layers. Later explicit corrections take precedence; unsupported or ambiguous requests remain textual. These symbolic amounts do not establish a verified café recipe or price. All animation respects reduced motion.
 - The cart lives in browser memory. Reloading clears it. Confirmation only confirms the simulated cart.
 
 ## Develop

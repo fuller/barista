@@ -1,13 +1,12 @@
 import {expect,test} from 'e2e';
-import {installStoreFixture} from './store-fixture';
-async function chooseCounterStore(screen:any){await screen.getByRole('button',{name:'Search stores',exact:true}).click();await screen.getByRole('radio').first().click();await screen.getByRole('button',{name:'Use this store',exact:true}).click();}
+import {chooseStore,installStoreFixture} from './store-fixture';
 for(const width of [1440,390])test(`voice counter starts quiet with inline order and optional menu at ${width}px`,async({app,screen,browser})=>{
  await browser.setViewport({width,height:900});await installStoreFixture(browser);
  await browser.addInitScript(()=>{
   const scope=window as unknown as {counterStarts:number;SpeechRecognition:unknown};scope.counterStarts=0;
   scope.SpeechRecognition=class {onend:(()=>void)|null=null;start(){scope.counterStarts++;}stop(){}abort(){this.onend?.();}};
  });
- await app.open('/');await chooseCounterStore(screen);
+ await app.open('/');await chooseStore(screen,{browse:false,typing:false});
  await expect(screen.getByRole('heading',{name:'Hello.',exact:true})).toBeVisible();
  await expect(screen.getByRole('button',{name:'Talk to barista',exact:true})).toBeVisible();
  await expect(screen.getByRole('region',{name:'Full menu',exact:true})).toHaveCount(0);
@@ -41,7 +40,7 @@ for(const width of [1440,390])test(`voice counter starts quiet with inline order
 test('secondary controls preserve a typed request in flight and the next draft',async({app,screen,browser})=>{
  await installStoreFixture(browser);let release=()=>{};const gate=new Promise<void>(resolve=>{release=resolve;});let aborted=false;
  await browser.route('**/api/turn',async route=>{const body=JSON.parse(route.request.postData??'{}');await gate;try{await route.fulfill({json:{turnId:body.turnId,baseRevision:body.baseRevision,commands:[{type:'add-menu',identity:'407:Hot'}],clarification:null,pending:null}});}catch{aborted=true;}});
- await app.open('/');await chooseCounterStore(screen);await screen.getByRole('button',{name:'Type instead',exact:true}).click();
+ await app.open('/');await chooseStore(screen,{browse:false,typing:false});await screen.getByRole('button',{name:'Type instead',exact:true}).click();
  const input=screen.getByLabel('Tell us your order',{exact:true});await expect(input).toBeFocused();await input.fill('one latte');await screen.getByRole('button',{name:'Send order',exact:true}).click();
  await input.fill('next order draft');await screen.getByRole('button',{name:'Browse menu',exact:true}).click();await screen.getByRole('button',{name:'Close menu',exact:true}).click();
  await screen.getByRole('button',{name:'Hide typing',exact:true}).click();await screen.getByRole('button',{name:'Type instead',exact:true}).click();
@@ -56,7 +55,7 @@ test('a pending or failed new request never reuses the prior confirmation acknow
   if(turns===1)return route.fulfill({json:{turnId:body.turnId,baseRevision:body.baseRevision,commands:[{type:'add-menu',identity:'407:Hot'},{type:'confirm'}],clarification:null,pending:null}});
   await gate;return route.fulfill({status:503,json:{error:'Ordering is temporarily unavailable.'}});
  });
- await app.open('/');await chooseCounterStore(screen);await screen.getByRole('button',{name:'Type instead',exact:true}).click();
+ await app.open('/');await chooseStore(screen,{browse:false,typing:false});await screen.getByRole('button',{name:'Type instead',exact:true}).click();
  const input=screen.getByLabel('Tell us your order',{exact:true}),log=screen.getByRole('log',{name:'Order messages',exact:true}),cart=screen.getByRole('complementary',{name:'Your order',exact:true});
  await input.fill('one latte and confirm');await screen.getByRole('button',{name:'Send order',exact:true}).click();
  await expect(log.getByText('Order confirmed. Your simulated receipt is ready.',{exact:true})).toBeVisible();
@@ -73,7 +72,7 @@ test('focusing an already-open typed draft ends active conversation',async({app,
   const scope=window as unknown as {SpeechRecognition:unknown};
   scope.SpeechRecognition=class {onend:(()=>void)|null=null;start(){}stop(){}abort(){this.onend?.();}};
  });
- await app.open('/');await chooseCounterStore(screen);await screen.getByRole('button',{name:'Type instead',exact:true}).click();
+ await app.open('/');await chooseStore(screen,{browse:false,typing:false});await screen.getByRole('button',{name:'Type instead',exact:true}).click();
  const input=screen.getByLabel('Tell us your order',{exact:true});await input.fill('my unsent latte');
  await screen.getByRole('button',{name:'Talk to barista',exact:true}).click();await expect(screen.getByRole('button',{name:'End conversation',exact:true})).toBeVisible();
  await input.click();await expect(screen.getByRole('button',{name:'Talk to barista',exact:true})).toBeVisible();await expect(input).toHaveValue('my unsent latte');await expect(input).toBeFocused();
