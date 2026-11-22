@@ -71,3 +71,27 @@ test('first item creates the caller scope once; page load and store selection cr
  await screen.getByRole('button',{name:'Add Caffè Latte',exact:true}).click();
  await expect(screen.getByRole('complementary',{name:'Your order'}).getByText('$5.00',{exact:true}).first()).toBeVisible();expect(quotes).toBe(1);expect(prepares).toBe(0);
 });
+
+
+test('a failed refresh lets the previous live price expire without another request',async({app,screen,browser})=>{
+ let calls=0;
+ await browser.route('**/api/config',route=>route.fulfill({json:{liveAvailable:true,pricing:{available:true,cacheScope:'expiry'}}}));
+ await browser.route('**/api/quote',route=>{
+  if(++calls>1)return route.fulfill({status:503,json:{}});
+  const {order,storeId}=JSON.parse(route.request.postData??'{}');
+  const items=order.menuItems.map(item=>({itemId:item.id,quantity:1,unitCents:777,totalCents:777,lines:[{label:'Fixture drink',amountCents:777}]}));
+  return route.fulfill({json:{cacheScope:'expiry',source:'starbucks',estimated:false,storeId,storeNumber:'85278-313836',revision:order.revision,currency:'USD',expiresAt:Date.now()+3500,items,subtotalCents:777,taxCents:0,totalCents:777}});
+ });
+ await app.open('/');
+ await chooseStore(screen);
+ await screen.getByRole('button',{name:'Add Caffè Latte',exact:true}).click();
+ const cart=screen.getByRole('complementary',{name:'Your order'});
+ const liveAmount=cart.getByText('$7.77',{exact:true}).first();
+ await expect(liveAmount).toBeVisible();
+ await cart.getByRole('button',{name:'Refresh prices',exact:true}).click();
+ await expect.poll(()=>calls).toBe(2);
+ await expect(liveAmount).toBeVisible();
+ await expect(cart.getByText('Demo prices · live pricing unavailable',{exact:true})).toBeVisible();
+ await expect(liveAmount).toHaveCount(0);
+ expect(calls).toBe(2);
+});

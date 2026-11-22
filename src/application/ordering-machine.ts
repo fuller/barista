@@ -47,8 +47,8 @@ const cleared={conversation:false,closeoutArmed:false,finishAfterFrame:false,rep
 
 const hasItems=(order:Order)=>order.items.length+(order.menuItems?.length??0)>0;
 const canCloseout=(context:OrderingContext)=>context.conversation&&context.closeoutArmed&&!context.pending&&!context.order.confirmed&&hasItems(context.order);
-function closeoutMessage(context:OrderingContext){
- const quote=context.closeoutQuote;
+const greeting={role:'assistant' as const,text:'Pick a favorite, or tell me what sounds good.'};
+function closeoutMessage(context:OrderingContext,quote=context.closeoutQuote){
  if(quote&&quote.revision===context.order.revision&&quote.storeId===context.storeId&&quote.expiresAt>Date.now()){
   return `Your total is ${formatMoney(quote.totalCents)}. Your demo checkout is ready.`;
  }
@@ -124,7 +124,7 @@ export const orderingMachine=setup({
   rejectSubmit:assign(({context,event})=>event.type==='ORDER.SUBMIT'||event.type==='VOICE.FINAL'?{error:preflight(context,event.text)}:{}),
   commit:assign(({context,event})=>{if(event.type!=='ORDER.COMMIT')return {};const next=applyCommands(context.order,event.commands) as Order;clearResources(context);return {...cleared,...acceptOrder(context,next),notice:null,pending:null,error:''};}),
   invalidCommit:assign(({context,event})=>{if(!context.storeId&&event.type==='ORDER.COMMIT')return {error:'Choose a store before ordering.'};try{if(event.type==='ORDER.COMMIT')applyCommands(context.order,event.commands);else if(event.type==='ORDER.RESET')createOrder(event.catalogVersion);}catch(error){return {error:errorText(error,'Could not update the order.')};}return {};}),
-  reset:assign(({context,event})=>{if(event.type!=='ORDER.RESET')return {};const next=createOrder(event.catalogVersion) as Order;clearResources(context);return {...cleared,...acceptOrder(context,next),notice:null,closeoutQuote:null,pending:null,error:'',metrics:null};}),
+  reset:assign(({context,event})=>{if(event.type!=='ORDER.RESET')return {};const next=createOrder(event.catalogVersion) as Order;clearResources(context);return {...cleared,...acceptOrder(context,next),messages:[greeting],notice:null,closeoutQuote:null,pending:null,error:'',metrics:null};}),
   startVoice:assign(({context,event})=>{clearResources(context);return {...cleared,notice:context.notice?.kind==='question'?context.notice:null,...beginListening(context),conversation:event.type==='CONVERSATION.START'};}),
   resumeVoice:assign(({context})=>{
    return {...beginListening(context),reply:null};
@@ -142,11 +142,15 @@ export const orderingMachine=setup({
  },
 }).createMachine({
  id:'ordering',initial:'idle',
- context:({input})=>({notice:null,conversation:false,closeoutArmed:false,finishAfterFrame:false,closeoutQuote:null,reply:null,storeId:null,order:input.order,change:null,pending:null,messages:[{role:'assistant',text:'Pick a favorite, or tell me what sounds good.'}],error:'',metrics:null,interim:'',preview:null,voiceSupported:false,replies:true,localTiming:null,pendingFrame:null,connection:{ready:false,available:false,error:''},voiceRevision:null,submission:null,input,timing:input.timing??createLocalTurnTiming(),runtime:{voice:null,output:null,preparation:null,traces:new Map()}}),
+ context:({input})=>({notice:null,conversation:false,closeoutArmed:false,finishAfterFrame:false,closeoutQuote:null,reply:null,storeId:null,order:input.order,change:null,pending:null,messages:[greeting],error:'',metrics:null,interim:'',preview:null,voiceSupported:false,replies:true,localTiming:null,pendingFrame:null,connection:{ready:false,available:false,error:''},voiceRevision:null,submission:null,input,timing:input.timing??createLocalTurnTiming(),runtime:{voice:null,output:null,preparation:null,traces:new Map()}}),
  invoke:{id:'resources',src:'resources',input:({context})=>({context})},
  on:{
   'STORE.CHANGED':{target:'.idle',actions:['clear',assign(({event})=>({storeId:event.storeId,notice:null,closeoutQuote:null,pending:null,error:'',metrics:null}))]},
-  'PRICE.CHANGED':{actions:assign(({context,event})=>({closeoutQuote:event.quote?.revision===context.order.revision&&event.quote.storeId===context.storeId?event.quote:null}))},
+  'PRICE.CHANGED':{actions:assign(({context,event})=>{
+   const closeoutQuote=event.quote?.revision===context.order.revision&&event.quote.storeId===context.storeId?event.quote:null;
+   const notice=context.notice?.kind==='price'?{kind:'price' as const,text:closeoutMessage(context,closeoutQuote)}:context.notice;
+   return {closeoutQuote,notice};
+  })},
   'VOICE.READY':{actions:assign(({event})=>({voiceSupported:event.supported}))},
   'CONNECTION.CHANGED':[{guard:({context,event})=>context.conversation&&(!event.ready||!event.available),target:'.idle',actions:['clear',assign(({event})=>({connection:{ready:event.ready,available:event.available,error:event.error},error:event.error}))]},{actions:assign(({context,event})=>({connection:{ready:event.ready,available:event.available,error:event.error},error:context.error==='Connecting to live ordering…'&&event.ready?'':context.error}))}],
   'ERROR.CHANGED':{actions:assign(({event})=>({error:event.message}))},
@@ -200,7 +204,7 @@ export const orderingMachine=setup({
    const pending=data.pending?.revision===next.revision?data.pending:null;
    const acceptedVoiceChange=submission.spoken&&context.conversation&&data.commands.length>0&&hasItems(next)&&!next.confirmed&&!pending&&!data.clarification;
    const closeoutArmed=Boolean(acceptedVoiceChange||context.closeoutArmed&&hasItems(next)&&!next.confirmed&&!pending&&!data.clarification);
-   const answer=data.clarification||(acceptedVoiceChange?'Got it. Anything else?':next.confirmed?'Order confirmed. Your simulated receipt is ready.':data.commands.length?'Got it. Your order is updated.':'Tell me what you’d like to order.');
+   const answer=data.clarification||(acceptedVoiceChange?'Got it. Anything else?':next.confirmed?'Order confirmed. Review your demo checkout.':data.commands.length?'Got it. Your order is updated.':'Tell me what you’d like to order.');
    const finishAfterFrame=submission.spoken&&context.conversation&&next.confirmed&&data.commands.some(command=>command.type==='confirm')&&!pending&&!data.clarification;
    const reply=submission.spoken&&!finishAfterFrame&&context.replies&&context.runtime.output?.supported?answer:null;
    return {reply,notice:data.clarification?{kind:'question' as const,text:data.clarification}:null,closeoutArmed,finishAfterFrame,...(data.commands.length?acceptOrder(context,next):{}),pending,metrics:data.metrics??null,submission:null,pendingFrame:data.commands.length?{id:submission.id,revision:next.revision}:null,messages:finishAfterFrame?context.messages:[...context.messages,{role:'assistant' as const,text:answer}]};

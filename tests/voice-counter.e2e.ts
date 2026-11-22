@@ -60,14 +60,14 @@ test('a pending or failed new request never reuses the prior confirmation acknow
  await enableDebugMode(screen);
  const input=screen.getByLabel('Tell us your order',{exact:true}),log=screen.getByRole('log',{name:'Order messages',exact:true}),cart=screen.getByRole('complementary',{name:'Your order',exact:true});
  await input.fill('one latte and confirm');await screen.getByRole('button',{name:'Send order',exact:true}).click();
- await expect(log.getByText('Order confirmed. Your simulated receipt is ready.',{exact:true})).toBeVisible();
+ await expect(log.getByText('Order confirmed. Review your demo checkout.',{exact:true})).toBeVisible();
  await cart.getByRole('button',{name:'Confirm order',exact:true}).click();
  await screen.getByRole('dialog',{name:'Review demo checkout',exact:true}).getByRole('button',{name:'Simulate payment',exact:true}).click();
  await input.fill('make it oat milk');await screen.getByRole('button',{name:'Send order',exact:true}).click();
- await expect(log.getByText('Order confirmed. Your simulated receipt is ready.',{exact:true})).toHaveCount(0);
+ await expect(log.getByText('Order confirmed. Review your demo checkout.',{exact:true})).toHaveCount(0);
  await expect(cart.getByText('Simulated receipt only. No payment taken or café order placed.',{exact:true})).toBeVisible();
  await input.fill('my next draft');release();await expect(screen.getByRole('alert')).toHaveText('Ordering is temporarily unavailable.');
- await expect(log.getByText('Order confirmed. Your simulated receipt is ready.',{exact:true})).toHaveCount(0);
+ await expect(log.getByText('Order confirmed. Review your demo checkout.',{exact:true})).toHaveCount(0);
  await expect(input).toHaveValue('my next draft');await expect(cart.getByRole('heading',{name:'Caffè Latte',exact:true})).toBeVisible();
 });
 

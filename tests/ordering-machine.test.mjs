@@ -265,6 +265,7 @@ test('normal presentation exposes only actionable questions and price notices',a
  h.actor.send({type:'ORDER.SUBMIT',text:'a tea'});await flush();
  assert.deepEqual(h.context().notice,{kind:'question',text:'Which tea would you like?'});
  h.actor.send({type:'CONVERSATION.START'});
+ h.actor.send({type:'PRICE.CHANGED',quote:null});
  assert.deepEqual(h.context().notice,{kind:'question',text:'Which tea would you like?'});
  h.actor.send({type:'ORDER.SUBMIT',text:'one latte'});
  assert.equal(h.context().notice,null);
@@ -285,5 +286,48 @@ test('a muted price notice survives voice closeout and clears when the cart chan
  assert.match(h.context().notice.text,/estimated subtotal/);
  h.actor.send({type:'ORDER.COMMIT',commands:[{type:'add',productId:'americano'}]});
  assert.equal(h.context().notice,null);
+ h.actor.stop();
+});
+
+test('new order clears the previous voice transcript and starts with the greeting',async()=>{
+ const h=harness(async input=>response(input));
+ const greeting=h.context().messages;
+ h.actor.send({type:'CONVERSATION.START'});
+ h.voice.onTranscript('my usual latte');
+ await flush();
+ assert.ok(h.context().messages.some(message=>message.text==='my usual latte'));
+ h.actor.send({type:'ORDER.RESET',catalogVersion:h.context().order.catalogVersion});
+ assert.deepEqual(h.context().messages,greeting);
+ h.actor.stop();
+});
+
+test('confirmed typed orders direct the customer to demo checkout',async()=>{
+ const commands=[{type:'add',productId:'latte'},{type:'confirm'}];
+ const h=harness(async input=>response(input,{commands}));
+ h.actor.send({type:'ORDER.SUBMIT',text:'one latte and confirm'});
+ await flush();
+ assert.equal(h.context().order.confirmed,true);
+ assert.equal(h.context().messages.at(-1).text,'Order confirmed. Review your demo checkout.');
+ h.actor.stop();
+});
+
+test('a visible price notice follows refreshed and expired quotes without reopening voice',async()=>{
+ const clock=new SimulatedClock();
+ const h=harness(async input=>response(input),{speechSupported:false,clock});
+ h.actor.send({type:'CONVERSATION.START'});
+ h.voice.onTranscript('one latte');
+ await flush();
+ paintOrder(h);
+ const quote={revision:h.context().order.revision,storeId:'store-a',expiresAt:Date.now()+60000,totalCents:777};
+ h.actor.send({type:'PRICE.CHANGED',quote});
+ clock.increment(5000);
+ assert.match(h.context().notice.text,/Your total is \$7\.77/);
+ const events=h.resources.events.slice();
+ h.actor.send({type:'PRICE.CHANGED',quote:{...quote,totalCents:825}});
+ assert.match(h.context().notice.text,/Your total is \$8\.25/);
+ h.actor.send({type:'PRICE.CHANGED',quote:null});
+ assert.match(h.context().notice.text,/estimated subtotal/);
+ assert.deepEqual(h.resources.events,events);
+ assert.ok(h.actor.getSnapshot().matches('idle'));
  h.actor.stop();
 });

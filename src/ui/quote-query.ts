@@ -32,8 +32,15 @@ export function useLiveQuote(order:Order,available:boolean,store:Store|null,cach
   refetchOnWindowFocus:false,refetchOnReconnect:false,
   refetchInterval:query=>query.state.status==='error'||!query.state.data?false:Math.max(1000,query.state.data.expiresAt-Date.now()),
  });
- const fresh=Boolean(query.data&&query.data.expiresAt>Date.now());
- const current=useMemo(()=>enabled?materializeQuoteRecord(order,query.data,store,effectiveScope):null,[enabled,order,query.data,store,effectiveScope,query.isFetching,fresh]);
+ const expiresAt=query.data?.expiresAt;
+ const [expiredAt,setExpiredAt]=useState<number|null>(null);
+ useEffect(()=>{
+  if(!enabled||expiresAt===undefined)return;
+  const timer=window.setTimeout(()=>setExpiredAt(expiresAt),Math.max(0,expiresAt-Date.now()));
+  return ()=>window.clearTimeout(timer);
+ },[enabled,identity,expiresAt]);
+ const fresh=expiresAt!==undefined&&expiresAt!==expiredAt&&expiresAt>Date.now();
+ const current=useMemo(()=>enabled&&fresh?materializeQuoteRecord(order,query.data,store,effectiveScope):null,[enabled,order,query.data,store,effectiveScope,query.isFetching,fresh]);
  const verified=current&&current.subtotalCents!==null&&current.taxCents!==null&&current.totalCents!==null&&current.items.every((item:ItemQuote)=>item.unitCents!==null&&item.totalCents!==null)?current:null;
  const demo=useMemo(()=>quoteDemoOrder(order),[order]);
  const refresh=useCallback(()=>{if(enabled&&hasItems){cache.delete(order,store,effectiveScope);refreshFor.current=identity;void query.refetch();}},[enabled,hasItems,cache,order,store,effectiveScope,identity,query.refetch]);
