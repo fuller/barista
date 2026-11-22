@@ -1,0 +1,230 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 1228" role="img" aria-labelledby="title description">
+<title id="title">Barista at the counter · Eight storyboard beats</title>
+<desc id="description">An illustrated café storyboard. The barista welcomes the guest, listens, prepares the order, pours espresso, milk and foam, speaks with the microphone closed, adds a shot, reduces milk and removes foam. The guest can continue speaking or confirm. Includes layout and motion references, plus a demo checkout from price review to simulated payment and receipt.</desc>
+<defs>
+  <linearGradient id="wall" x2="1" y2="1"><stop stop-color="#fff1d1"/><stop offset="1" stop-color="#edb694"/></linearGradient>
+  <linearGradient id="wood" x2="1"><stop stop-color="#c67f56"/><stop offset="1" stop-color="#9b5438"/></linearGradient>
+  <clipPath id="scene-mask"><rect width="279" height="136" rx="12"/></clipPath>
+  <clipPath id="cup-mask"><path d="M5 12H65L59 63Q57 71 48 71H23Q15 71 13 63Z"/></clipPath>
+  <g id="cafe-backdrop">
+    <rect width="279" height="136" fill="url(#wall)"/>
+    <path d="M0 91H279M0 105H279M13 91v14m40-14v14m38-14v14m43-14v14m45-14v14m40-14v14m40-14v14" stroke="#bd805f" opacity=".22"/>
+    <path d="M18 104V48a34 34 0 0 1 68 0v56Z" fill="#ffe7ad" stroke="#a96549" stroke-width="2"/>
+    <circle cx="42" cy="56" r="11" fill="#fff9cf"/>
+    <path d="M19 87q16-12 33-4t33-6v26H19Z" fill="#8e9874"/>
+    <path d="M52 15v88M19 65h66" stroke="#fff1d1" stroke-width="3"/>
+    <path d="M15 104h75" stroke="#a96549" stroke-width="4"/>
+    <path d="M108 0v20m64-20v17" stroke="#855740"/>
+    <path d="m98 27 6-9h8l6 9m44-3 7-9h6l7 9" fill="#c38252" stroke="#8b5439"/>
+    <path d="M95 29h26m38-3h26" stroke="#fff0be" stroke-width="3" stroke-linecap="round"/>
+    <path d="M206 50h60" stroke="#a96c4b" stroke-width="4" stroke-linecap="round"/>
+    <path d="M214 40h13l-2 9h-9Zm21 0h13l-2 9h-9Z" fill="#fff0d4"/>
+    <rect x="209" y="76" width="55" height="29" rx="5" fill="#46513f"/>
+    <path d="M214 87h27v15h-27Z" fill="#26352a"/><circle cx="251" cy="88" r="4" fill="#f4dab2"/>
+    <path d="M220 95h11l-2 7h-7Z" fill="#f6ddbb"/>
+  </g>
+  <g id="cafe-counter">
+    <path d="M0 110H279V136H0Z" fill="url(#wood)"/>
+    <path d="M0 108H279" stroke="#e2a677" stroke-width="4"/>
+    <path d="M0 114H279M0 131H279M43 115v16m178-16v16" stroke="#794b35" opacity=".7"/>
+    <rect x="116" y="118" width="47" height="12" rx="2" fill="#f7deb1"/>
+    <text x="139.5" y="126.6" text-anchor="middle" font-size="7" font-weight="750" letter-spacing="1" fill="#594333">BARISTA</text>
+  </g>
+  <g id="barista-body" stroke="#693f32" stroke-width="1.4" stroke-linejoin="round">
+    <path d="M107 109l4-22q2-11 23-17h15q19 4 22 17l4 22Z" fill="#e6ae76"/>
+    <path d="m126 73 6-2 4 11h10l7-11 6 2-4 17 5 19h-37l5-19Z" fill="#416352" stroke="#354e41"/>
+    <path d="M133 93h17v10q-8 4-17 0Z" fill="#527764" stroke="#355747"/>
+    <path d="M136 65h11v11q-5 8-11 0Z" fill="#ad6548"/>
+  </g>
+  <g id="barista-face">
+    <path d="M121 60q-9-20 0-33 6-9 17-6 11-6 20 3 10 3 12 13 5 17-4 27l-9 9h-29Z" fill="#412b25"/>
+    <path d="M124 47q-6-5-7 2-1 6 7 8m37-10q6-5 7 2 1 6-7 8" fill="#bd7b58" stroke="#693f32"/>
+    <path d="M124 43q4-4 5-13 7 9 21 6 7-2 11 6v14q-2 12-13 17-6 3-11 0-12-5-13-17Z" fill="#bd7b58" stroke="#693f32" stroke-width="1.3"/>
+    <path d="M129 44q3-2 7-1m13 0q4-1 7 1M141 51l-1 5h3" fill="none" stroke="#693f32" stroke-linecap="round"/>
+    <ellipse cx="133" cy="49" rx="1.2" ry="1.6" fill="#362721"/><ellipse cx="153" cy="49" rx="1.2" ry="1.6" fill="#362721"/>
+    <ellipse cx="130" cy="57" rx="3" ry="1.5" fill="#d58c70"/><ellipse cx="155" cy="57" rx="3" ry="1.5" fill="#d58c70"/>
+    <circle cx="123" cy="57" r="1.5" fill="#edc37b"/><circle cx="162" cy="57" r="1.5" fill="#edc37b"/>
+    <path d="M126 43q-2-12 7-17 8-3 16 1 6 3 10 1-4 8-14 6-12-4-19 9Z" fill="#412b25"/>
+  </g>
+  <path id="barista-smile" d="M137 62q5 3 10-1-2 6-5 6-3 0-5-5Z" fill="#713b31"/>
+  <g id="cup-back"><ellipse cx="35" cy="72" rx="36" ry="5" fill="#653820" opacity=".16"/><path d="M63 24q17-7 16 6-1 9-17 13l1-5q10-3 10-8 0-4-9-1Z" fill="#e5bd8e" stroke="#87543a" stroke-width="1.5"/><path d="M5 12H65L59 63Q57 71 48 71H23Q15 71 13 63Z" fill="#f6ddba"/></g>
+  <g id="cup-front"><path d="M5 12H65L59 63Q57 71 48 71H23Q15 71 13 63Z" fill="none" stroke="#744b36" stroke-width="1.6"/><path d="M11 20l5 32M59 24l-4 28" stroke="#fff8e9" stroke-width="2" stroke-linecap="round" opacity=".75"/><ellipse cx="35" cy="12" rx="30" ry="4" fill="#fff8e9" fill-opacity=".28" stroke="#84583e" stroke-width="1.4"/></g>
+</defs>
+<style>
+  text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #163f32; }
+  .title { font-size: 49px; font-weight: 740; letter-spacing: -2px; }
+  .section { font-size: 22px; font-weight: 700; letter-spacing: -.35px; }
+  .name { font-size: 18px; font-weight: 700; letter-spacing: -.2px; }
+  .step { fill: #fffefa; font-size: 12px; font-weight: 740; text-anchor: middle; }
+  .caption { font-size: 14px; fill: #435945; }
+  .label { font-size: 11px; font-weight: 720; letter-spacing: .7px; }
+  .small { font-size: 12px; fill: #435945; }
+  .motion { font-size: 13px; fill: #435945; }
+  .card { fill: #fffefa; stroke: #e3ddcf; }
+  .arm { fill: none; stroke: #bd7b58; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+<rect width="1360" height="1228" fill="#f7f5ef"/>
+<g id="masthead">
+  <text x="36" y="43" class="label">BARISTA · ART DIRECTION</text>
+  <text x="36" y="98" class="title">At the counter</text>
+  <text x="38" y="131" class="caption">One hot latte, three edits, and a practice order ready to confirm.</text>
+  <path d="M36 151H1324" stroke="#dce1d4"/>
+  <text x="1324" y="130" text-anchor="end" class="small">Storyboard · Read left to right</text>
+</g>
+<g id="beat-welcome" transform="translate(36 170)">
+  <rect width="303" height="264" rx="16" class="card"/>
+  <circle cx="28" cy="27" r="15" fill="#163f32"/><text x="28" y="31" class="step">01</text>
+  <text x="51" y="33" class="name">Welcome</text>
+  <g id="frame-welcome" transform="translate(12 52)"><g clip-path="url(#scene-mask)"><use href="#cafe-backdrop"/><use href="#barista-body"/><g><use href="#barista-face"/><use href="#barista-smile"/></g><path class="arm" d="M114 89q-15 3-20-17l-1-10m0 7-7-7m7 3 2-9"/><path d="m84 52-4-6m13 2 2-7m5 13 5-4" fill="none" stroke="#a96549" stroke-width="1.6" stroke-linecap="round"/><use href="#cafe-counter"/></g></g>
+  <text x="14" y="207" class="label">MIC CLOSED</text>
+  <text x="14" y="230" class="caption">“Hello. What can I get started for you?”</text>
+  <text x="14" y="250" class="caption">A brief wave introduces the counter.</text>
+</g>
+<g id="beat-listening" transform="translate(364 170)">
+  <rect width="303" height="264" rx="16" class="card"/>
+  <circle cx="28" cy="27" r="15" fill="#163f32"/><text x="28" y="31" class="step">02</text>
+  <text x="51" y="33" class="name">Listening</text>
+  <g id="frame-listening" transform="translate(12 52)"><g clip-path="url(#scene-mask)"><use href="#cafe-backdrop"/><use href="#barista-body"/><g transform="rotate(8 142 68)"><use href="#barista-face"/><use href="#barista-smile"/></g><path class="arm" d="M166 93q12-4 9-21l-6-9m4 8 5-4"/><path d="M190 46q5 6 0 12m7-16q8 10 0 20" fill="none" stroke="#416352" stroke-width="1.8" stroke-linecap="round"/><use href="#cafe-counter"/></g></g>
+  <text x="14" y="207" class="label">MIC OPEN</text>
+  <text x="14" y="230" class="caption">“A hot latte, please.”</text>
+  <text x="14" y="250" class="caption">The barista leans in. Show live words.</text>
+</g>
+<g id="beat-interpretation" transform="translate(692 170)">
+  <rect width="303" height="264" rx="16" class="card"/>
+  <circle cx="28" cy="27" r="15" fill="#163f32"/><text x="28" y="31" class="step">03</text>
+  <text x="51" y="33" class="name">Interpret the request</text>
+  <g id="frame-interpretation" transform="translate(12 52)"><g clip-path="url(#scene-mask)"><use href="#cafe-backdrop"/><use href="#barista-body"/><g transform="rotate(8 142 68)"><use href="#barista-face"/><use href="#barista-smile"/></g><path class="arm" d="M114 90q5 9 17 10m32-11q-9 5-22 4"/><path d="M142 92l8-10" stroke="#693f32" stroke-width="1.6"/><path d="M132 95h16l-2 12h-12Z" fill="#f3dfb8" stroke="#8e674a"/><use href="#cafe-counter"/></g></g>
+  <text x="14" y="207" class="label">MIC CLOSED</text>
+  <text x="14" y="230" class="caption">Preview the request while it resolves.</text>
+  <text x="14" y="250" class="caption">Keep the committed order unchanged.</text>
+</g>
+<g id="beat-first-pour" transform="translate(1020 170)">
+  <rect width="303" height="264" rx="16" class="card"/>
+  <circle cx="28" cy="27" r="15" fill="#163f32"/><text x="28" y="31" class="step">04</text>
+  <text x="51" y="33" class="name">Pour the hot latte</text>
+  <g id="frame-first-pour" transform="translate(12 52)"><rect width="279" height="136" rx="12" fill="#f9ebd4"/><g id="pour-espresso" transform="translate(10 25) scale(0.8)"><use href="#cup-back"/><path d="M35 2V57" stroke="#623622" stroke-width="3.5" stroke-linecap="round"/><g clip-path="url(#cup-mask)"><rect id="pour-espresso-espresso" x="4" y="57" width="63" height="14" fill="#623622"/><path d="M5 57q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/></g><use href="#cup-front"/></g><g id="pour-milk" transform="translate(104 25) scale(0.8)"><use href="#cup-back"/><path d="M35 2V29" stroke="#e7bc8d" stroke-width="3.5" stroke-linecap="round"/><g clip-path="url(#cup-mask)"><rect id="pour-milk-espresso" x="4" y="57" width="63" height="14" fill="#623622"/><path d="M5 57q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/><rect id="pour-milk-milk" x="4" y="29" width="63" height="28" fill="#e7bc8d"/><path d="M5 29q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/></g><use href="#cup-front"/></g><g id="pour-foam" transform="translate(199 25) scale(0.8)"><use href="#cup-back"/><path d="M35 2V22" stroke="#fff0d6" stroke-width="3.5" stroke-linecap="round"/><g clip-path="url(#cup-mask)"><rect id="pour-foam-espresso" x="4" y="57" width="63" height="14" fill="#623622"/><path d="M5 57q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/><rect id="pour-foam-milk" x="4" y="29" width="63" height="28" fill="#e7bc8d"/><path d="M5 29q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/><rect id="pour-foam-foam" x="4" y="22" width="63" height="7" fill="#fff0d6"/><path d="M5 22q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/></g><use href="#cup-front"/></g><text x="10" y="113" class="label">ESPRESSO</text><text x="104" y="113" class="label">MILK</text><text x="199" y="113" class="label">FOAM</text><path d="M77 63h19m-5-5 5 5-5 5m80-5h19m-5-5 5 5-5 5" fill="none" stroke="#416352" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <text x="14" y="207" class="label">AFTER COMMIT</text>
+  <text x="14" y="230" class="caption">Build from espresso to milk to foam.</text>
+  <text x="14" y="250" class="caption">Stagger the layer starts by 180 ms.</text>
+</g>
+<g id="beat-spoken-reply" transform="translate(36 450)">
+  <rect width="303" height="264" rx="16" class="card"/>
+  <circle cx="28" cy="27" r="15" fill="#163f32"/><text x="28" y="31" class="step">05</text>
+  <text x="51" y="33" class="name">Spoken reply</text>
+  <g id="frame-spoken-reply" transform="translate(12 52)"><g clip-path="url(#scene-mask)"><use href="#cafe-backdrop"/><use href="#barista-body"/><g><use href="#barista-face"/><ellipse cx="142" cy="64" rx="3.5" ry="2.7" fill="#713b31"/></g><path class="arm" d="M166 92q14 1 20-8l3-4m-3 4 10-3"/><path d="M186 47q5 5 0 10m7-14q8 8 0 16" fill="none" stroke="#416352" stroke-width="1.8" stroke-linecap="round"/><use href="#cafe-counter"/></g></g>
+  <text x="14" y="207" class="label">MIC CLOSED</text>
+  <text x="14" y="230" class="caption">“One hot latte. Anything else?”</text>
+  <text x="14" y="250" class="caption">Show the reply in text, too.</text>
+</g>
+<g id="beat-extra-shot" transform="translate(364 450)">
+  <rect width="303" height="264" rx="16" class="card"/>
+  <circle cx="28" cy="27" r="15" fill="#163f32"/><text x="28" y="31" class="step">06</text>
+  <text x="51" y="33" class="name">Add an extra shot</text>
+  <g id="frame-extra-shot" transform="translate(12 52)"><rect width="279" height="136" rx="12" fill="#f9ebd4"/><g id="shot-before" transform="translate(24 22) scale(1)"><use href="#cup-back"/><g clip-path="url(#cup-mask)"><rect id="shot-before-espresso" x="4" y="57" width="63" height="14" fill="#623622"/><path d="M5 57q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/><rect id="shot-before-milk" x="4" y="29" width="63" height="28" fill="#e7bc8d"/><path d="M5 29q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/><rect id="shot-before-foam" x="4" y="22" width="63" height="7" fill="#fff0d6"/><path d="M5 22q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/></g><use href="#cup-front"/></g><g id="shot-after" transform="translate(169 22) scale(1)"><use href="#cup-back"/><path d="M35 2V18" stroke="#623622" stroke-width="3.5" stroke-linecap="round"/><g clip-path="url(#cup-mask)"><rect id="shot-after-espresso" x="4" y="52" width="63" height="19" fill="#623622"/><path d="M5 52q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/><rect id="shot-after-milk" x="4" y="24" width="63" height="28" fill="#e7bc8d"/><path d="M5 24q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/><rect id="shot-after-foam" x="4" y="17" width="63" height="7" fill="#fff0d6"/><path d="M5 17q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/></g><use href="#cup-front"/></g><path d="M120 59h35m-8-7 8 7-8 7" fill="none" stroke="#416352" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="117" class="label">BEFORE</text><text x="169" y="117" class="label">AFTER</text></g>
+  <text x="14" y="207" class="label">AFTER COMMIT</text>
+  <text x="14" y="230" class="caption">“Add an extra shot.”</text>
+  <text x="14" y="250" class="caption">Espresso grows. Milk and foam keep size.</text>
+</g>
+<g id="beat-half-milk" transform="translate(692 450)">
+  <rect width="303" height="264" rx="16" class="card"/>
+  <circle cx="28" cy="27" r="15" fill="#163f32"/><text x="28" y="31" class="step">07</text>
+  <text x="51" y="33" class="name">Use half milk</text>
+  <g id="frame-half-milk" transform="translate(12 52)"><rect width="279" height="136" rx="12" fill="#f9ebd4"/><g id="milk-before" transform="translate(24 22) scale(1)"><use href="#cup-back"/><g clip-path="url(#cup-mask)"><rect id="milk-before-espresso" x="4" y="52" width="63" height="19" fill="#623622"/><path d="M5 52q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/><rect id="milk-before-milk" x="4" y="24" width="63" height="28" fill="#e7bc8d"/><path d="M5 24q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/><rect id="milk-before-foam" x="4" y="17" width="63" height="7" fill="#fff0d6"/><path d="M5 17q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/></g><use href="#cup-front"/></g><g id="milk-after" transform="translate(169 22) scale(1)"><use href="#cup-back"/><g clip-path="url(#cup-mask)"><rect id="milk-after-espresso" x="4" y="52" width="63" height="19" fill="#623622"/><path d="M5 52q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/><rect id="milk-after-milk" x="4" y="38" width="63" height="14" fill="#e7bc8d"/><path d="M5 38q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/><rect id="milk-after-foam" x="4" y="31" width="63" height="7" fill="#fff0d6"/><path d="M5 31q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/></g><use href="#cup-front"/></g><path d="M120 59h35m-8-7 8 7-8 7" fill="none" stroke="#416352" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="117" class="label">BEFORE</text><text x="169" y="117" class="label">AFTER</text></g>
+  <text x="14" y="207" class="label">AFTER COMMIT</text>
+  <text x="14" y="230" class="caption">“Can you do half the milk?”</text>
+  <text x="14" y="250" class="caption">Milk recedes. Preserve espresso and foam.</text>
+</g>
+<g id="beat-remove-foam" transform="translate(1020 450)">
+  <rect width="303" height="264" rx="16" class="card"/>
+  <circle cx="28" cy="27" r="15" fill="#163f32"/><text x="28" y="31" class="step">08</text>
+  <text x="51" y="33" class="name">Remove foam</text>
+  <g id="frame-remove-foam" transform="translate(12 52)"><rect width="279" height="136" rx="12" fill="#f9ebd4"/><g id="foam-before" transform="translate(24 22) scale(1)"><use href="#cup-back"/><g clip-path="url(#cup-mask)"><rect id="foam-before-espresso" x="4" y="52" width="63" height="19" fill="#623622"/><path d="M5 52q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/><rect id="foam-before-milk" x="4" y="38" width="63" height="14" fill="#e7bc8d"/><path d="M5 38q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/><rect id="foam-before-foam" x="4" y="31" width="63" height="7" fill="#fff0d6"/><path d="M5 31q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/></g><use href="#cup-front"/></g><g id="foam-after" transform="translate(169 22) scale(1)"><use href="#cup-back"/><g clip-path="url(#cup-mask)"><rect id="foam-after-espresso" x="4" y="52" width="63" height="19" fill="#623622"/><path d="M5 52q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/><rect id="foam-after-milk" x="4" y="38" width="63" height="14" fill="#e7bc8d"/><path d="M5 38q15 -1 30 0t30 0" fill="none" stroke="#fff3da" opacity=".55"/></g><use href="#cup-front"/></g><path d="M120 59h35m-8-7 8 7-8 7" fill="none" stroke="#416352" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="117" class="label">BEFORE</text><text x="169" y="117" class="label">AFTER</text></g>
+  <text x="14" y="207" class="label">AFTER COMMIT</text>
+  <text x="14" y="230" class="caption">“Remove the foam.”</text>
+  <text x="14" y="250" class="caption">Foam disappears. Ask “Anything else?”</text>
+</g>
+<g id="layout-references" transform="translate(36 746)">
+  <rect width="615" height="254" rx="18" class="card"/>
+  <text x="19" y="33" class="section">Counter layout</text>
+  <g id="desktop-reference" transform="translate(19 52)">
+    <rect width="345" height="150" rx="9" fill="#f7f5ef" stroke="#dedace"/>
+    <text x="11" y="18" font-size="10" font-weight="750">barista.</text><path d="M11 26h323" stroke="#dce1d4"/>
+    <g transform="translate(13 34) scale(.61 .53)" clip-path="url(#scene-mask)">
+      <use href="#cafe-backdrop"/><use href="#barista-body"/><use href="#barista-face"/><use href="#barista-smile"/><use href="#cafe-counter"/>
+    </g>
+    <text x="13" y="122" font-weight="700" font-size="12">Conversation</text>
+    <rect x="115" y="111" width="64" height="16" rx="8" fill="#163f32"/>
+    <text x="147" y="122" text-anchor="middle" font-size="7" style="fill:#fffefa">Talk to barista</text>
+    <rect x="200" y="34" width="132" height="103" rx="7" fill="#fffdf8" stroke="#e3ddcf"/>
+    <path d="M200 58h132" stroke="#e3ddcf"/><text x="209" y="50" font-size="10" font-weight="700">Your order</text>
+    <path d="M216 73h30l-4 23h-22Z" fill="#e7bc8d" stroke="#744b36"/>
+    <path d="M219 90h24l-1 6h-22Z" fill="#623622"/>
+    <text x="254" y="84" font-size="8">Hot latte</text>
+    <rect x="209" y="112" width="114" height="15" rx="5" fill="#163f32"/>
+    <text x="266" y="122.5" text-anchor="middle" font-size="7" style="fill:#fffefa">Confirm order</text>
+    <text x="0" y="173" class="small">Desktop · Conversation left, order right</text>
+  </g>
+  <g id="mobile-reference" transform="translate(405 52)">
+    <rect x="39" width="97" height="150" rx="10" fill="#f7f5ef" stroke="#dedace"/>
+    <text x="46" y="16" font-size="8" font-weight="750">barista.</text>
+    <g transform="translate(46 23) scale(.298)" clip-path="url(#scene-mask)">
+      <use href="#cafe-backdrop"/><use href="#barista-body"/><use href="#barista-face"/><use href="#barista-smile"/><use href="#cafe-counter"/>
+    </g>
+    <text x="47" y="75" font-size="7" font-weight="700">Conversation</text>
+    <rect x="55" y="81" width="66" height="14" rx="7" fill="#163f32"/>
+    <text x="88" y="90.5" text-anchor="middle" font-size="6" style="fill:#fffefa">Talk to barista</text>
+    <rect x="46" y="102" width="83" height="38" rx="5" fill="#fffdf8" stroke="#e3ddcf"/>
+    <text x="51" y="114" font-size="7" font-weight="700">Your order</text>
+    <path d="M52 119h15l-2 13H54Z" fill="#e7bc8d" stroke="#744b36"/>
+    <text x="74" y="128" font-size="6">Hot latte</text>
+    <text x="0" y="173" class="small">Mobile · Order below conversation</text>
+  </g>
+</g>
+<g id="motion-reference" transform="translate(668 746)">
+  <rect width="656" height="254" rx="18" class="card"/>
+  <text x="19" y="33" class="section">Motion &amp; ingredient key</text>
+  <g id="ingredient-key" transform="translate(20 50)">
+    <rect width="19" height="16" rx="3" fill="#623622"/><text x="26" y="12" class="motion">Espresso</text>
+    <rect x="110" width="19" height="16" rx="3" fill="#e7bc8d"/><text x="136" y="12" class="motion">Milk</text>
+    <rect x="188" width="19" height="16" rx="3" fill="#fff0d6" stroke="#b38452"/><text x="214" y="12" class="motion">Foam</text>
+    <text x="616" y="12" text-anchor="end" class="small">Levels are illustrative.</text>
+  </g>
+  <path d="M20 81h616" stroke="#e3ddcf"/>
+  <text x="20" y="107" class="label">FIRST FILL</text>
+  <text x="139" y="107" class="motion">180 ms between starts · 560 ms stream · 620 ms fill</text>
+  <text x="20" y="133" class="label">INGREDIENT EDIT</text>
+  <text x="139" y="133" class="motion">480 ms layer travel · 360 ms opacity · stream on increases</text>
+  <text x="20" y="159" class="label">BARISTA</text>
+  <text x="139" y="159" class="motion">1 s wave · two 600 ms prep gestures · 1.2 s steam</text>
+  <text x="139" y="179" class="motion">Speaking loops · 1.25 s hand gesture · 460 ms mouth</text>
+  <rect x="20" y="197" width="616" height="37" rx="8" fill="#edf1e6"/>
+  <text x="32" y="220" class="motion">Reduced motion shows the same poses and final layers immediately.</text>
+</g>
+<g id="demo-checkout" transform="translate(36 1020)">
+  <rect width="1288" height="136" rx="18" class="card"/>
+  <text x="19" y="32" class="section">Demo checkout</text>
+  <text x="1269" y="31" text-anchor="end" class="small">Practice only · No card details or real charge</text>
+  <g id="checkout-review">
+    <rect x="20" y="49" width="386" height="66" rx="10" fill="#f4efe4"/>
+    <text x="34" y="74" class="name">Review price</text>
+    <text x="34" y="98" class="caption">Confirmed order · Show the available total</text>
+  </g>
+  <path d="M418 82h25m-6-6 6 6-6 6m403-6h25m-6-6 6 6-6 6" fill="none" stroke="#416352" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <g id="checkout-simulate">
+    <rect x="451" y="49" width="377" height="66" rx="10" fill="#edf1e6"/>
+    <rect x="464" y="61" width="163" height="28" rx="14" fill="#163f32"/>
+    <text x="545.5" y="80" text-anchor="middle" font-size="14" font-weight="700" style="fill:#fffefa">Simulate payment</text>
+    <text x="464" y="104" class="small">Guest chooses this after reviewing the price.</text>
+  </g>
+  <g id="checkout-receipt">
+    <rect x="881" y="49" width="387" height="66" rx="10" fill="#f4efe4"/>
+    <text x="895" y="74" class="name">Demo receipt</text>
+    <text x="895" y="98" class="caption">Show that the payment simulation completed.</text>
+  </g>
+</g>
+<g id="ending" transform="translate(0 154)">
+  <path d="M36 1022H1324" stroke="#dce1d4"/>
+  <text x="36" y="1050" class="small">Voice closeout · After 5 s of silence, speak the available price and end voice. New speech resets the timer.</text>
+  <text x="1324" y="1050" text-anchor="end" class="label">CAFE COUNTER · STORYBOARD</text>
+</g>
+</svg>

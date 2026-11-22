@@ -5,7 +5,7 @@ import {orderingMachine} from '../src/application/ordering-machine.ts';
 import {createOrder} from '../src/domain/order.mjs';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
-function harness(request,{speechSupported=true,clock}={}){let callbacks,serial=0;const calls=[],timers=new Map(),resources={events:[],starts:0,replies:[],disposed:0,stopped:0,spoken:[]};const actor=createActor(orderingMachine,{...(clock?{clock}:{}),input:{order:createOrder(),makeId:()=>`turn-${++serial}`,request:(input,options)=>{calls.push({input,options});return request(input,options);},createVoiceInput:cb=>{callbacks=cb;return {supported:true,start(){resources.events.push("mic.start");resources.starts++;cb.onState(true);},finish(){},stop(){resources.stopped++;cb.onState(false);},dispose(){resources.disposed++;}};},createVoiceOutput:()=>({supported:speechSupported,speak:(text,done)=>{resources.spoken.push(text);resources.replies.push(done);},stop(){resources.events.push("tts.stop");}}),preparationOptions:{setTimer:(fn)=>{const id=++serial;timers.set(id,fn);return id;},clearTimer:id=>timers.delete(id)}}}).start();actor.send({type:'STORE.CHANGED',storeId:'store-a'});actor.send({type:'CONNECTION.CHANGED',ready:true,available:true,error:''});return {actor,calls,resources,timers,get voice(){return callbacks;},fire(){const [id,fn]=timers.entries().next().value;timers.delete(id);fn();},context:()=>actor.getSnapshot().context};}
+function harness(request,{speechSupported=true,clock,silenceMs}={}){let callbacks,serial=0;const calls=[],timers=new Map(),resources={events:[],starts:0,replies:[],disposed:0,stopped:0,spoken:[]};const actor=createActor(orderingMachine,{...(clock?{clock}:{}),input:{order:createOrder(),silenceMs,makeId:()=>`turn-${++serial}`,request:(input,options)=>{calls.push({input,options});return request(input,options);},createVoiceInput:cb=>{callbacks=cb;return {supported:true,start(){resources.events.push("mic.start");resources.starts++;cb.onState(true);},finish(){},stop(){resources.events.push("mic.stop");resources.stopped++;cb.onState(false);},dispose(){resources.disposed++;}};},createVoiceOutput:()=>({supported:speechSupported,speak:(text,done)=>{resources.events.push("tts.start");resources.spoken.push(text);resources.replies.push(done);},stop(){resources.events.push("tts.stop");}}),preparationOptions:{setTimer:(fn)=>{const id=++serial;timers.set(id,fn);return id;},clearTimer:id=>timers.delete(id)}}}).start();actor.send({type:'STORE.CHANGED',storeId:'store-a'});actor.send({type:'CONNECTION.CHANGED',ready:true,available:true,error:''});return {actor,calls,resources,timers,get voice(){return callbacks;},fire(){const [id,fn]=timers.entries().next().value;timers.delete(id);fn();},context:()=>actor.getSnapshot().context};}
 const response=(input,extra={})=>({turnId:input.turnId,baseRevision:input.baseRevision,commands:[{type:'add',productId:'latte'}],clarification:null,pending:null,source:'test',...extra});
 test('typed success commits once and root actor disposes resources',async()=>{const h=harness(async input=>response(input));h.actor.send({type:'ORDER.SUBMIT',text:'latte'});assert.ok(h.actor.getSnapshot().hasTag('busy'));await flush();assert.equal(h.context().order.revision,1);assert.equal(h.context().messages.length,3);assert.ok(h.actor.getSnapshot().matches('idle'));h.actor.stop();assert.equal(h.resources.disposed,1);});
 test('clarification preserves revision, cancellation preserves cart',async()=>{const h=harness(async input=>response(input,{commands:[],clarification:'What size?',pending:{revision:0,question:'What size?',originalText:'latte',answers:[],targetIds:[]}}));h.actor.send({type:'ORDER.SUBMIT',text:'latte'});await flush();assert.ok(h.actor.getSnapshot().matches('clarifying'));assert.equal(h.context().order.revision,0);h.actor.send({type:'CLARIFICATION.CANCEL'});assert.equal(h.context().pending,null);h.actor.stop();});
@@ -86,4 +86,175 @@ test('missing synthesis completion ends the conversation and stale completion ca
  h.resources.events.length=0;clock.increment(19999);assert.ok(h.actor.getSnapshot().hasTag('speaking'));
  clock.increment(1);assert.ok(h.actor.getSnapshot().matches('failed'));assert.equal(h.context().conversation,false);assert.match(h.context().error,/start.*conversation.*type/i);
  assert.ok(h.resources.events.includes('tts.stop'));h.resources.replies[0]();assert.equal(h.resources.starts,1);assert.equal(h.context().order.revision,1);h.actor.stop();
+});
+
+function paintOrder(h){
+ const {id,revision}=h.context().pendingFrame;
+ h.actor.send({type:'UI.FRAME_PAINTED',turnId:id,revision});
+}
+
+test('silence starts after the reply and restarts on speech activity before local price readback',async()=>{
+ const clock=new SimulatedClock();
+ const h=harness(async input=>response(input),{clock});
+ h.actor.send({type:'CONVERSATION.START'});
+ clock.increment(6000);
+ assert.equal(h.actor.getSnapshot().hasTag('listening'),true);
+ h.voice.onTranscript('latte');
+ clock.increment(6000);
+ await flush();
+ paintOrder(h);
+ assert.equal(h.resources.spoken[0],'Got it. Anything else?');
+ clock.increment(6000);
+ assert.equal(h.resources.spoken.length,1);
+ h.resources.replies[0]();
+ clock.increment(4000);
+ h.voice.onTiming('speechStart');
+ h.voice.onTiming('speechEnd');
+ clock.increment(4000);
+ h.voice.onInterimTranscript('extra foam');
+ clock.increment(4999);
+ assert.equal(h.actor.getSnapshot().hasTag('listening'),true);
+ h.resources.events.length=0;
+ clock.increment(1);
+ assert.equal(h.actor.getSnapshot().hasTag('listening'),false);
+ assert.ok(h.actor.getSnapshot().hasTag('speaking'));
+ assert.match(h.resources.spoken[1],/^Your estimated subtotal is \$\d+\.\d{2} before tax/);
+ assert.ok(h.resources.events.indexOf('mic.stop')<h.resources.events.indexOf('tts.start'));
+ assert.equal(h.calls.length,1);
+ assert.equal(h.timers.size,0);
+ h.voice.onTranscript('late final');
+ h.resources.replies[0]();
+ assert.ok(h.actor.getSnapshot().hasTag('speaking'));
+ h.resources.replies[1]();
+ assert.ok(h.actor.getSnapshot().matches('idle'));
+ assert.equal(h.context().order.revision,1);
+ assert.equal(h.context().order.confirmed,false);
+ assert.equal(h.resources.starts,2);
+ h.actor.stop();
+});
+
+test('native silence ends capture while the remaining silence timer runs',async()=>{
+ const clock=new SimulatedClock(),h=harness(async input=>response(input),{clock,silenceMs:100});
+ h.actor.send({type:'CONVERSATION.START'});
+ h.voice.onTranscript('latte');
+ await flush();
+ paintOrder(h);
+ h.resources.replies[0]();
+ clock.increment(40);
+ h.voice.onError('No speech','silence');
+ assert.equal(h.context().conversation,true);
+ assert.equal(h.actor.getSnapshot().hasTag('listening'),false);
+ clock.increment(59);
+ assert.equal(h.resources.spoken.length,1);
+ clock.increment(1);
+ assert.equal(h.resources.spoken.length,2);
+ assert.equal(h.resources.starts,2);
+ clock.increment(20000);
+ assert.ok(h.actor.getSnapshot().matches('idle'));
+ assert.equal(h.context().conversation,false);
+ h.resources.replies[1]();
+ assert.equal(h.resources.starts,2);
+ h.actor.stop();
+});
+
+test('initial native silence stays actionable and a clarification leaves no closeout timer',async()=>{
+ const clock=new SimulatedClock();
+ const h=harness(async input=>response(input,{clarification:'Which size?',pending:{revision:1,question:'Which size?',originalText:'latte',answers:[],targetIds:[]}}),{clock});
+ h.actor.send({type:'CONVERSATION.START'});
+ h.voice.onError('No speech','silence');
+ assert.equal(h.context().error,'No speech');
+ assert.equal(h.context().conversation,false);
+ h.actor.send({type:'CONVERSATION.START'});
+ h.voice.onTranscript('latte');
+ await flush();
+ paintOrder(h);
+ h.resources.replies[0]();
+ clock.increment(10000);
+ assert.equal(h.actor.getSnapshot().hasTag('listening'),true);
+ assert.deepEqual(h.resources.spoken,['Which size?']);
+ h.actor.stop();
+});
+
+for(const quoteKind of ['current','old revision','old store','expired'])test(`closeout reads the current cart price with a ${quoteKind} quote`,async()=>{
+ const clock=new SimulatedClock(),h=harness(async input=>response(input),{clock});
+ h.actor.send({type:'CONVERSATION.START'});
+ h.voice.onTranscript('latte');
+ await flush();
+ paintOrder(h);
+ h.resources.replies[0]();
+ h.actor.send({type:'PRICE.CHANGED',quote:{revision:quoteKind==='old revision'?0:1,storeId:quoteKind==='old store'?'store-b':'store-a',expiresAt:Date.now()+(quoteKind==='expired'?-1000:10000),totalCents:777}});
+ clock.increment(5000);
+ assert.match(h.resources.spoken[1],quoteKind==='current'?/^Your total is \$7\.77/:/^Your estimated subtotal is/);
+ h.actor.send({type:'CONVERSATION.END'});
+ h.resources.replies[1]();
+ assert.equal(h.context().conversation,false);
+ assert.equal(h.resources.starts,2);
+ h.actor.stop();
+});
+
+test('muting closes silently and canceling the wait for a manual edit preserves the cart',async()=>{
+ for(const action of ['mute','edit']){
+  const clock=new SimulatedClock(),h=harness(async input=>response(input),{clock});
+  h.actor.send({type:'CONVERSATION.START'});
+  h.voice.onTranscript('latte');
+  await flush();
+  paintOrder(h);
+  h.resources.replies[0]();
+  if(action==='mute')h.actor.send({type:'REPLIES.CHANGED',enabled:false});
+  else h.actor.send({type:'ORDER.COMMIT',commands:[{type:'add',productId:'latte'}]});
+  clock.increment(5000);
+  assert.ok(h.actor.getSnapshot().matches('idle'));
+  assert.equal(h.resources.spoken.length,1);
+  assert.equal(h.context().order.revision,action==='mute'?1:2);
+  assert.equal(h.context().messages.at(-1).text.startsWith('Your estimated subtotal'),action==='mute');
+  h.actor.stop();
+ }
+});
+
+for(const end of ['speech end','native silence'])test(`follow-up speech longer than five seconds pauses the closeout timer until ${end}`,async()=>{
+ const clock=new SimulatedClock(),h=harness(async input=>response(input),{clock});
+ h.actor.send({type:'CONVERSATION.START'});
+ h.voice.onTranscript('latte');
+ await flush();
+ paintOrder(h);
+ h.resources.replies[0]();
+ clock.increment(4000);
+ h.voice.onTiming('speechStart');
+ clock.increment(6000);
+ assert.equal(h.actor.getSnapshot().hasTag('listening'),true);
+ assert.equal(h.resources.spoken.length,1);
+ if(end==='speech end')h.voice.onTiming('speechEnd');
+ else h.voice.onError('No speech','silence');
+ clock.increment(4999);
+ assert.equal(h.actor.getSnapshot().hasTag('listening'),end==='speech end');
+ assert.equal(h.resources.spoken.length,1);
+ clock.increment(1);
+ assert.ok(h.actor.getSnapshot().hasTag('speaking'));
+ assert.match(h.resources.spoken[1],/^Your estimated subtotal/);
+ assert.equal(h.resources.starts,2);
+ h.actor.stop();
+});
+
+test('an explicit voiced finish reads the current confirmed order price and ends listening',async()=>{
+ const clock=new SimulatedClock(),h=harness(async input=>response(input,{commands:input.text==='that is all'?[{type:'confirm'}]:[{type:'add',productId:'latte'}]}),{clock});
+ h.actor.send({type:'CONVERSATION.START'});
+ h.voice.onTranscript('one latte');
+ await flush();
+ paintOrder(h);
+ h.resources.replies[0]();
+ h.voice.onTranscript('that is all');
+ await flush();
+ assert.equal(h.context().order.confirmed,true);
+ assert.equal(h.resources.spoken.length,1);
+ assert.equal(h.actor.getSnapshot().hasTag('listening'),false);
+ h.actor.send({type:'PRICE.CHANGED',quote:{revision:h.context().order.revision,storeId:'store-a',expiresAt:Date.now()+10000,totalCents:645}});
+ paintOrder(h);
+ assert.match(h.resources.spoken[1],/^Your total is \$6\.45/);
+ h.resources.replies[1]();
+ assert.ok(h.actor.getSnapshot().matches('idle'));
+ assert.equal(h.resources.starts,2);
+ assert.equal(h.calls.length,2);
+ clock.increment(6000);
+ assert.equal(h.resources.spoken.length,2);
+ h.actor.stop();
 });

@@ -9,6 +9,7 @@ const orderStart = /^(?:(?:i(?:'d| would) like|i(?:'ll| will) have|give me|get m
 const beverageEnd = /\b(?:lattes?|cappuccinos?|macchiatos?|americanos?|espressos?|mochas?|flat whites?|cold brews?|coffees?|teas?|chais?|matchas?|frappuccinos?|refreshers?|hot chocolates?|it|them)$/;
 
 function projectPhrase(requests, phrase) {
+  phrase = phrase.replace(/^(?:remove|omit|skip)(?: the)? (milk|(?:cold |milk |hot )?foam|cold-foam|coldfoam|ice|espresso|(?:extra )?shots?(?: of espresso)?)$/, 'no $1');
   if (/^no extra (?:espresso|shots?(?: of espresso)?)$/.test(phrase) || /^(?:regular|standard|normal) shots?$/.test(phrase)) {
     delete requests.shots;
     return;

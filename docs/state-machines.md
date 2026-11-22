@@ -15,15 +15,18 @@ The order domain still validates immutable commands. Model confidence, coverage 
 | State | Meaning |
 | --- | --- |
 | `idle` | Ready for typed input, microphone input or manual changes. |
-| `listening.capturing` | Accepting speech; no speculative request currently pending. |
-| `listening.preparing` | One speculative interpretation is pending. |
-| `listening.preview` | A hypothetical result is available; the cart is unchanged. |
+| `listening.capture.active.capturing` | Accepting speech; no speculative request currently pending. |
+| `listening.capture.active.preparing` | One speculative interpretation is pending. |
+| `listening.capture.active.preview` | A hypothetical result is available; the cart is unchanged. |
 | `submitting` | Waiting for the final typed/spoken turn, including adopted prepared work. |
 | `settled` | Immediate routing after accepting a response. |
+| `speaking`, `afterReply` | Play an accepted acknowledgement and wait for its matching committed frame before listening. |
+| `listening.closeoutTimer` | Wait for an accepted order, count quiet time, or suspend the countdown during detected speech. |
+| `closeout` | Stop capture, speak the price, then release the voice session without payment or automatic cart confirmation. |
 | `clarifying` | A revision-bound pending question exists. Retry prompts without a pending slot return to `idle`. |
 | `failed` | The turn failed; cart contents remain unchanged and new input is allowed. |
 
-`busy` tags `submitting`; `listening` tags the listening parent; `preparing` tags its preparing child. These modes are not duplicated as React state.
+`busy` tags `submitting`; `listening` tags active capture; `preparing` tags pending preparation. The parallel timer does not restart capture. These modes are not duplicated as React state.
 
 ## Main events
 
@@ -35,6 +38,8 @@ The order domain still validates immutable commands. Model confidence, coverage 
 | `ORDER.COMMIT`, `ORDER.RESET` | Apply valid manual changes and invalidate older work. |
 | `REQUEST.CANCEL`, `CLARIFICATION.CANCEL` | Cancel owned work; question cancellation also clears its pending slot. |
 | `CONNECTION.CHANGED`, `REPLIES.CHANGED` | Update external connection availability or speech preference. |
+| `VOICE.SPEECH_STARTED`, `VOICE.SPEECH_ENDED` | Suspend the quiet countdown during speech and resume with five seconds on speech end. |
+| `PRICE.CHANGED` | Publish a verified total snapshot for the current revision/store, with expiry. |
 | `UI.LAYOUT_COMMITTED`, `UI.FRAME_PAINTED` | Publish local timing only for the matching turn and committed cart revision. |
 
 ## Preparation and request ownership
@@ -56,3 +61,5 @@ Transition tests cover cleanup, request budgets, correlation and failure paths. 
 `CONVERSATION.START` is an explicit user gesture. It enters listening and keeps the conversation enabled across accepted turns. Final speech stops recognition during submission. A spoken reply invokes a cancellable speech actor; listening resumes only after both reply completion and the matching cart frame. Latest completed timing remains available across automatic resumption. A clarification may resume listening without a cart commit.
 
 `CONVERSATION.END` is idempotent when no conversation is active and does not cancel unrelated typed work. End, page hiding, store changes, manual edits, connection loss, recognition errors and disposal release resources. Muting an active reply cancels synthesis before reopening the microphone. A reply that never completes times out after 20 seconds, stops synthesis and ends the conversation; late callbacks cannot restart it. There is no page-load microphone request or silent retry loop after speech errors.
+
+After an accepted voice cart change, the acknowledgement asks “Anything else?”. The silence timer is armed only for a nonempty resolved cart, not a pending clarification. Five quiet seconds stop capture and speculative work before speaking a price. Continuous speech suspends the timer, and speech end starts a fresh five seconds. Native no-speech can close capture without an unbounded recognition restart loop. Readback validates the verified quote’s revision, store and expiry; otherwise it computes the same demo subtotal shown in the cart and labels it estimated before tax. Unavailable pricing is spoken without inventing an amount. Readback ends voice, preserves the cart, and offers demo checkout. Cart confirmation and simulated payment are separate actions.

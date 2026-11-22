@@ -1,6 +1,6 @@
 # Evaluation
 
-Five authored corpora exercise full-menu identity, size, quantity, literal requests, prior history and atomic clarification:
+Six authored corpora exercise full-menu identity, size, quantity, literal requests, prior history and atomic clarification:
 
 | Corpus | Cases | Role |
 | --- | ---: | --- |
@@ -9,6 +9,7 @@ Five authored corpora exercise full-menu identity, size, quantity, literal reque
 | `evals/menu-single-copy-regression.json` | 12 | Targeted quantity regression |
 | `evals/menu-cart-context-regression.json` | 10 | Authored large-cart development regression |
 | `evals/menu-singleton-modifier-regression.json` | 4 | Bare modifier follow-ups and ambiguous targets |
+| `evals/menu-coffee-language-regression.json` | 11 | Everyday coffee names, cup sizes, and explicit roast/product overrides |
 
 The holdout has been inspected and must not be described as blind. These small corpora do not establish general model accuracy, physical voice accuracy, recipe correctness, pricing or real fulfillment.
 

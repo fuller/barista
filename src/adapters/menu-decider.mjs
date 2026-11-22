@@ -1,6 +1,6 @@
 import {createDecisionTransport} from './decision-transport.mjs';
 import {compactMenuCart} from './menu-cart-packet.mjs';
-import { buildMenuIdentityPacket, buildBeverageSchedulingHint } from './menu-identity.mjs';
+import { buildMenuIdentityPacket, buildBeverageSchedulingHint, COFFEE_GROUP_GUIDANCE, CUP_SIZE_GUIDANCE } from './menu-identity.mjs';
 import directory from '../catalog/data/starbucks-menu-directory.json' with { type: 'json' };
 import { validateMenuDirectory } from '../catalog/menu-directory.mjs';
 import { locateMenuBoundaries } from './menu-boundary-locator.mjs';
@@ -40,6 +40,7 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
         throw new Error('Invalid decision configuration');
     if (cache !== null && (!cache || ['keyFor', 'get', 'set'].some(key => typeof cache[key] !== 'function')))
         throw new Error('Invalid decision cache');
+    const cupSizeGuidance = questionProfile === 'lean-v10' ? ' ' + CUP_SIZE_GUIDANCE : '';
     function read(answer, q) { return readDecisionChoice(answer, q, { threshold, margin }); }
     return { async interpretTurn({ text, order, activeItemId, pending, clarificationContext }, { signal } = {}) {
             signal = signal ? AbortSignal.any([signal, AbortSignal.timeout(60000)]) : AbortSignal.timeout(60000);
@@ -69,7 +70,7 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
             const {post}=transport;
             const resolveSize = async (selectedProducts, source, optional = false) => {
                 const sizeCodes = selectedProducts[0].sizes.map(s => s.sizeCode).filter(code => selectedProducts.every(p => p.sizes.some(s => s.sizeCode === code)));
-                const question = choice((optional ? 'Choose unchanged when no size is explicitly requested. Use the LAST correction when earlier sizes are superseded. ' : '') + 'Resolve the explicitly stated serving/package size against ONLY these source size codes. trenti means Trenta. Match ounces/weight/package counts to a listed source code; item copies and ingredient amounts are not size. Choose __source_invalid__ if no source code represents the request; never substitute.', { ...(optional ? {unchanged:'No explicit serving or package size requested; preserve prior size/default'} : {}), __source_invalid__: 'Requested size is not available for the selected product(s)', ...criteria(sizeCodes) });
+                const question = choice((optional ? 'Choose unchanged when no size is explicitly requested. Use the LAST correction when earlier sizes are superseded. ' : '') + 'Resolve the explicitly stated serving/package size against ONLY these source size codes. trenti means Trenta. Match ounces/weight/package counts to a listed source code; item copies and ingredient amounts are not size. Choose __source_invalid__ if no source code represents the request; never substitute.' + cupSizeGuidance, { ...(optional ? {unchanged:'No explicit serving or package size requested; preserve prior size/default'} : {}), __source_invalid__: 'Requested size is not available for the selected product(s)', ...criteria(sizeCodes) });
                 const response = await post('decisions', { state: { transcript: source, products: selectedProducts.map(p => ({ identity: p.identity, name: p.name })), sizeCodes }, questions: { size: question } }, signal);
                 if (response?.truncated !== undefined && typeof response.truncated !== 'boolean')
                     throw new Error('Invalid decision truncation');
@@ -94,7 +95,7 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
                 }
                 const sizeCodes = selectedProducts[0].sizes.map(s => s.sizeCode).filter(code => selectedProducts.every(p => p.sizes.some(s => s.sizeCode === code)));
                 if (needsSize)
-                    questions.size = choice((needsSize === 'optional' ? 'Choose unchanged if no size is explicitly requested; preserve prior/default size. Use the LAST explicitly corrected size, excluding superseded sizes. ' : '') + 'Resolve explicit serving/package size against these selected-product source size codes only. trenti=Trenta; package weight, ounces and contents can specify size, not line copies. __source_invalid__ when unavailable; never substitute.', { ...(needsSize === 'optional' ? {unchanged:'No explicit serving or package size requested'} : {}), __source_invalid__: 'Requested size is not available for selected products', ...criteria(sizeCodes) });
+                    questions.size = choice((needsSize === 'optional' ? 'Choose unchanged if no size is explicitly requested; preserve prior/default size. Use the LAST explicitly corrected size, excluding superseded sizes. ' : '') + 'Resolve explicit serving/package size against these selected-product source size codes only. trenti=Trenta; package weight, ounces and contents can specify size, not line copies. __source_invalid__ when unavailable; never substitute.' + cupSizeGuidance, { ...(needsSize === 'optional' ? {unchanged:'No explicit serving or package size requested'} : {}), __source_invalid__: 'Requested size is not available for selected products', ...criteria(sizeCodes) });
                 const response = await post('decisions', { state: { transcript: source, action, products: selectedProducts.map(p => ({ identity: p.identity, name: p.name, sizes: p.sizes })), targets: targets.map(p => ({ id: p.id, quantity: p.quantity })), ...(needsSize ? { sizeCodes } : {}) }, questions }, signal);
                 if (response?.truncated !== undefined && typeof response.truncated !== 'boolean')
                     throw new Error('Invalid decision truncation');
@@ -177,7 +178,8 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
                         questions.quantityRequested = { ...questions.quantityRequested, instructions: 'Does this source explicitly state a numeric LINE-COPY count using digits or number words (one, two, three, etc.) attached to an item? requested only for such explicit counts. Articles a/an and the duplicate verb are NOT count overrides: absent. Exclude ordinal positions, cart totals, pumps/ingredient amounts, and package contents such as 12-count or weight/ounces. Uncertain only for genuinely conflicting numeric line-copy counts.' };
                     }
                     if (questionProfile === 'lean-v10') {
-                        questions.sizeRequested.instructions += ' Serving ounces, package weight and package contents such as 12-count are also sizes. Use the final explicitly corrected size; superseded earlier sizes are not conflicting.';
+                        questions.productGroup.instructions += ' ' + COFFEE_GROUP_GUIDANCE;
+                        questions.sizeRequested.instructions += ' Serving ounces, package weight and package contents such as 12-count are also sizes. Use the final explicitly corrected size; superseded earlier sizes are not conflicting.' + cupSizeGuidance;
                         questions.quantityRequested.instructions += ' Preserve means no copy change, including milk/ice/caffeine-only changes. Use the final explicit count correction; earlier superseded counts are not conflicting.';
                     }
                     if (all.length === 1 && draft.menuItems?.length === 1) {

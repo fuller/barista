@@ -1,8 +1,9 @@
 export interface VoiceInput { supported: boolean; start():void; finish():void; stop():void; dispose():void }
 export type VoiceTimingEvent = 'recognitionStart'|'audioStart'|'speechStart'|'speechEnd'|'interimTranscript'|'finalTranscript';
-export interface VoiceCallbacks { onTiming?(event:VoiceTimingEvent):void; onInterimTranscript?(text:string):void; onTranscript(text:string):void; onState(listening:boolean):void; onError(message:string):void }
+export interface VoiceCallbacks { onTiming?(event:VoiceTimingEvent):void; onInterimTranscript?(text:string):void; onTranscript(text:string):void; onState(listening:boolean):void; onError(message:string,reason?:'silence'):void }
 interface RecognitionEvent { results: ArrayLike<{isFinal:boolean; [index:number]:{transcript:string}}> }
 interface Recognition { lang:string; continuous:boolean; interimResults:boolean; onaudiostart:(()=>void)|null; onspeechstart:(()=>void)|null; onspeechend:(()=>void)|null; onresult:((e:RecognitionEvent)=>void)|null; onend:(()=>void)|null; onerror:((e:{error:string})=>void)|null; start():void; stop():void; abort():void }
+const noSpeechMessage='I didn’t catch any speech. Try the microphone again, or type your order.';
 export function createVoiceInput(callbacks:VoiceCallbacks):VoiceInput {
   const scope=window as unknown as {SpeechRecognition?:new()=>Recognition; webkitSpeechRecognition?:new()=>Recognition};
   const Constructor=scope.SpeechRecognition||scope.webkitSpeechRecognition;
@@ -22,8 +23,8 @@ export function createVoiceInput(callbacks:VoiceCallbacks):VoiceInput {
       if(interim){timing('interimTranscript');callbacks.onInterimTranscript?.(transcript);return;}
       delivered=true;timing('finalTranscript');callbacks.onTranscript(transcript);
     };
-    recognition.onend=()=>{if(!disposed&&session===currentSession){session++;callbacks.onState(false);if(!delivered&&!failed){failed=true;callbacks.onError('I didn’t catch any speech. Try the microphone again, or type your order.');}}};
-    recognition.onerror=e=>{if(!disposed&&session===currentSession){failed=true;session++;abortRecognition();callbacks.onState(false);callbacks.onError(e.error==='not-allowed'?'Microphone permission was denied. Type your order below.':e.error==='network'?'The browser speech service could not connect. Try again, or type your order.':e.error==='no-speech'?'I didn’t catch any speech. Try the microphone again, or type your order.':`Voice stopped (${e.error}). You can type instead.`);}};
+    recognition.onend=()=>{if(!disposed&&session===currentSession){session++;callbacks.onState(false);if(!delivered&&!failed){failed=true;callbacks.onError(noSpeechMessage,'silence');}}};
+    recognition.onerror=e=>{if(!disposed&&session===currentSession){failed=true;session++;abortRecognition();callbacks.onState(false);callbacks.onError(e.error==='not-allowed'?'Microphone permission was denied. Type your order below.':e.error==='network'?'The browser speech service could not connect. Try again, or type your order.':e.error==='no-speech'?noSpeechMessage:`Voice stopped (${e.error}). You can type instead.`,e.error==='no-speech'?'silence':undefined);}};
     try {timing('recognitionStart');recognition.start();callbacks.onState(true);}catch{failed=true;session++;callbacks.onState(false);callbacks.onError('Could not start the microphone. Try typing your order.');}
   },finish(){if(!disposed&&recognition&&!finishing)try{finishing=true;recognition.stop();}catch{callbacks.onError('Could not finish speech. Try typing your order.');}},stop(){session++;abortRecognition();callbacks.onState(false);},dispose(){disposed=true;session++;abortRecognition();}};
 }

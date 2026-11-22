@@ -1,0 +1,293 @@
+{
+  "schemaVersion": 1,
+  "menuVersion": "starbucks-menu-b06e76b0e1761aef",
+  "evidenceClass": "targeted-development-regression",
+  "cases": [
+    {
+      "id": "large-black-coffee",
+      "split": "dev",
+      "text": "I want a large black coffee",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "480:Hot",
+            "size": "Venti",
+            "quantity": 1,
+            "instructionIncludes": [
+              "I want a large black coffee"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "coffee-language",
+        "regression"
+      ]
+    },
+    {
+      "id": "small-regular-coffee",
+      "split": "dev",
+      "text": "A small regular coffee please",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "480:Hot",
+            "size": "Tall",
+            "quantity": 1,
+            "instructionIncludes": [
+              "A small regular coffee please"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "coffee-language",
+        "regression"
+      ]
+    },
+    {
+      "id": "medium-brewed-coffee",
+      "split": "dev",
+      "text": "One medium brewed coffee",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "480:Hot",
+            "size": "Grande",
+            "quantity": 1,
+            "instructionIncludes": [
+              "One medium brewed coffee"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "coffee-language",
+        "regression"
+      ]
+    },
+    {
+      "id": "plain-coffee",
+      "split": "dev",
+      "text": "A coffee please",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "480:Hot",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "A coffee please"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "coffee-language",
+        "regression"
+      ]
+    },
+    {
+      "id": "iced-coffee",
+      "split": "dev",
+      "text": "A large iced coffee, black",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "2123863:Iced",
+            "size": "Venti",
+            "quantity": 1,
+            "instructionIncludes": [
+              "A large iced coffee, black"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "coffee-language",
+        "regression"
+      ]
+    },
+    {
+      "id": "cold-brew",
+      "split": "dev",
+      "text": "A small cold brew",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "2121255:Iced",
+            "size": "Tall",
+            "quantity": 1,
+            "instructionIncludes": [
+              "A small cold brew"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "coffee-language",
+        "regression"
+      ]
+    },
+    {
+      "id": "dark-roast",
+      "split": "dev",
+      "text": "A large dark roast coffee",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "479:Hot",
+            "size": "Venti",
+            "quantity": 1,
+            "instructionIncludes": [
+              "A large dark roast coffee"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "coffee-language",
+        "regression"
+      ]
+    },
+    {
+      "id": "decaf-roast",
+      "split": "dev",
+      "text": "A medium decaf black coffee",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "481:Hot",
+            "size": "Grande",
+            "quantity": 1,
+            "instructionIncludes": [
+              "A medium decaf black coffee"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "coffee-language",
+        "regression"
+      ]
+    },
+    {
+      "id": "americano",
+      "split": "dev",
+      "text": "One large black Americano",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "406:Hot",
+            "size": "Venti",
+            "quantity": 1,
+            "instructionIncludes": [
+              "One large black Americano"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "coffee-language",
+        "regression"
+      ]
+    },
+    {
+      "id": "packaged-pike-place",
+      "split": "dev",
+      "text": "A one-pound bag of Pike Place Roast whole beans",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "24:Whole-Bean",
+            "size": "1-lb",
+            "quantity": 1,
+            "instructionIncludes": [
+              "A one-pound bag of Pike Place Roast whole beans"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "coffee-language",
+        "regression"
+      ]
+    },
+    {
+      "id": "medium-roast-without-size",
+      "split": "dev",
+      "text": "Medium roast coffee please",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "480:Hot",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "Medium roast coffee please"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "coffee-language",
+        "regression"
+      ]
+    }
+  ]
+}

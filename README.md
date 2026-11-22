@@ -27,8 +27,9 @@ Conversational ordering uses OpenRouter and sends text and relevant cart context
 - The menu is a recorded snapshot, not current store inventory.
 - Customization requests remain literal text unless resolved by the recipe model. They do not establish a verified café recipe.
 - Stored illustrative USD prices appear immediately. Verified store quotes are requested automatically through an optional HTTP service; unavailable live quotes retain clearly labeled demo estimates. See [pricing setup](docs/pricing.md).
-- One tap starts a voice conversation that listens between turns until you end it. Recognition pauses during final interpretation and replies; leaving the page or a speech error stops it. Browser speech recognition depends on browser and service availability. Stable interim text may be interpreted before speech finishes; only final matching speech can update the cart. Audio is not stored by this application.
+- One tap starts a voice conversation. After an accepted order, the barista asks “Anything else?” and listens. Five quiet seconds trigger a price readback and end the conversation; speech pauses the timer until it ends. Recognition pauses during final interpretation and replies; leaving the page or a speech error stops it. Browser speech recognition depends on browser and service availability. Stable interim text may be interpreted before speech finishes; only final matching speech can update the cart. Audio is not stored by this application.
 - An illustrated barista follows the conversation state. Drink sketches distinguish typical espresso, milk, and foam layers; they are illustrative, not verified recipes. New drinks fill in stages. Structured ingredient edits and clear accepted requests such as “extra shot,” “half the milk,” or “no foam” adjust the matching layers. Later explicit corrections take precedence; unsupported or ambiguous requests remain textual. These symbolic amounts do not establish a verified café recipe or price. All animation respects reduced motion.
+- Demo checkout reviews the current store, cart and available price. Only **Simulate payment** creates a demo receipt; no card details, real charge, or café submission are involved. Confirming an order does not mark it paid.
 - The cart lives in browser memory. Reloading clears it. Confirmation only confirms the simulated cart.
 
 ## Develop
@@ -48,6 +49,7 @@ Tests use deterministic fixtures. `eval:menu` validates evaluation cases without
 | Guide | Purpose |
 | --- | --- |
 | [Architecture](docs/architecture.md) | Code layout, decision pipeline, and data flow |
+| [Art direction](docs/design/art-direction.md) | Café storyboard, illustration rules, and motion |
 | [State machines](docs/state-machines.md) | Voice and ordering states, events, and cancellation |
 | [Testing](docs/testing.md) | Local checks and test coverage |
 | [Evaluation](docs/evaluation.md) | Model quality, token, and latency evaluation |

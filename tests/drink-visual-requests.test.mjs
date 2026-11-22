@@ -121,3 +121,18 @@ test('fixes the illustrated scale at the drink family capacity', () => {
   assert.equal(drinkVisual({ productId: 'latte', temperature: 'hot', shots: 0, milk: 'none', milkAmount: 'none' }).capacity, 82);
   assert.equal(visual(['no milk'], { ...latte, name: 'Earl Grey Tea Latte' }).capacity, 84);
 });
+
+test('removing an ingredient drains only that layer in the accepted voice sequence', () => {
+  const history = ['one latte', 'add an extra shot', 'half the milk'];
+  const before = visual(history);
+  const after = visual([...history, 'remove the foam']);
+  assert.equal(height(after, 'foam'), undefined);
+  assert.equal(height(after, 'milk'), height(before, 'milk'));
+  assert.equal(height(after, 'espresso'), height(before, 'espresso'));
+  assert.equal(after.capacity, before.capacity);
+  assert.deepEqual(history, ['one latte', 'add an extra shot', 'half the milk']);
+  for (const phrase of ['omit the foam', 'skip foam']) assert.equal(height(visual([phrase]), 'foam'), undefined);
+  assert.equal(height(visual(['extra cold foam', 'remove the cold foam']), 'coldFoam'), undefined);
+  assert.equal(height(visual(['extra shot', 'remove the extra shot']), 'espresso'), height(visual([]), 'espresso'));
+  assert.deepEqual(visual(['remove the milk chocolate', "don't remove foam", 'remove ice cream']), visual([]));
+});

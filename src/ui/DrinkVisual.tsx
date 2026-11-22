@@ -1,7 +1,8 @@
 import { memo, useId, useLayoutEffect, useRef } from 'react';
 import type { Drink, MenuLine } from '../contracts';
 import type { MenuDirectoryProduct } from '../catalog/menu-directory-contracts';
-import { drinkPalette, drinkVisual } from './drink-visual.mjs';
+import { drinkVisual } from './drink-visual.mjs';
+import { drinkGeometry } from './drink-geometry.mjs';
 import './drink-visual.css';
 
 type Props = { item: Drink | MenuLine; product?: MenuDirectoryProduct; compact?: boolean };
@@ -34,20 +35,8 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
   const shine = useId();
   const visual = drinkVisual(item, product);
   const { family, iced, layers, ice, whip, size } = visual;
-  const tall = iced || family === 'blended';
+  const { tall, iceCount, parts } = drinkGeometry(visual);
   const outline = tall ? glass : mug;
-  const iceCount = ice === 'extra' ? 5 : ice === 'regular' ? 3 : ice === 'light' ? 1 : 0;
-  const displayHeight = family === 'espresso' ? 35 : tall ? 85 : 72;
-  const liquidScale = displayHeight / visual.capacity;
-  const levels = new Map(layers.map(layer => [layer.kind, layer.height]));
-  let bottom = 114;
-  const parts = Object.entries(drinkPalette).map(([kind, [label, color]]) => {
-    const height = levels.get(kind) ?? 0;
-    const displayHeight = height * liquidScale;
-    const part = {kind, label, color, height, bottom, top: bottom - displayHeight, displayHeight};
-    bottom -= displayHeight;
-    return part;
-  });
   const activeParts = parts.filter(layer => layer.height > 0);
   const visualKey = [family, size, iced, ice, whip, ...layers.map(layer => `${layer.kind}:${layer.height}`)].join("/");
   const key = [...layers.map(layer => layer.label), ...(iceCount ? ['Ice'] : []), ...(whip ? ['Whip'] : [])];

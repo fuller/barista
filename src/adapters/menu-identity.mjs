@@ -1,7 +1,24 @@
-export function buildMenuIdentityPacket({ group, text }) {
+export const COFFEE_GROUP_GUIDANCE = 'A cup of black coffee, regular coffee, brewed coffee or iced coffee belongs to prepared Beverage. Orders for medium roast and dark roast coffee are prepared Beverage unless the source requests packaged coffee. Beans, grounds and VIA belong to packaged Coffee.';
+export const CUP_SIZE_GUIDANCE = 'For an explicitly requested prepared-drink cup size, small means Tall, medium means Grande, and large means Venti. These words do not specify cup size when they describe roast, an ingredient amount, or a package. Use only an offered size code.';
+
+export function buildMenuIdentityPacket({ group, text, questionProfile = 'lean-v10' }) {
     const choice = (instructions, criteria) => ({ type: 'choice', instructions, criteria });
     const identityQuestion = choice('Select the BASE MENU PRODUCT for the owning transcript only. Ignore count, size, and preparation/customization requests when identifying its base: those are retained separately and are not grounds to reject a known base product. Shaken Espresso means Iced Shaken Espresso (its standard base form). In coffee context American/Americana means Americano. Ordinary latte and Americano default Hot unless iced is explicitly requested. Select a known standard base confidently; unchanged only when no base menu product can be identified. Never let other cart products or unrelated clauses change the product of this owning transcript.', { unchanged: 'No unique exact menu match', ...Object.fromEntries(group.products.map(p => [p.identity, p.name + ' — ' + p.formCode])) });
     identityQuestion.instructions += ' Within this owning clause choose the LAST explicitly corrected base/form; earlier base mentions are superseded and explicitly negated forms are excluded. This remains one order unless a separate item count/action independently requests another item; extraction already separated independent requests. Preserve all original wording as notes, but select only the final corrected, non-negated base/form.';
+    if (questionProfile === 'lean-v10') {
+        const defaultCoffee = group.products.find(product => product.productType === 'Beverage'
+            && product.formCode === 'Hot' && product.name === 'Medium Roast - Pike Place® Roast');
+        const darkRoast = group.products.find(product => product.productType === 'Beverage'
+            && product.formCode === 'Hot' && product.name.startsWith('Featured Dark Roast - '));
+        const icedCoffee = group.products.find(product => product.productType === 'Beverage'
+            && product.formCode === 'Iced' && product.name === 'Iced Coffee');
+        if (defaultCoffee)
+            identityQuestion.instructions += ` When the order names only ordinary prepared coffee (coffee, black coffee, regular coffee, brewed coffee, hot coffee, or medium roast coffee), select ${defaultCoffee.identity} (${defaultCoffee.name} — Hot). Black describes serving without milk. An explicitly named roast, decaf request, product type or form overrides this default. For example, explicit Americano and packaged beans keep their own identity.`;
+        if (darkRoast)
+            identityQuestion.instructions += ` For a cup of dark roast coffee without an explicitly named roast, select ${darkRoast.identity} (${darkRoast.name} — Hot), the featured brewed dark roast.`;
+        if (icedCoffee)
+            identityQuestion.instructions += ` For plain iced coffee select ${icedCoffee.identity} (${icedCoffee.name} — Iced). Cold brew and iced Americano require those products to be explicitly requested.`;
+    }
     const identityState = { transcript: text };
     return { state: identityState, questions: { identity: identityQuestion } };
 }

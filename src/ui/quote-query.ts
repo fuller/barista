@@ -38,7 +38,7 @@ export function useLiveQuote(order:Order,available:boolean,store:Store|null,cach
  const demo=useMemo(()=>quoteDemoOrder(order),[order]);
  const refresh=useCallback(()=>{if(enabled&&hasItems){cache.delete(order,store,effectiveScope);refreshFor.current=identity;void query.refetch();}},[enabled,hasItems,cache,order,store,effectiveScope,identity,query.refetch]);
  return {
-  quote:(verified??demo) as Quote,loading:enabled&&query.isFetching,
+  quote:(verified??demo) as Quote,verifiedQuote:verified as LiveQuote|null,loading:enabled&&query.isFetching,
   refresh,
   status:verified?(query.isFetching?'Checking live prices…':`Live prices · ${store?.name}`):!store?'Demo prices · choose a store for live prices':!available||!hasItems?'Demo prices':query.isError?(query.error?.message==='Choose your store again to refresh live prices.'?'Demo prices · '+query.error.message:'Demo prices · live pricing unavailable'):query.isFetching?'Demo prices · live quote pending':'Demo prices',
  };

@@ -1,13 +1,14 @@
-import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import type {Drink,IngredientPath} from '../contracts';
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import type {Drink,IngredientPath,Order,Quote} from '../contracts';
 import {StorePicker,defaultStoreZip,searchStores,storeAddress} from './StorePicker';
 import type {Store} from './StorePicker';
 import {VoicePreview} from './VoicePreview';
 import {MenuView} from './MenuView';
 import {OrderPanel} from './OrderPanel';
+import {DemoCheckout} from './DemoCheckout';
 import {CafeScene} from './CafeScene';
 import {useLiveQuote} from './quote-query';
-import {pricingAvailable} from './quote-cache.mjs';
+import {expiryTime,pricingAvailable} from './quote-cache.mjs';
 import {useOrdering} from './use-ordering';
 import {useCatalog,useMenuDirectory} from './catalog-query';
 import {defaultCatalogService} from '../catalog/service.mjs';
@@ -17,6 +18,10 @@ function MenuSheet({children,onClose}:{children:React.ReactNode;onClose:()=>void
  useEffect(()=>{closeButton.current?.focus();},[]);
  return <section id="browse-menu" className="menu-sheet" role="region" aria-label="Browse menu" onKeyDown={event=>{if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();onClose();}}}><div className="menu-sheet-top"><span>Something for every kind of day.</span><button ref={closeButton} type="button" onClick={onClose} aria-label="Close menu">Close <span aria-hidden="true">×</span></button></div>{children}</section>;
 }
+type ReviewedOrder={order:Order;storeId:string};
+type DemoReceipt=ReviewedOrder&{priceKey:string};
+const checkoutPriceKey=(quote:Quote)=>JSON.stringify([quote.estimated,quote.subtotalCents,quote.taxCents,quote.totalCents,quote.provenance]);
+
 export default function App(){
  const catalog=useCatalog(),menuDirectory=useMenuDirectory();
  const [menuOpen,setMenuOpen]=useState(false),[typing,setTyping]=useState(false),[text,setText]=useState('');
@@ -24,6 +29,7 @@ export default function App(){
  const [store,setStore]=useState<Store|null>(null),[choosingStore,setChoosingStore]=useState(false),[storeError,setStoreError]=useState('');
  const defaultStoreRequest=useRef<AbortController|null>(null);
  const activeStore=choosingStore?null:store;
+ const [checkout,setCheckout]=useState<ReviewedOrder|null>(null),[demoReceipt,setDemoReceipt]=useState<DemoReceipt|null>(null);
  const [configReady,setConfigReady]=useState(false);
  const [connectionAttempt,setConnectionAttempt]=useState(0),[connectionError,setConnectionError]=useState('');
  const [config,setConfig]=useState({liveAvailable:false,model:'',provider:'',pricingAvailable:false,cacheScope:null as string|null});
@@ -77,10 +83,35 @@ export default function App(){
  const stableMenuSelect=useCallback((identity:string,size:string|null)=>menuSelectRef.current(identity,size),[]);
  const menuView=useMemo(()=><MenuView catalog={catalog.data} menuDirectory={menuDirectory.data} onSelect={stableMenuSelect}/>,[catalog.data,menuDirectory.data,stableMenuSelect]);
  const pricing=useLiveQuote(order,configReady&&config.pricingAvailable,activeStore,config.cacheScope),quote=pricing.quote;
+ const {setCloseoutQuote}=workflow;
+ const verifiedQuote=pricing.verifiedQuote;
+ useLayoutEffect(()=>{
+  setCloseoutQuote(verifiedQuote&&verifiedQuote.totalCents!==null?{revision:verifiedQuote.revision,storeId:verifiedQuote.storeId,expiresAt:expiryTime(verifiedQuote.expiresAt),totalCents:verifiedQuote.totalCents}:null);
+ },[setCloseoutQuote,verifiedQuote]);
  const update=useCallback((item:Drink,changes:Partial<Drink>,touched?:IngredientPath[])=>{setError('');commit([{type:'update',itemId:item.id,changes,...(touched?.length?{touched}:{})}]);},[setError,commit]);
  const hasItems=order.items.length+(order.menuItems?.length??0)>0;
+ const priceKey=checkoutPriceKey(quote);
+ const checkoutOpen=hasItems&&!busy&&!pending&&checkout?.order===order&&checkout.storeId===activeStore?.storeId;
+ const demoPaid=demoReceipt?.order===order&&demoReceipt.storeId===activeStore?.storeId&&demoReceipt.priceKey===priceKey;
+ useLayoutEffect(()=>{
+  if(checkout&&!checkoutOpen)setCheckout(null);
+  if(demoReceipt&&!demoPaid&&!choosingStore)setDemoReceipt(null);
+ },[checkout,checkoutOpen,demoReceipt,demoPaid,choosingStore]);
+ const openCheckout=useCallback(()=>{
+  if(!activeStore||!hasItems||demoPaid||busy||pending)return;
+  if(conversation)endConversation();
+  setCheckout({order,storeId:activeStore.storeId});
+ },[activeStore,hasItems,demoPaid,busy,pending,conversation,endConversation,order]);
+ function simulatePayment(){
+  if(!checkoutOpen||!checkout||demoPaid||quote.subtotalCents===null||!quote.estimated&&(quote.totalCents===null||!verifiedQuote||expiryTime(verifiedQuote.expiresAt)<=Date.now()))return false;
+  const confirmed=workflow.confirmDemoOrder(checkout.order,checkout.storeId);
+  if(!confirmed)return false;
+  setDemoReceipt({order:confirmed,storeId:checkout.storeId,priceKey});
+  setCheckout(null);
+  return true;
+ }
  const greeting=order.confirmed?'All set.':hasItems?'Anything else?':'Hello.';
- const greetingLine=order.confirmed?'Your practice order is ready.':hasItems?'Make a change, or confirm your order.':'What can I get started for you?';
+ const greetingLine=demoPaid?'Your demo receipt is ready.':hasItems?'Make a change, or review your demo checkout.':'What can I get started for you?';
  const lastUserIndex=messages.reduce((index,message,current)=>message.role==='user'?current:index,-1);
  const lastRequest=lastUserIndex>=0?messages[lastUserIndex].text:undefined;
  const lastAnswer=messages.slice(lastUserIndex+1).filter(message=>message.role==='assistant').at(-1)?.text;
@@ -101,7 +132,8 @@ export default function App(){
     <div className="counter-alternatives"><button type="button" aria-expanded={typing} aria-controls="typed-order" onClick={toggleTyping}>{typing?'Hide typing':'Type instead'}</button><span aria-hidden="true">·</span><button type="button" ref={menuTrigger} aria-controls="browse-menu" aria-expanded={menuOpen} onClick={openMenu}>Browse menu</button></div>
     {typing&&<form id="typed-order" className="typed-order" onSubmit={event=>{event.preventDefault();submit(text);}}><label className="sr-only" htmlFor="order-input">Tell us your order</label><input ref={textInput} id="order-input" enterKeyHint="send" maxLength={600} value={text} onFocus={()=>{if(conversation)endConversation();}} onChange={event=>{if(conversation)endConversation();setText(event.target.value);}} placeholder="An iced latte with oat milk…" autoComplete="off"/><button type="submit" disabled={!text.trim()||!liveReady||busy} aria-label="Send order"><Icon kind="arrow"/></button></form>}
     <details className="counter-details"><summary>Conversation settings & details</summary><label className="spoken-replies"><input type="checkbox" checked={replies} onChange={event=>setReplies(event.target.checked)}/> Spoken replies</label><div className="conversation-history">{messages.map((message,index)=><p key={index}><strong>{message.role==='assistant'?'barista':'You'}</strong> {message.text}</p>)}</div>{localTiming&&<details className="diagnostics" aria-label="Local voice timing"><summary>Local voice timing</summary><p>Milliseconds from microphone click to the next animation callback.</p><pre>{JSON.stringify(localTiming)}</pre></details>}{metrics&&<details className="diagnostics"><summary>Turn diagnostics</summary><p>{metrics.totalRequests} requests · {Math.round(metrics.totalMs)} ms</p></details>}<p>Menu version {order.catalogVersion}</p><button type="button" onClick={startNewOrder}>Start new order</button></details>
-   </section><div className="counter-order"><OrderPanel storeLabel={store?storeAddress(store):'Choose a store'} menuDirectory={menuDirectory.data} order={order} quote={quote} pricingStatus={pricing.status} pricingLoading={pricing.loading} onRefreshPrices={pricing.refresh} change={change} commit={commit} update={update}/></div></div>
+   </section><div className="counter-order"><OrderPanel storeLabel={store?storeAddress(store):'Choose a store'} menuDirectory={menuDirectory.data} order={order} quote={quote} pricingStatus={pricing.status} pricingLoading={pricing.loading} onRefreshPrices={pricing.refresh} change={change} commit={commit} update={update} demoPaid={demoPaid} checkoutDisabled={!activeStore||busy||Boolean(pending)} onCheckout={openCheckout}/></div></div>
+   {checkoutOpen&&activeStore&&<DemoCheckout order={order} store={activeStore} quote={quote} priceKey={priceKey} expiresAt={verifiedQuote?expiryTime(verifiedQuote.expiresAt):null} menuDirectory={menuDirectory.data} onClose={()=>setCheckout(null)} onPayment={simulatePayment}/>}
    {menuOpen&&<MenuSheet onClose={closeMenu}>{menuView}<div className="catalog-note"><p>Product photos show menu items. Demo menu prices; live store quotes when available.</p>{(menuDirectory.isError||catalog.isError)&&<p>Refresh failed. Showing the last good menu.</p>}<button type="button" disabled={menuDirectory.isFetching||catalog.isFetching} onClick={()=>{void menuDirectory.refetch();void catalog.refetch();}}>Refresh menu</button></div></MenuSheet>}
   </>}
   <footer><span>A practice order, made your way.</span><span>No payment or café order placed.</span></footer>

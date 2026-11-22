@@ -1,9 +1,9 @@
 import {useEffect,useLayoutEffect,useMemo,useState} from 'react';
 import {useActorRef,useSelector} from '@xstate/react';
-import type {Command} from '../contracts';
+import type {Command,Order} from '../contracts';
 import {createOrder} from '../domain/order.mjs';
 import {defaultCatalogService} from '../catalog/service.mjs';
-import {orderingMachine} from '../application/ordering-machine.ts';
+import {orderingMachine,type CloseoutQuote} from '../application/ordering-machine.ts';
 
 export function useOrdering(connection:{ready:boolean;available:boolean;error:string}){
  const [initialOrder]=useState(()=>createOrder(defaultCatalogService.version));
@@ -20,7 +20,16 @@ export function useOrdering(connection:{ready:boolean;available:boolean;error:st
   return ()=>{document.removeEventListener('visibilitychange',hidden);window.removeEventListener('pagehide',end);};
  },[actor]);
  const actions=useMemo(()=>({
+  setCloseoutQuote(quote:CloseoutQuote|null){actor.send({type:'PRICE.CHANGED',quote});},
   changeStore(storeId:string|null){actor.send({type:'STORE.CHANGED',storeId});},
+  confirmDemoOrder(order:Order,storeId:string){
+   const snapshot=actor.getSnapshot(),current=snapshot.context;
+   if(current.order!==order||current.storeId!==storeId||current.pending||snapshot.hasTag('busy'))return null;
+   if(current.order.confirmed)return current.order;
+   actor.send({type:'ORDER.COMMIT',commands:[{type:'confirm'}]});
+   const confirmed=actor.getSnapshot().context.order;
+   return confirmed.confirmed?confirmed:null;
+  },
   commit(commands:Command[]){const before=actor.getSnapshot().context.order;actor.send({type:'ORDER.COMMIT',commands});return actor.getSnapshot().context.order!==before;},
   submit(text:string){actor.send({type:'ORDER.SUBMIT',text});return actor.getSnapshot().hasTag('busy');},
   startConversation(){actor.send({type:'CONVERSATION.START'});},

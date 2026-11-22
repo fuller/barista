@@ -32,7 +32,7 @@ test('voice corrections animate only the committed drink ingredients',async({app
  expect(await browser.evaluate(()=>document.querySelector('[data-pour-ingredient=milk]')!.getAnimations().some(a=>a.playState==='running'))).toBe(false);
  expect(await browser.evaluate(()=>{document.querySelector('.drink-visual')!.getAnimations({subtree:true}).forEach(a=>a.finish());return new DOMMatrixReadOnly(getComputedStyle(document.querySelector('aside [data-layer=espresso] .drink-visual-fluid')!).transform).d;})).toBeCloseTo(espressoPixels,3);
  await say('add an extra shot');expect((await layers()).espresso).toBeGreaterThan(baseline.espresso);
- await say('no foam');expect((await layers()).foam).toBe(0);
+ await say('remove the foam');expect((await layers()).foam).toBe(0);
  expect(await browser.evaluate(()=>{const node=document.querySelector('aside [data-layer=foam] .drink-visual-fluid')!;document.querySelector('.drink-visual')!.getAnimations({subtree:true}).forEach(a=>a.finish());return new DOMMatrixReadOnly(getComputedStyle(node).transform).d;})).toBe(0);
  expect(await browser.evaluate(()=>document.querySelectorAll('aside article.drink').length)).toBe(1);
  expect(inputs).toHaveLength(6);expect(inputs[5].order.menuItems[0].id).toBe('menu-1');
