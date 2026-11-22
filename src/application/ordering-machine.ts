@@ -24,7 +24,8 @@ type Preview=ReturnType<typeof buildVoicePreview>;
 export type CloseoutQuote={revision:number;storeId:string;expiresAt:number;totalCents:number};
 export type OrderingInput={order:Order;silenceMs?:number;request?:typeof requestTurn;createVoiceInput?:typeof createVoiceInput;createVoiceOutput?:typeof createVoiceOutput;timing?:Timing;makeId?:()=>string;preparationOptions?:Pick<Parameters<typeof createVoicePreparation>[0],'setTimer'|'clearTimer'|'delayMs'>};
 type Runtime={voice:ReturnType<typeof createVoiceInput>|null;output:ReturnType<typeof createVoiceOutput>|null;preparation:Preparation|null;traces:Map<string,ReturnType<Timing['fork']>>};
-export type OrderingContext={conversation:boolean;closeoutArmed:boolean;finishAfterFrame:boolean;closeoutQuote:CloseoutQuote|null;reply:string|null;storeId:string|null;order:Order;change:{before:Order;after:Order;diff:ReturnType<typeof diffOrder>}|null;pending:PendingClarification|null;messages:{role:'assistant'|'user';text:string}[];error:string;metrics:DecisionMetrics|null;interim:string;preview:Preview;voiceSupported:boolean;replies:boolean;localTiming:LocalTurnTiming|null;pendingFrame:{id:string;revision:number}|null;connection:{ready:boolean;available:boolean;error:string};voiceRevision:number|null;submission:Submission|null;input:OrderingInput;timing:Timing;runtime:Runtime};
+type BaristaNotice={kind:'question'|'price';text:string};
+export type OrderingContext={notice:BaristaNotice|null;conversation:boolean;closeoutArmed:boolean;finishAfterFrame:boolean;closeoutQuote:CloseoutQuote|null;reply:string|null;storeId:string|null;order:Order;change:{before:Order;after:Order;diff:ReturnType<typeof diffOrder>}|null;pending:PendingClarification|null;messages:{role:'assistant'|'user';text:string}[];error:string;metrics:DecisionMetrics|null;interim:string;preview:Preview;voiceSupported:boolean;replies:boolean;localTiming:LocalTurnTiming|null;pendingFrame:{id:string;revision:number}|null;connection:{ready:boolean;available:boolean;error:string};voiceRevision:number|null;submission:Submission|null;input:OrderingInput;timing:Timing;runtime:Runtime};
 export type OrderingEvent=
  |{type:'STORE.CHANGED';storeId:string|null}
  |{type:'CONNECTION.CHANGED';ready:boolean;available:boolean;error:string}
@@ -118,13 +119,13 @@ export const orderingMachine=setup({
    clearResources(context,spoken);
    const id=prepared?.turnId??(context.input.makeId??(()=>crypto.randomUUID()))();
    if(spoken){context.timing.bind(id,context.order.revision);trace?.adopt(id);context.timing.mark('submit',id);}
-   return {...cleared,localTiming:spoken?context.localTiming:null,conversation:spoken&&context.conversation,closeoutArmed:spoken&&context.closeoutArmed,error:'',messages:[...context.messages,{role:'user' as const,text}],submission:{id,revision:context.order.revision,order:context.order,pending:context.pending?.revision===context.order.revision?context.pending:null,text,spoken,prepared,controller:prepared?.controller??new AbortController()}};
+   return {...cleared,notice:null,localTiming:spoken?context.localTiming:null,conversation:spoken&&context.conversation,closeoutArmed:spoken&&context.closeoutArmed,error:'',messages:[...context.messages,{role:'user' as const,text}],submission:{id,revision:context.order.revision,order:context.order,pending:context.pending?.revision===context.order.revision?context.pending:null,text,spoken,prepared,controller:prepared?.controller??new AbortController()}};
   }),
   rejectSubmit:assign(({context,event})=>event.type==='ORDER.SUBMIT'||event.type==='VOICE.FINAL'?{error:preflight(context,event.text)}:{}),
-  commit:assign(({context,event})=>{if(event.type!=='ORDER.COMMIT')return {};const next=applyCommands(context.order,event.commands) as Order;clearResources(context);return {...cleared,...acceptOrder(context,next),pending:null,error:''};}),
+  commit:assign(({context,event})=>{if(event.type!=='ORDER.COMMIT')return {};const next=applyCommands(context.order,event.commands) as Order;clearResources(context);return {...cleared,...acceptOrder(context,next),notice:null,pending:null,error:''};}),
   invalidCommit:assign(({context,event})=>{if(!context.storeId&&event.type==='ORDER.COMMIT')return {error:'Choose a store before ordering.'};try{if(event.type==='ORDER.COMMIT')applyCommands(context.order,event.commands);else if(event.type==='ORDER.RESET')createOrder(event.catalogVersion);}catch(error){return {error:errorText(error,'Could not update the order.')};}return {};}),
-  reset:assign(({context,event})=>{if(event.type!=='ORDER.RESET')return {};const next=createOrder(event.catalogVersion) as Order;clearResources(context);return {...cleared,...acceptOrder(context,next),closeoutQuote:null,pending:null,error:'',metrics:null};}),
-  startVoice:assign(({context,event})=>{clearResources(context);return {...cleared,...beginListening(context),conversation:event.type==='CONVERSATION.START'};}),
+  reset:assign(({context,event})=>{if(event.type!=='ORDER.RESET')return {};const next=createOrder(event.catalogVersion) as Order;clearResources(context);return {...cleared,...acceptOrder(context,next),notice:null,closeoutQuote:null,pending:null,error:'',metrics:null};}),
+  startVoice:assign(({context,event})=>{clearResources(context);return {...cleared,notice:context.notice?.kind==='question'?context.notice:null,...beginListening(context),conversation:event.type==='CONVERSATION.START'};}),
   resumeVoice:assign(({context})=>{
    return {...beginListening(context),reply:null};
   }),
@@ -134,17 +135,17 @@ export const orderingMachine=setup({
   }),
   closeout:assign(({context})=>{
    const answer=closeoutMessage(context);
-   return {...cleared,conversation:true,localTiming:context.localTiming,reply:context.replies&&context.runtime.output?.supported?answer:null,messages:[...context.messages,{role:'assistant' as const,text:answer}]};
+   return {...cleared,notice:{kind:'price' as const,text:answer},conversation:true,localTiming:context.localTiming,reply:context.replies&&context.runtime.output?.supported?answer:null,messages:[...context.messages,{role:'assistant' as const,text:answer}]};
   }),
   interim:assign(({context,event})=>{if(event.type!=='VOICE.INTERIM'||context.voiceRevision!==context.order.revision)return {};context.runtime.preparation?.update(event.text);return {interim:event.text};}),
   preview:assign(({context,event})=>event.type==='PREPARATION.PREVIEW'?{preview:event.response&&event.candidate&&context.voiceRevision===event.candidate.revision&&context.order.revision===event.candidate.revision?buildVoicePreview(context.order,event.response):null}:{}),
  },
 }).createMachine({
  id:'ordering',initial:'idle',
- context:({input})=>({conversation:false,closeoutArmed:false,finishAfterFrame:false,closeoutQuote:null,reply:null,storeId:null,order:input.order,change:null,pending:null,messages:[{role:'assistant',text:'Pick a favorite, or tell me what sounds good.'}],error:'',metrics:null,interim:'',preview:null,voiceSupported:false,replies:true,localTiming:null,pendingFrame:null,connection:{ready:false,available:false,error:''},voiceRevision:null,submission:null,input,timing:input.timing??createLocalTurnTiming(),runtime:{voice:null,output:null,preparation:null,traces:new Map()}}),
+ context:({input})=>({notice:null,conversation:false,closeoutArmed:false,finishAfterFrame:false,closeoutQuote:null,reply:null,storeId:null,order:input.order,change:null,pending:null,messages:[{role:'assistant',text:'Pick a favorite, or tell me what sounds good.'}],error:'',metrics:null,interim:'',preview:null,voiceSupported:false,replies:true,localTiming:null,pendingFrame:null,connection:{ready:false,available:false,error:''},voiceRevision:null,submission:null,input,timing:input.timing??createLocalTurnTiming(),runtime:{voice:null,output:null,preparation:null,traces:new Map()}}),
  invoke:{id:'resources',src:'resources',input:({context})=>({context})},
  on:{
-  'STORE.CHANGED':{target:'.idle',actions:['clear',assign(({event})=>({storeId:event.storeId,closeoutQuote:null,pending:null,error:'',metrics:null}))]},
+  'STORE.CHANGED':{target:'.idle',actions:['clear',assign(({event})=>({storeId:event.storeId,notice:null,closeoutQuote:null,pending:null,error:'',metrics:null}))]},
   'PRICE.CHANGED':{actions:assign(({context,event})=>({closeoutQuote:event.quote?.revision===context.order.revision&&event.quote.storeId===context.storeId?event.quote:null}))},
   'VOICE.READY':{actions:assign(({event})=>({voiceSupported:event.supported}))},
   'CONNECTION.CHANGED':[{guard:({context,event})=>context.conversation&&(!event.ready||!event.available),target:'.idle',actions:['clear',assign(({event})=>({connection:{ready:event.ready,available:event.available,error:event.error},error:event.error}))]},{actions:assign(({context,event})=>({connection:{ready:event.ready,available:event.available,error:event.error},error:context.error==='Connecting to live ordering…'&&event.ready?'':context.error}))}],
@@ -157,7 +158,7 @@ export const orderingMachine=setup({
   'CONVERSATION.END':{guard:({context})=>context.conversation,target:'.idle',actions:'clear'},
   'VOICE.START':{guard:'voiceAllowed',target:'.listening',actions:'startVoice'},
   'REQUEST.CANCEL':{target:'.idle',actions:['clear',assign(({event})=>({error:event.message??'Request cancelled. Your cart is unchanged.'}))]},
-  'CLARIFICATION.CANCEL':{target:'.idle',actions:['clear',assign(({context})=>({pending:null,error:'',messages:[...context.messages,{role:'assistant' as const,text:'Cancelled. What would you like next?'}]}))]},
+  'CLARIFICATION.CANCEL':{target:'.idle',actions:['clear',assign(({context})=>({pending:null,notice:null,error:'',messages:[...context.messages,{role:'assistant' as const,text:'Cancelled. What would you like next?'}]}))]},
   'UI.LAYOUT_COMMITTED':{guard:'frameMatches',actions:({context,event})=>context.timing.mark('layoutCommit',event.turnId)},
   'UI.FRAME_PAINTED':{guard:'frameMatches',actions:assign(({context,event})=>{context.timing.mark('nextFrame',event.turnId);return {localTiming:context.timing.complete(event.turnId,event.revision),pendingFrame:null};})},
  },
@@ -202,7 +203,7 @@ export const orderingMachine=setup({
    const answer=data.clarification||(acceptedVoiceChange?'Got it. Anything else?':next.confirmed?'Order confirmed. Your simulated receipt is ready.':data.commands.length?'Got it. Your order is updated.':'Tell me what you’d like to order.');
    const finishAfterFrame=submission.spoken&&context.conversation&&next.confirmed&&data.commands.some(command=>command.type==='confirm')&&!pending&&!data.clarification;
    const reply=submission.spoken&&!finishAfterFrame&&context.replies&&context.runtime.output?.supported?answer:null;
-   return {reply,closeoutArmed,finishAfterFrame,...(data.commands.length?acceptOrder(context,next):{}),pending,metrics:data.metrics??null,submission:null,pendingFrame:data.commands.length?{id:submission.id,revision:next.revision}:null,messages:finishAfterFrame?context.messages:[...context.messages,{role:'assistant' as const,text:answer}]};
+   return {reply,notice:data.clarification?{kind:'question' as const,text:data.clarification}:null,closeoutArmed,finishAfterFrame,...(data.commands.length?acceptOrder(context,next):{}),pending,metrics:data.metrics??null,submission:null,pendingFrame:data.commands.length?{id:submission.id,revision:next.revision}:null,messages:finishAfterFrame?context.messages:[...context.messages,{role:'assistant' as const,text:answer}]};
   })},onError:{target:'failed',actions:assign(({context,event})=>{context.timing.cancel();return {conversation:false,reply:null,submission:null,pendingFrame:null,error:errorText(event.error)};})}}},
   settled:{always:[{guard:({context})=>context.finishAfterFrame,target:'awaitingCloseout'},{guard:({context})=>Boolean(context.reply),target:'speaking'},{target:'afterReply'}]},
   awaitingCloseout:{always:{guard:({context})=>!context.pendingFrame,target:'closeout',actions:'closeout'}},

@@ -1,3 +1,4 @@
+import {enableDebugMode} from './debug-fixture';
 import {chooseStore} from './store-fixture';
 import {expect,test} from 'e2e';
 
@@ -19,6 +20,7 @@ test('empty search recovers the full menu and rapid adds remain available',async
 
 test('cart keeps rejected request drafts and exposes editing only when requested',async({app,screen})=>{
  await app.open('/');await chooseStore(screen);await screen.getByRole('button',{name:'Add Caffè Latte',exact:true}).click();
+ await enableDebugMode(screen);
  const cart=screen.getByRole('complementary',{name:'Your order'}),notes=cart.getByLabel('Caffè Latte instructions',{exact:true});
  await expect(notes).not.toBeVisible();
  await cart.getByLabel('Edit Caffè Latte',{exact:true}).click();

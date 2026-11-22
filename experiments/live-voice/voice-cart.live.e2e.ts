@@ -85,6 +85,7 @@ test('real OpenRouter accuracy and latency with synthetic recognition, cold warm
   const initialBudget=await budget();expect(initialBudget.maxRequests).toBe(providerBudget);await browser.evaluate(max=>(window as unknown as {liveVoice:Harness}).liveVoice.maxRequests=max,providerBudget);expect(initialBudget.serverRequests??initialBudget.requestCount).toBe(0);providerStart=initialBudget.requestCount;
   await chooseStore(screen,{browse:false,typing:false});
   await screen.getByText('Conversation settings & details',{exact:true}).click();
+  await screen.getByRole('checkbox',{name:'Debug mode',exact:true}).check();
   await screen.getByRole('checkbox',{name:'Spoken replies',exact:true}).uncheck();
   for(const c of cases){
    const start=await browser.evaluate(()=>(window as unknown as {liveVoice:Harness}).liveVoice.turns.length);

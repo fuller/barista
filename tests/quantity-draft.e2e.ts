@@ -1,3 +1,4 @@
+import {enableDebugMode} from './debug-fixture';
 import {chooseStore} from './store-fixture';
 import {expect,test} from 'e2e';
 
@@ -53,7 +54,7 @@ test('interim speech does not repeat cart price formatting',async({app,screen,br
   };
  });
  await browser.route('**/api/quote',route=>route.fulfill({status:503,json:{error:'Live pricing unavailable'}}));
- await app.open('/');await chooseStore(screen);
+ await app.open('/');await chooseStore(screen);await enableDebugMode(screen);
  await screen.getByRole('button',{name:'Add Caffè Latte',exact:true}).click();
  await screen.getByRole('button',{name:'Talk to barista',exact:true}).click();
  await browser.evaluate(()=>new Promise(resolve=>setTimeout(resolve,1600)));

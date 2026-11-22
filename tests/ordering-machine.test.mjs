@@ -258,3 +258,32 @@ test('an explicit voiced finish reads the current confirmed order price and ends
  assert.equal(h.resources.spoken.length,2);
  h.actor.stop();
 });
+
+test('normal presentation exposes only actionable questions and price notices',async()=>{
+ let turn=0;
+ const h=harness(async input=>++turn===1?response(input,{commands:[],clarification:'Which tea would you like?',pending:null}):response(input),{speechSupported:false,clock:new SimulatedClock()});
+ h.actor.send({type:'ORDER.SUBMIT',text:'a tea'});await flush();
+ assert.deepEqual(h.context().notice,{kind:'question',text:'Which tea would you like?'});
+ h.actor.send({type:'CONVERSATION.START'});
+ assert.deepEqual(h.context().notice,{kind:'question',text:'Which tea would you like?'});
+ h.actor.send({type:'ORDER.SUBMIT',text:'one latte'});
+ assert.equal(h.context().notice,null);
+ await flush();assert.equal(h.context().notice,null);
+ assert.equal(h.context().messages.at(-1).text,'Got it. Your order is updated.');
+ h.actor.send({type:'ORDER.RESET'});assert.equal(h.context().notice,null);
+ h.actor.stop();
+});
+
+test('a muted price notice survives voice closeout and clears when the cart changes',async()=>{
+ const clock=new SimulatedClock();
+ const h=harness(async input=>response(input),{speechSupported:false,clock});
+ h.actor.send({type:'CONVERSATION.START'});h.voice.onTranscript('one latte');await flush();
+ const frame=h.context().pendingFrame;h.actor.send({type:'UI.FRAME_PAINTED',turnId:frame.id,revision:frame.revision});
+ clock.increment(5000);
+ assert.equal(h.context().conversation,false);
+ assert.equal(h.context().notice?.kind,'price');
+ assert.match(h.context().notice.text,/estimated subtotal/);
+ h.actor.send({type:'ORDER.COMMIT',commands:[{type:'add',productId:'americano'}]});
+ assert.equal(h.context().notice,null);
+ h.actor.stop();
+});

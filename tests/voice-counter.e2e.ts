@@ -1,3 +1,4 @@
+import {enableDebugMode} from './debug-fixture';
 import {expect,test} from 'e2e';
 import {chooseStore,installStoreFixture} from './store-fixture';
 for(const width of [1440,390])test(`voice counter starts quiet with inline order and optional menu at ${width}px`,async({app,screen,browser})=>{
@@ -56,6 +57,7 @@ test('a pending or failed new request never reuses the prior confirmation acknow
   await gate;return route.fulfill({status:503,json:{error:'Ordering is temporarily unavailable.'}});
  });
  await app.open('/');await chooseStore(screen,{browse:false,typing:false});await screen.getByRole('button',{name:'Type instead',exact:true}).click();
+ await enableDebugMode(screen);
  const input=screen.getByLabel('Tell us your order',{exact:true}),log=screen.getByRole('log',{name:'Order messages',exact:true}),cart=screen.getByRole('complementary',{name:'Your order',exact:true});
  await input.fill('one latte and confirm');await screen.getByRole('button',{name:'Send order',exact:true}).click();
  await expect(log.getByText('Order confirmed. Your simulated receipt is ready.',{exact:true})).toBeVisible();

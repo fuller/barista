@@ -20,15 +20,15 @@ The storyboard uses an example hot latte. It depicts the shipped pose and layer 
 
 Use the existing system sans stack for all interface type. Set hierarchy with weight, size and spacing. The scene's painted BARISTA plaque can use the existing Georgia lettering. The current greeting scales from 40 to 58 px on desktop and uses 40 px at the mobile breakpoint. Keep status, ingredient names, and order details readable when text is enlarged. Preserve visible focus and touch targets.
 
-Keep the desktop conversation left and the order right. Stack the order under the scene and voice controls at 720 px and below. The current illustration keeps its 640:340 aspect ratio and is capped at 489 px, or 320 px at widths of 480 px and below. Keep the face, window, and counter legible at that size. Put the voice button and live status together. Keep typing and menu access visible as secondary controls, with conversation settings and history behind their disclosure.
+Keep the desktop conversation left and the order right. Stack the order under the scene and voice controls at 720 px and below. The current illustration keeps its 640:340 aspect ratio and is capped at 489 px, or 320 px at widths of 480 px and below. Keep the face, window, and counter legible at that size. Put the voice button and live status together. Keep typing and menu access visible as secondary controls. Normal view shows the barista, listening status and committed drinks; follow-up questions and price remain readable. Transcript, speculative preview, raw request history and diagnostics require the Debug mode checkbox in settings. Checkout custom requests expand on demand.
 
 ## Poses and microphone
 
 | Turn | Barista pose | Microphone and order |
 | --- | --- | --- |
 | Welcome | Upright smile and a small wave | Closed until the guest starts voice. |
-| Listening | Head tilt, raised hand, attentive gaze | Open during capture. Interim words can appear in the preview. |
-| Interpreting | Head dips and hands work near a cup | Capture pauses. Preview stays separate from committed order lines. |
+| Listening | Head tilt, raised hand, attentive gaze | Open during capture. Interim words appear only in the debug preview. |
+| Interpreting | Head dips and hands work near a cup | Capture pauses. Debug previews stay separate from committed order lines. |
 | Committed drink | Preparing or presenting, depending on turn state | After a successful commit, render the new layers. The drink animation adds no capture delay. |
 | Spoken reply | Open mouth and a small hand gesture | Closed for playback. Show the reply in the live log. |
 | Next turn or confirmation | Listening pose when capture resumes, otherwise a smile with cup and steam when ready | Resume capture only when the active session permits. Confirmation shows “All set.” |

@@ -1,3 +1,4 @@
+import {enableDebugMode} from './debug-fixture';
 import {chooseStore} from './store-fixture';
 import {expect,test} from 'e2e';
 import directory from '../src/catalog/data/starbucks-menu-directory.json' with {type:'json'};
@@ -29,7 +30,7 @@ test('recipe refresh preserves active cart and native full-menu items',async({ap
  await screen.getByRole('button',{name:'Add Caffè Latte'}).click();
  const order=screen.getByRole('complementary',{name:'Your order'});
  const revision=await browser.evaluate(()=>document.querySelector('aside.cart')!.getAttribute('data-commit-revision'));
- await screen.getByText('Conversation settings & details',{exact:true}).click();
+ await enableDebugMode(screen);
  await expect(screen.getByText('Menu version '+original.version,{exact:true})).toBeVisible();
  await browser.route('**/api/catalog',route=>route.fulfill({json:refreshed}));
  await screen.getByRole('button',{name:'Refresh menu',exact:true}).click();
@@ -158,7 +159,7 @@ test('committed modifiers and undo show authoritative final price',async({app,sc
  const input=screen.getByRole('textbox',{name:'Tell us your order'});
  await input.fill('make it hot and iced');
  await screen.getByRole('button',{name:'Send order'}).click();
- await expect(screen.getByRole('log',{name:'Order messages'}).getByText('Please choose one value for each modifier so I can keep every change.',{exact:true})).toBeVisible();
+ await expect(screen.getByRole('region',{name:'Order conversation'}).getByText('Please choose one value for each modifier so I can keep every change.',{exact:true})).toBeVisible();
  await expect(order.getByText('$5.25',{exact:true}).first()).toBeVisible();
  expect(await browser.evaluate(()=>(window as unknown as {baristaAnimationCalls:number}).baristaAnimationCalls)).toBe(animationsBeforeClarification);
 });

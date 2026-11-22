@@ -87,7 +87,7 @@
   <g id="frame-listening" transform="translate(12 52)"><g clip-path="url(#scene-mask)"><use href="#cafe-backdrop"/><use href="#barista-body"/><g transform="rotate(8 142 68)"><use href="#barista-face"/><use href="#barista-smile"/></g><path class="arm" d="M166 93q12-4 9-21l-6-9m4 8 5-4"/><path d="M190 46q5 6 0 12m7-16q8 10 0 20" fill="none" stroke="#416352" stroke-width="1.8" stroke-linecap="round"/><use href="#cafe-counter"/></g></g>
   <text x="14" y="207" class="label">MIC OPEN</text>
   <text x="14" y="230" class="caption">“A hot latte, please.”</text>
-  <text x="14" y="250" class="caption">The barista leans in. Show live words.</text>
+  <text x="14" y="250" class="caption">Attentive pose. Transcript in debug.</text>
 </g>
 <g id="beat-interpretation" transform="translate(692 170)">
   <rect width="303" height="264" rx="16" class="card"/>
@@ -95,7 +95,7 @@
   <text x="51" y="33" class="name">Interpret the request</text>
   <g id="frame-interpretation" transform="translate(12 52)"><g clip-path="url(#scene-mask)"><use href="#cafe-backdrop"/><use href="#barista-body"/><g transform="rotate(8 142 68)"><use href="#barista-face"/><use href="#barista-smile"/></g><path class="arm" d="M114 90q5 9 17 10m32-11q-9 5-22 4"/><path d="M142 92l8-10" stroke="#693f32" stroke-width="1.6"/><path d="M132 95h16l-2 12h-12Z" fill="#f3dfb8" stroke="#8e674a"/><use href="#cafe-counter"/></g></g>
   <text x="14" y="207" class="label">MIC CLOSED</text>
-  <text x="14" y="230" class="caption">Preview the request while it resolves.</text>
+  <text x="14" y="230" class="caption">Show preparation while it resolves.</text>
   <text x="14" y="250" class="caption">Keep the committed order unchanged.</text>
 </g>
 <g id="beat-first-pour" transform="translate(1020 170)">
@@ -114,7 +114,7 @@
   <g id="frame-spoken-reply" transform="translate(12 52)"><g clip-path="url(#scene-mask)"><use href="#cafe-backdrop"/><use href="#barista-body"/><g><use href="#barista-face"/><ellipse cx="142" cy="64" rx="3.5" ry="2.7" fill="#713b31"/></g><path class="arm" d="M166 92q14 1 20-8l3-4m-3 4 10-3"/><path d="M186 47q5 5 0 10m7-14q8 8 0 16" fill="none" stroke="#416352" stroke-width="1.8" stroke-linecap="round"/><use href="#cafe-counter"/></g></g>
   <text x="14" y="207" class="label">MIC CLOSED</text>
   <text x="14" y="230" class="caption">“One hot latte. Anything else?”</text>
-  <text x="14" y="250" class="caption">Show the reply in text, too.</text>
+  <text x="14" y="250" class="caption">Keep questions and price readable.</text>
 </g>
 <g id="beat-extra-shot" transform="translate(364 450)">
   <rect width="303" height="264" rx="16" class="card"/>

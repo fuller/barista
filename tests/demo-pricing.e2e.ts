@@ -1,3 +1,4 @@
+import {enableDebugMode} from './debug-fixture';
 import {expect,test} from 'e2e';
 import {chooseStore} from './store-fixture';
 
@@ -46,6 +47,7 @@ test('food and literal customizations retain clearly estimated prices without in
  await app.open('/');await chooseStore(screen);const menu=screen.getByRole('region',{name:'Full menu'}),cart=screen.getByRole('complementary',{name:'Your order'});
  await menu.getByRole('searchbox',{name:'Search menu'}).fill('Bearista');await menu.getByRole('button',{name:'Add Bearista™ Cake Pop',exact:true}).click();
  await expect(cart.getByText('Demo estimate',{exact:true})).toBeVisible();await expect(cart.getByText(/^\$\d+\.\d{2}$/).first()).toBeVisible();
+ await enableDebugMode(screen);
  await cart.getByLabel('Edit Bearista™ Cake Pop',{exact:true}).click();await cart.getByLabel('Bearista™ Cake Pop instructions').fill('with extra cream');await cart.getByRole('heading',{name:'Bearista™ Cake Pop',exact:true}).click();
  await expect(cart.getByText(/Customizations may change/i).first()).toBeVisible();await expect(cart.getByText(/Tax not included/i)).toBeVisible();
  expect(await browser.evaluate(()=>sessionStorage.getItem('barista:price-quotes:v1'))).toBe(null);

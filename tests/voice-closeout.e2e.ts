@@ -103,7 +103,7 @@ test('voice reads the corrected live total after five quiet seconds and leaves t
  await expect.poll(async()=>(await state()).timer).toBe(true);
  await browser.evaluate(()=>{(window as Window&{closeout:CloseoutControls}).closeout.elapseSilence();return null;});
  await expect.poll(async()=>(await state()).spoken.at(-1)).toEqual({text:'Your total is $7.44. Your demo checkout is ready.',mic:false});
- await expect(screen.getByRole('log',{name:'Order messages'}).getByText('Your total is $7.44. Your demo checkout is ready.',{exact:true})).toBeVisible();
+ await expect(screen.getByRole('region',{name:'Order conversation'}).getByText('Your total is $7.44. Your demo checkout is ready.',{exact:true})).toBeVisible();
  expect((await state()).timer).toBe(false);
  expect(turns).toBe(2);
  await browser.evaluate(()=>{(window as Window&{closeout:CloseoutControls}).closeout.failReply();return null;});

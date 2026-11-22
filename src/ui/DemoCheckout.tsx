@@ -9,6 +9,7 @@ import {storeAddress,type Store} from './StorePicker';
 import './demo-checkout.css';
 
 type Props={
+ debug?:boolean;
  order:Order;
  store:Store;
  quote:Quote;
@@ -19,7 +20,7 @@ type Props={
  onPayment:()=>boolean;
 };
 
-export function DemoCheckout({order,store,quote,priceKey,expiresAt,menuDirectory,onClose,onPayment}:Props){
+export function DemoCheckout({debug=false,order,store,quote,priceKey,expiresAt,menuDirectory,onClose,onPayment}:Props){
  const dialog=useRef<HTMLDialogElement>(null);
  const back=useRef<HTMLButtonElement>(null);
  const titleId=useId(),noticeId=useId();
@@ -70,7 +71,7 @@ export function DemoCheckout({order,store,quote,priceKey,expiresAt,menuDirectory
     return <li key={item.id}>
      <p><strong>{item.name}</strong><span>Qty {item.quantity}</span></p>
      {size&&<p>{size}</p>}
-     {item.instructions.length>0&&<ul className="demo-checkout-requests">{item.instructions.map((instruction,index)=><li key={index}>{instruction}</li>)}</ul>}
+     {item.instructions.length>0&&(debug?<ul className="demo-checkout-requests">{item.instructions.map((instruction,index)=><li key={index}>{instruction}</li>)}</ul>:<details><summary>Custom requests</summary><ul className="demo-checkout-requests">{item.instructions.map((instruction,index)=><li key={index}>{instruction}</li>)}</ul></details>)}
     </li>;
    })}
   </ul>

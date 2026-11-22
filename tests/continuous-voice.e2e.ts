@@ -1,3 +1,4 @@
+import {enableDebugMode} from './debug-fixture';
 import {expect} from 'e2e';
 import {test} from '@e2e-dev/web';
 import type {Command, TurnRequest} from '../src/contracts';
@@ -158,6 +159,7 @@ test('one voice conversation corrects a latte and ignores stale speech callbacks
 
   await app.open('/');
   await chooseStore(screen, {browse: false, typing: false});
+  await enableDebugMode(screen);
   const cart = screen.getByRole('complementary', {name: 'Your order'});
   const talk = screen.getByRole('button', {name: 'Talk to barista'});
   const end = screen.getByRole('button', {name: 'End conversation'});
