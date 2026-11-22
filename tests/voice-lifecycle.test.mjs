@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {transform} from 'esbuild';
 const {code}=await transform(await readFile(new URL('../src/adapters/voice.ts',import.meta.url),'utf8'),{loader:'ts',format:'esm'});
-const {createVoiceInput}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {createVoiceInput,createVoiceOutput}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 function setup(){
  const instances=[],transcripts=[],states=[],errors=[];
  class Recognition {constructor(){instances.push(this);}start(){}abort(){this.onend?.();}}
@@ -77,4 +77,22 @@ for(const emptyResults of [[],[{isFinal:false,0:{transcript:'   '}}]])test('with
  input.start();const r=instances[0];r.onresult({results:[{isFinal:false,0:{transcript:'a latte'}}]});r.onresult({results:emptyResults});
  assert.deepEqual(partials,['a latte','']);assert.deepEqual(finals,[]);assert.equal(events.includes('finalTranscript'),false);
  r.onresult({results:[{isFinal:true,0:{transcript:'a tea'}}]});assert.deepEqual(finals,['a tea']);
+});
+
+test('spoken replies finish only on native end, cancelled callbacks stay stale',()=>{
+ const utterances=[],events=[];
+ globalThis.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
+ globalThis.window={speechSynthesis:{speak:value=>utterances.push(value),cancel(){}}};
+ try{
+  const voice=createVoiceOutput();voice.speak('one',()=>events.push('one'));const late=utterances[0].onend;
+  voice.stop();voice.speak('two',()=>events.push('two'),()=>events.push('error'));
+  late();assert.deepEqual(events,[]);utterances[1].onend();assert.deepEqual(events,['two']);
+  voice.speak('three',()=>events.push('three'),()=>events.push('error'));utterances[2].onerror();assert.deepEqual(events,['two','error']);
+ }finally{delete globalThis.SpeechSynthesisUtterance;}
+});
+test('unsupported speech synthesis completes without waiting for a native event',()=>{
+ globalThis.window={};const output=createVoiceOutput();let completed=0;assert.equal(output.supported,false);output.speak('done',()=>completed++);assert.equal(completed,1);
+});
+test('ending or replacing a microphone session tolerates an already stopped recognizer',()=>{
+ const h=setup();h.input.start();h.instances[0].abort=()=>{throw Error('already stopped');};h.input.stop();h.input.start();h.instances[1].abort=()=>{throw Error('already stopped');};h.input.dispose();
 });

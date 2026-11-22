@@ -57,7 +57,7 @@ test('edits, duplicates, undoes, and preserves the cart after a contradiction', 
   await expect(order.getByText('$5.75', { exact: true }).first()).toBeVisible();
 
   await submitTurn('a latte or mocha');
-  await expect(screen.getByText('Please request one drink or one clear change at a time.', { exact: true })).toBeVisible();
+  await expect(screen.getByRole('log',{name:'Order messages'}).getByText('Please request one drink or one clear change at a time.', { exact: true })).toBeVisible();
   await expect(order.getByText('1 drink', { exact: true })).toBeVisible();
   await expect(order.getByText('$5.75', { exact: true }).first()).toBeVisible();
 });
@@ -70,7 +70,7 @@ test('keeps live ordering accessible on mobile and preserves default mocha pumps
 
   await screen.getByRole('textbox',{name:'Tell us your order'}).fill('a mocha');
   await screen.getByRole('button',{name:'Send order'}).click();
-  await screen.getByRole('button',{name:/View order/}).click();
+
   const order = screen.getByRole('complementary', { name: 'Your order' });
   await expect(order.getByText('$5.75', { exact: true }).first()).toBeVisible();
   await screen.getByText(/^Customize\s*\+$/).click();

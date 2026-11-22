@@ -48,7 +48,7 @@ test('revised voice benchmark commits only matching final speech',async({app,scr
  await app.open('/');await chooseStore(screen);
  const samples:number[]=[];
  for(let index=0;index<5;index++){
-  await screen.getByRole('button',{name:'Start microphone'}).click();
+  await screen.getByRole('button',{name:'Talk to barista'}).click();
   await browser.evaluate(async()=>{const r=(window as unknown as {testRecognition:{onresult:(event:unknown)=>void}}).testRecognition;r.onresult({results:[{isFinal:false,0:{transcript:'one americano'}}]});await new Promise(resolve=>setTimeout(resolve,950));r.onresult({results:[{isFinal:false,0:{transcript:'one cold brew'}}]});await new Promise(resolve=>setTimeout(resolve,950));});
   const beforeFinal=requests;
   expect(transcripts.slice(-2)).toEqual(['one americano','one cold brew']);
@@ -60,7 +60,7 @@ test('revised voice benchmark commits only matching final speech',async({app,scr
    for(let frame=0;frame<180;frame++){await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));if(cart.querySelectorAll('article.drink').length===before+1)return performance.now()-start;}
    throw Error('Final transcript did not update cart');
   });
-  samples.push(elapsed);expect(requests).toBe(beforeFinal);
+  samples.push(elapsed);expect(requests).toBe(beforeFinal);await screen.getByRole('button',{name:'End conversation',exact:true}).click();
  }
  const cart=screen.getByRole('complementary',{name:'Your order'});
  await expect(cart.getByRole('heading',{name:'Cold Brew',exact:true})).toHaveCount(5);

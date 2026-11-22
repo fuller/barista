@@ -45,7 +45,7 @@ test('keyboard cart additions apply immediately without programmatic motion',asy
 test('mobile order composer and search remain legible without page overflow',async({app,screen,browser})=>{
  await browser.setViewport({width:390,height:844});await app.open('/');await chooseStore(screen);
  await expect(screen.getByRole('textbox',{name:'Tell us your order'})).toBeVisible();
- const geometry=await browser.evaluate(()=>({width:innerWidth,content:document.documentElement.scrollWidth,fields:['#order-input','input[type=search]','.menu-path-filter select'].map(selector=>parseFloat(getComputedStyle(document.querySelector(selector)!).fontSize)),targets:['button[aria-label="Send order"]','button[aria-label="Start microphone"]'].map(selector=>{const r=document.querySelector(selector)!.getBoundingClientRect();return {width:r.width,height:r.height};})}));
+ const geometry=await browser.evaluate(()=>({width:innerWidth,content:document.documentElement.scrollWidth,fields:['#order-input','input[type=search]','.menu-path-filter select'].map(selector=>parseFloat(getComputedStyle(document.querySelector(selector)!).fontSize)),targets:['button[aria-label="Send order"]','button[aria-label="Talk to barista"]'].map(selector=>{const r=document.querySelector(selector)!.getBoundingClientRect();return {width:r.width,height:r.height};})}));
  expect(geometry.content).toBeLessThanOrEqual(geometry.width);
  for(const fontSize of geometry.fields)expect(fontSize).toBeGreaterThanOrEqual(16);
  for(const target of geometry.targets){expect(target.width).toBeGreaterThanOrEqual(44);expect(target.height).toBeGreaterThanOrEqual(44);}
@@ -55,7 +55,7 @@ test('mobile order composer and search remain legible without page overflow',asy
 test('short mobile viewport can scroll the whole cart to confirmation and undo',async({app,screen,browser})=>{
  await browser.setViewport({width:390,height:300});await app.open('/');await chooseStore(screen);
  await screen.getByRole('button',{name:'Add Caffè Latte',exact:true}).click();
- const cart=screen.getByRole('dialog',{name:'Your order'});
+ const cart=screen.getByRole('complementary',{name:'Your order'});
  await expect(cart).toBeVisible();
  await cart.getByRole('button',{name:'Confirm order',exact:true}).click();
  await expect(cart.getByText('Simulated receipt only. No payment taken or café order placed.',{exact:true})).toBeVisible();

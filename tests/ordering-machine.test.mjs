@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createActor} from 'xstate';
+import {createActor,SimulatedClock} from 'xstate';
 import {orderingMachine} from '../src/application/ordering-machine.ts';
 import {createOrder} from '../src/domain/order.mjs';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
-function harness(request){let callbacks,serial=0;const calls=[],timers=new Map(),resources={disposed:0,stopped:0,spoken:[]};const actor=createActor(orderingMachine,{input:{order:createOrder(),makeId:()=>`turn-${++serial}`,request:(input,options)=>{calls.push({input,options});return request(input,options);},createVoiceInput:cb=>{callbacks=cb;return {supported:true,start(){cb.onState(true);},finish(){},stop(){resources.stopped++;cb.onState(false);},dispose(){resources.disposed++;}};},createVoiceOutput:()=>({supported:true,speak:text=>resources.spoken.push(text),stop(){}}),preparationOptions:{setTimer:(fn)=>{const id=++serial;timers.set(id,fn);return id;},clearTimer:id=>timers.delete(id)}}}).start();actor.send({type:'STORE.CHANGED',storeId:'store-a'});actor.send({type:'CONNECTION.CHANGED',ready:true,available:true,error:''});return {actor,calls,resources,timers,get voice(){return callbacks;},fire(){const [id,fn]=timers.entries().next().value;timers.delete(id);fn();},context:()=>actor.getSnapshot().context};}
+function harness(request,{speechSupported=true,clock}={}){let callbacks,serial=0;const calls=[],timers=new Map(),resources={events:[],starts:0,replies:[],disposed:0,stopped:0,spoken:[]};const actor=createActor(orderingMachine,{...(clock?{clock}:{}),input:{order:createOrder(),makeId:()=>`turn-${++serial}`,request:(input,options)=>{calls.push({input,options});return request(input,options);},createVoiceInput:cb=>{callbacks=cb;return {supported:true,start(){resources.events.push("mic.start");resources.starts++;cb.onState(true);},finish(){},stop(){resources.stopped++;cb.onState(false);},dispose(){resources.disposed++;}};},createVoiceOutput:()=>({supported:speechSupported,speak:(text,done)=>{resources.spoken.push(text);resources.replies.push(done);},stop(){resources.events.push("tts.stop");}}),preparationOptions:{setTimer:(fn)=>{const id=++serial;timers.set(id,fn);return id;},clearTimer:id=>timers.delete(id)}}}).start();actor.send({type:'STORE.CHANGED',storeId:'store-a'});actor.send({type:'CONNECTION.CHANGED',ready:true,available:true,error:''});return {actor,calls,resources,timers,get voice(){return callbacks;},fire(){const [id,fn]=timers.entries().next().value;timers.delete(id);fn();},context:()=>actor.getSnapshot().context};}
 const response=(input,extra={})=>({turnId:input.turnId,baseRevision:input.baseRevision,commands:[{type:'add',productId:'latte'}],clarification:null,pending:null,source:'test',...extra});
 test('typed success commits once and root actor disposes resources',async()=>{const h=harness(async input=>response(input));h.actor.send({type:'ORDER.SUBMIT',text:'latte'});assert.ok(h.actor.getSnapshot().hasTag('busy'));await flush();assert.equal(h.context().order.revision,1);assert.equal(h.context().messages.length,3);assert.ok(h.actor.getSnapshot().matches('idle'));h.actor.stop();assert.equal(h.resources.disposed,1);});
 test('clarification preserves revision, cancellation preserves cart',async()=>{const h=harness(async input=>response(input,{commands:[],clarification:'What size?',pending:{revision:0,question:'What size?',originalText:'latte',answers:[],targetIds:[]}}));h.actor.send({type:'ORDER.SUBMIT',text:'latte'});await flush();assert.ok(h.actor.getSnapshot().matches('clarifying'));assert.equal(h.context().order.revision,0);h.actor.send({type:'CLARIFICATION.CANCEL'});assert.equal(h.context().pending,null);h.actor.stop();});
@@ -31,4 +31,59 @@ for(const exact of [true,false])test(`two preparation attempts preserve final ad
  if(!exact){h.voice.onInterimTranscript('iced latte with oat milk');assert.equal(h.calls[1].options.signal.aborted,true);h.voice.onInterimTranscript('cold brew');assert.equal(h.timers.size,0);}
  work[0].resolve(response(h.calls[0].input));await flush();assert.equal(h.context().order.revision,0);assert.equal(h.context().preview,null);
  h.voice.onTranscript(exact?'iced latte':'cold brew');assert.equal(h.calls.length,exact?2:3);work[1].resolve(response(h.calls[1].input));await flush();assert.equal(h.context().order.revision,1);assert.equal(h.context().preview,null);h.actor.stop();
+});
+
+test('conversation pauses across inference and speech, then starts a fresh turn',async()=>{
+ const h=harness(async input=>response(input));assert.equal(h.resources.starts,0);
+ h.actor.send({type:'CONVERSATION.START'});assert.equal(h.resources.starts,1);
+ h.voice.onTranscript('latte');assert.equal(h.actor.getSnapshot().hasTag('listening'),false);
+ await flush();assert.ok(h.actor.getSnapshot().hasTag('speaking'));assert.equal(h.resources.starts,1);
+ h.resources.replies[0]();assert.equal(h.resources.starts,1);
+ const paint=()=>{const {id,revision}=h.context().pendingFrame;h.actor.send({type:'UI.FRAME_PAINTED',turnId:id,revision});};paint();assert.ok(h.context().localTiming);assert.equal(h.resources.starts,2);assert.ok(h.actor.getSnapshot().hasTag('listening'));
+ h.actor.send({type:'REPLIES.CHANGED',enabled:false});h.voice.onTranscript('one more');
+ await flush();paint();assert.equal(h.resources.starts,3);assert.equal(h.context().order.revision,2);
+ h.voice.onError('No speech');assert.equal(h.context().conversation,false);assert.equal(h.resources.starts,3);h.actor.stop();
+});
+test('cancelled reply cannot restart or interrupt a later conversation',async()=>{
+ const h=harness(async input=>response(input));h.actor.send({type:'CONVERSATION.START'});h.voice.onTranscript('latte');await flush();
+ const late=h.resources.replies[0];h.actor.send({type:'CONVERSATION.END'});h.actor.send({type:'CONVERSATION.START'});h.voice.onTranscript('second');await flush();
+ late();assert.ok(h.actor.getSnapshot().hasTag('speaking'));assert.equal(h.resources.starts,2);
+ h.actor.send({type:'ORDER.COMMIT',commands:[{type:'add',productId:'latte'}]});h.resources.replies[1]();assert.equal(h.context().conversation,false);assert.equal(h.resources.starts,2);h.actor.stop();
+});
+
+test('paint before spoken reply completion preserves timing and waits for speech',async()=>{
+ const h=harness(async input=>response(input));h.actor.send({type:'CONVERSATION.START'});h.voice.onTranscript('latte');await flush();
+ const {id,revision}=h.context().pendingFrame;h.actor.send({type:'UI.FRAME_PAINTED',turnId:id,revision});assert.equal(h.resources.starts,1);
+ h.resources.replies[0]();assert.equal(h.resources.starts,2);assert.equal(h.context().localTiming.turnId,id);h.actor.send({type:'CONVERSATION.END'});assert.equal(h.context().localTiming.turnId,id);h.actor.stop();
+});
+
+test('unsupported speech output resumes conversation after commit frame',async()=>{
+ const h=harness(async input=>response(input),{speechSupported:false});h.actor.send({type:'CONVERSATION.START'});h.voice.onTranscript('latte');await flush();
+ assert.equal(h.resources.spoken.length,0);assert.equal(h.resources.starts,1);
+ const {id,revision}=h.context().pendingFrame;h.actor.send({type:'UI.FRAME_PAINTED',turnId:id,revision});assert.equal(h.resources.starts,2);h.actor.stop();
+});
+test('End during processing aborts the turn and discards a late result',async()=>{
+ const work=deferred(),h=harness(()=>work.promise);h.actor.send({type:'CONVERSATION.START'});h.voice.onTranscript('latte');h.actor.send({type:'CONVERSATION.END'});
+ assert.equal(h.calls[0].options.signal.aborted,true);work.resolve(response(h.calls[0].input));await flush();assert.equal(h.context().order.revision,0);assert.equal(h.resources.starts,1);assert.equal(h.context().conversation,false);h.actor.stop();
+});
+
+test('End outside conversation leaves a pending typed order intact',async()=>{
+ const work=deferred(),h=harness(()=>work.promise);h.actor.send({type:'ORDER.SUBMIT',text:'latte'});h.actor.send({type:'CONVERSATION.END'});assert.equal(h.calls[0].options.signal.aborted,false);
+ work.resolve(response(h.calls[0].input));await flush();assert.equal(h.context().order.revision,1);h.actor.stop();
+});
+
+test('muting a spoken reply after cart paint stops speech before reopening the mic',async()=>{
+ const h=harness(async input=>response(input));h.actor.send({type:'CONVERSATION.START'});h.voice.onTranscript('latte');await flush();
+ const {id,revision}=h.context().pendingFrame;h.actor.send({type:'UI.FRAME_PAINTED',turnId:id,revision});
+ h.resources.events.length=0;h.actor.send({type:'REPLIES.CHANGED',enabled:false});
+ assert.ok(h.actor.getSnapshot().hasTag('listening'));assert.deepEqual(h.resources.events.slice(0,2),['tts.stop','mic.start']);h.actor.stop();
+});
+
+test('missing synthesis completion ends the conversation and stale completion cannot reopen the mic',async()=>{
+ const clock=new SimulatedClock(),h=harness(async input=>response(input),{clock});
+ h.actor.send({type:'CONVERSATION.START'});h.voice.onTranscript('latte');await flush();
+ const {id,revision}=h.context().pendingFrame;h.actor.send({type:'UI.FRAME_PAINTED',turnId:id,revision});
+ h.resources.events.length=0;clock.increment(19999);assert.ok(h.actor.getSnapshot().hasTag('speaking'));
+ clock.increment(1);assert.ok(h.actor.getSnapshot().matches('failed'));assert.equal(h.context().conversation,false);assert.match(h.context().error,/start.*conversation.*type/i);
+ assert.ok(h.resources.events.includes('tts.stop'));h.resources.replies[0]();assert.equal(h.resources.starts,1);assert.equal(h.context().order.revision,1);h.actor.stop();
 });

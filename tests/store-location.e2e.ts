@@ -19,7 +19,7 @@ test('nearby store search asks location only after click and requires explicit s
  await expect(screen.getByRole('radio').first()).toBeVisible();
  expect(requests.length).toBe(1);const url=new URL(requests[0]);expect(url.searchParams.get('lat')).toBe('40.7');expect(url.searchParams.get('lng')).toBe('-73.98');expect(url.searchParams.has('q')).toBe(false);
  await expect(screen.getByRole('button',{name:'Use this store',exact:true})).toBeDisabled();await expect(screen.getByRole('region',{name:'Full menu'})).toHaveCount(0);
- await screen.getByRole('radio').first().click();await screen.getByRole('button',{name:'Use this store',exact:true}).click();await expect(screen.getByRole('region',{name:'Full menu'})).toBeVisible();
+ await screen.getByRole('radio').first().click();await screen.getByRole('button',{name:'Use this store',exact:true}).click();await screen.getByRole('button',{name:'Browse menu',exact:true}).click();await expect(screen.getByRole('region',{name:'Full menu'})).toBeVisible();
 });
 
 for(const [name,code] of [['permission denied',1],['unavailable',2],['timeout',3]] as const)test(`location ${name} leaves manual ZIP search usable`,async({app,screen,browser})=>{

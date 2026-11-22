@@ -21,26 +21,34 @@ type Result={data:TurnResponse;next:Order;submission:Submission};
 type Preview=ReturnType<typeof buildVoicePreview>;
 export type OrderingInput={order:Order;request?:typeof requestTurn;createVoiceInput?:typeof createVoiceInput;createVoiceOutput?:typeof createVoiceOutput;timing?:Timing;makeId?:()=>string;preparationOptions?:Pick<Parameters<typeof createVoicePreparation>[0],'setTimer'|'clearTimer'|'delayMs'>};
 type Runtime={voice:ReturnType<typeof createVoiceInput>|null;output:ReturnType<typeof createVoiceOutput>|null;preparation:Preparation|null;traces:Map<string,ReturnType<Timing['fork']>>};
-export type OrderingContext={storeId:string|null;order:Order;change:{before:Order;after:Order;diff:ReturnType<typeof diffOrder>}|null;pending:PendingClarification|null;messages:{role:'assistant'|'user';text:string}[];error:string;metrics:DecisionMetrics|null;interim:string;preview:Preview;voiceSupported:boolean;replies:boolean;localTiming:LocalTurnTiming|null;pendingFrame:{id:string;revision:number}|null;connection:{ready:boolean;available:boolean;error:string};voiceRevision:number|null;submission:Submission|null;input:OrderingInput;timing:Timing;runtime:Runtime};
+export type OrderingContext={conversation:boolean;reply:string|null;storeId:string|null;order:Order;change:{before:Order;after:Order;diff:ReturnType<typeof diffOrder>}|null;pending:PendingClarification|null;messages:{role:'assistant'|'user';text:string}[];error:string;metrics:DecisionMetrics|null;interim:string;preview:Preview;voiceSupported:boolean;replies:boolean;localTiming:LocalTurnTiming|null;pendingFrame:{id:string;revision:number}|null;connection:{ready:boolean;available:boolean;error:string};voiceRevision:number|null;submission:Submission|null;input:OrderingInput;timing:Timing;runtime:Runtime};
 export type OrderingEvent=
  |{type:'STORE.CHANGED';storeId:string|null}
  |{type:'CONNECTION.CHANGED';ready:boolean;available:boolean;error:string}
  |{type:'ORDER.SUBMIT';text:string}|{type:'VOICE.FINAL';text:string}
- |{type:'VOICE.START'}|{type:'VOICE.FINISH'}|{type:'VOICE.INTERIM';text:string}
+ |{type:'CONVERSATION.START'}|{type:'CONVERSATION.END'}|{type:'REPLY.ENDED'}|{type:'REPLY.ERROR'}|{type:'VOICE.START'}|{type:'VOICE.FINISH'}|{type:'VOICE.INTERIM';text:string}
  |{type:'VOICE.ERROR';message:string}|{type:'VOICE.READY';supported:boolean}
  |{type:'PREPARATION.STARTED'}|{type:'PREPARATION.PREVIEW';response:TurnResponse|null;candidate?:Candidate}
  |{type:'ORDER.COMMIT';commands:Command[]}|{type:'ORDER.RESET';catalogVersion:string}
  |{type:'REQUEST.CANCEL';message?:string}|{type:'CLARIFICATION.CANCEL'}
  |{type:'REPLIES.CHANGED';enabled:boolean}|{type:'ERROR.CHANGED';message:string}
  |{type:'UI.LAYOUT_COMMITTED';turnId:string;revision:number}|{type:'UI.FRAME_PAINTED';turnId:string;revision:number};
+const canListen=(context:OrderingContext)=>Boolean(context.storeId)&&context.connection.ready&&context.connection.available&&context.voiceSupported;
 const errorText=(error:unknown,fallback='Could not reach the order service.')=>error instanceof Error?error.message:fallback;
 function preflight(context:OrderingContext,text:string){if(!text.trim())return '';if(!context.storeId)return 'Choose a store before ordering.';if(!context.connection.ready)return 'Connecting to live ordering…';if(!context.connection.available)return context.connection.error||'Live ordering is unavailable. Configure the server API key, then retry connection.';if(text.trim().length>600)return 'Keep your order to 600 characters or fewer.';return '';}
 function clearResources(context:OrderingContext,preserveTiming=false){const r=context.runtime;r.preparation?.cancel();r.traces.clear();r.voice?.stop();r.output?.stop();context.submission?.controller.abort();if(!preserveTiming)context.timing.cancel();}
 function acceptOrder(context:OrderingContext,next:Order){return {order:next,change:{before:context.order,after:next,diff:diffOrder(context.order,next)}};}
-const cleared={interim:'',preview:null,voiceRevision:null,pendingFrame:null,localTiming:null,submission:null};
+const cleared={conversation:false,reply:null,interim:'',preview:null,voiceRevision:null,pendingFrame:null,localTiming:null,submission:null};
+
+function beginListening(context:OrderingContext){
+ context.timing.begin(context.order.revision);
+ context.runtime.preparation?.begin({revision:context.order.revision,order:buildTurnRequest({order:context.order}).order,pending:context.pending?.revision===context.order.revision?context.pending:null});
+ context.runtime.voice?.start();
+ return {error:'',interim:'',preview:null,voiceRevision:context.order.revision};
+}
 
 export const orderingMachine=setup({
- types:{context:{} as OrderingContext,input:{} as OrderingInput,events:{} as OrderingEvent,tags:{} as 'busy'|'listening'|'preparing'},
+ types:{context:{} as OrderingContext,input:{} as OrderingInput,events:{} as OrderingEvent,tags:{} as 'busy'|'listening'|'preparing'|'speaking'},
  actors:{
   resources:fromCallback<OrderingEvent,{context:OrderingContext}>(({input,sendBack})=>{
    const context=input.context,r=context.runtime;
@@ -57,6 +65,10 @@ export const orderingMachine=setup({
    r.voice=(context.input.createVoiceInput??createVoiceInput)({onTranscript:text=>sendBack({type:'VOICE.FINAL',text}),onInterimTranscript:text=>sendBack({type:'VOICE.INTERIM',text}),onError:message=>sendBack({type:'VOICE.ERROR',message}),onState:()=>{},onTiming:name=>context.timing.mark(name)});
    sendBack({type:'VOICE.READY',supported:r.voice.supported});
    return ()=>{r.preparation?.dispose();r.traces.clear();r.voice?.dispose();r.output?.stop();context.timing.cancel();};
+  }),
+  speech:fromCallback<OrderingEvent,{output:ReturnType<typeof createVoiceOutput>;text:string}>(({input,sendBack})=>{
+   input.output.speak(input.text,()=>sendBack({type:'REPLY.ENDED'}),()=>sendBack({type:'REPLY.ERROR'}));
+   return ()=>input.output.stop();
   }),
   request:fromPromise<Result,{submission:Submission;request:typeof requestTurn;timing:Timing}>(async({input,signal})=>{
    const s=input.submission;
@@ -75,11 +87,11 @@ export const orderingMachine=setup({
   validSubmit:({context,event})=>(event.type==='ORDER.SUBMIT'||event.type==='VOICE.FINAL')&&Boolean(event.text.trim())&&!preflight(context,event.text)&&(event.type!=='VOICE.FINAL'||context.voiceRevision===context.order.revision),
   validCommit:({context,event})=>{if(event.type!=='ORDER.COMMIT'||(!context.storeId&&event.commands.some(command=>['add','add-menu','duplicate','confirm'].includes(command.type))))return false;try{applyCommands(context.order,event.commands);return true;}catch{return false;}},
   validReset:({event})=>{if(event.type!=='ORDER.RESET')return false;try{createOrder(event.catalogVersion);return true;}catch{return false;}},
-  voiceAllowed:({context})=>Boolean(context.storeId)&&context.connection.ready&&context.connection.available&&context.voiceSupported,
+  voiceAllowed:({context})=>canListen(context),
   frameMatches:({context,event})=>(event.type==='UI.LAYOUT_COMMITTED'||event.type==='UI.FRAME_PAINTED')&&context.pendingFrame?.id===event.turnId&&context.pendingFrame.revision===event.revision&&context.order.revision===event.revision,
  },
  actions:{
-  clear:assign(({context})=>{clearResources(context);return cleared;}),
+  clear:assign(({context})=>{clearResources(context);return {...cleared,localTiming:context.localTiming};}),
   submit:assign(({context,event})=>{
    if(event.type!=='ORDER.SUBMIT'&&event.type!=='VOICE.FINAL')return {};
    const text=event.text.trim(),spoken=event.type==='VOICE.FINAL';
@@ -89,29 +101,34 @@ export const orderingMachine=setup({
    clearResources(context,spoken);
    const id=prepared?.turnId??(context.input.makeId??(()=>crypto.randomUUID()))();
    if(spoken){context.timing.bind(id,context.order.revision);trace?.adopt(id);context.timing.mark('submit',id);}
-   return {...cleared,error:'',messages:[...context.messages,{role:'user' as const,text}],submission:{id,revision:context.order.revision,order:context.order,pending:context.pending?.revision===context.order.revision?context.pending:null,text,spoken,prepared,controller:prepared?.controller??new AbortController()}};
+   return {...cleared,localTiming:spoken?context.localTiming:null,conversation:spoken&&context.conversation,error:'',messages:[...context.messages,{role:'user' as const,text}],submission:{id,revision:context.order.revision,order:context.order,pending:context.pending?.revision===context.order.revision?context.pending:null,text,spoken,prepared,controller:prepared?.controller??new AbortController()}};
   }),
   rejectSubmit:assign(({context,event})=>event.type==='ORDER.SUBMIT'||event.type==='VOICE.FINAL'?{error:preflight(context,event.text)}:{}),
   commit:assign(({context,event})=>{if(event.type!=='ORDER.COMMIT')return {};const next=applyCommands(context.order,event.commands) as Order;clearResources(context);return {...cleared,...acceptOrder(context,next),pending:null,error:''};}),
   invalidCommit:assign(({context,event})=>{if(!context.storeId&&event.type==='ORDER.COMMIT')return {error:'Choose a store before ordering.'};try{if(event.type==='ORDER.COMMIT')applyCommands(context.order,event.commands);else if(event.type==='ORDER.RESET')createOrder(event.catalogVersion);}catch(error){return {error:errorText(error,'Could not update the order.')};}return {};}),
   reset:assign(({context,event})=>{if(event.type!=='ORDER.RESET')return {};const next=createOrder(event.catalogVersion) as Order;clearResources(context);return {...cleared,...acceptOrder(context,next),pending:null,error:'',metrics:null};}),
-  startVoice:assign(({context})=>{clearResources(context);context.timing.begin(context.order.revision);context.runtime.preparation?.begin({revision:context.order.revision,order:buildTurnRequest({order:context.order}).order,pending:context.pending?.revision===context.order.revision?context.pending:null});context.runtime.voice?.start();return {...cleared,error:'',voiceRevision:context.order.revision};}),
+  startVoice:assign(({context,event})=>{clearResources(context);return {...cleared,...beginListening(context),conversation:event.type==='CONVERSATION.START'};}),
+  resumeVoice:assign(({context})=>{
+   return {...beginListening(context),reply:null};
+  }),
   interim:assign(({context,event})=>{if(event.type!=='VOICE.INTERIM'||context.voiceRevision!==context.order.revision)return {};context.runtime.preparation?.update(event.text);return {interim:event.text};}),
   preview:assign(({context,event})=>event.type==='PREPARATION.PREVIEW'?{preview:event.response&&event.candidate&&context.voiceRevision===event.candidate.revision&&context.order.revision===event.candidate.revision?buildVoicePreview(context.order,event.response):null}:{}),
  },
 }).createMachine({
  id:'ordering',initial:'idle',
- context:({input})=>({storeId:null,order:input.order,change:null,pending:null,messages:[{role:'assistant',text:'Pick a favorite, or tell me what sounds good.'}],error:'',metrics:null,interim:'',preview:null,voiceSupported:false,replies:true,localTiming:null,pendingFrame:null,connection:{ready:false,available:false,error:''},voiceRevision:null,submission:null,input,timing:input.timing??createLocalTurnTiming(),runtime:{voice:null,output:null,preparation:null,traces:new Map()}}),
+ context:({input})=>({conversation:false,reply:null,storeId:null,order:input.order,change:null,pending:null,messages:[{role:'assistant',text:'Pick a favorite, or tell me what sounds good.'}],error:'',metrics:null,interim:'',preview:null,voiceSupported:false,replies:true,localTiming:null,pendingFrame:null,connection:{ready:false,available:false,error:''},voiceRevision:null,submission:null,input,timing:input.timing??createLocalTurnTiming(),runtime:{voice:null,output:null,preparation:null,traces:new Map()}}),
  invoke:{id:'resources',src:'resources',input:({context})=>({context})},
  on:{
   'STORE.CHANGED':{target:'.idle',actions:['clear',assign(({event})=>({storeId:event.storeId,pending:null,error:'',metrics:null}))]},
   'VOICE.READY':{actions:assign(({event})=>({voiceSupported:event.supported}))},
-  'CONNECTION.CHANGED':{actions:assign(({context,event})=>({connection:{ready:event.ready,available:event.available,error:event.error},error:context.error==='Connecting to live ordering…'&&event.ready?'':context.error}))},
+  'CONNECTION.CHANGED':[{guard:({context,event})=>context.conversation&&(!event.ready||!event.available),target:'.idle',actions:['clear',assign(({event})=>({connection:{ready:event.ready,available:event.available,error:event.error},error:event.error}))]},{actions:assign(({context,event})=>({connection:{ready:event.ready,available:event.available,error:event.error},error:context.error==='Connecting to live ordering…'&&event.ready?'':context.error}))}],
   'ERROR.CHANGED':{actions:assign(({event})=>({error:event.message}))},
   'REPLIES.CHANGED':{actions:assign(({context,event})=>{if(!event.enabled)context.runtime.output?.stop();return {replies:event.enabled};})},
   'ORDER.SUBMIT':[{guard:'validSubmit',target:'.submitting',actions:'submit'},{actions:'rejectSubmit'}],
   'ORDER.COMMIT':[{guard:'validCommit',target:'.idle',actions:'commit'},{actions:'invalidCommit'}],
   'ORDER.RESET':[{guard:'validReset',target:'.idle',actions:'reset'},{actions:'invalidCommit'}],
+  'CONVERSATION.START':{guard:({context})=>!context.conversation&&canListen(context),target:'.listening',actions:'startVoice'},
+  'CONVERSATION.END':{guard:({context})=>context.conversation,target:'.idle',actions:'clear'},
   'VOICE.START':{guard:'voiceAllowed',target:'.listening',actions:'startVoice'},
   'REQUEST.CANCEL':{target:'.idle',actions:['clear',assign(({event})=>({error:event.message??'Request cancelled. Your cart is unchanged.'}))]},
   'CLARIFICATION.CANCEL':{target:'.idle',actions:['clear',assign(({context})=>({pending:null,error:'',messages:[...context.messages,{role:'assistant' as const,text:'Cancelled. What would you like next?'}]}))]},
@@ -135,10 +152,19 @@ export const orderingMachine=setup({
    if(!data.commands.length)context.timing.cancel();
    const pending=data.pending?.revision===next.revision?data.pending:null;
    const answer=data.clarification||(next.confirmed?'Order confirmed. Your simulated receipt is ready.':data.commands.length?'Got it. Your order is updated.':'Tell me what you’d like to order.');
-   if(submission.spoken&&context.replies)context.runtime.output?.speak(answer);
-   return {...(data.commands.length?acceptOrder(context,next):{}),pending,metrics:data.metrics??null,submission:null,pendingFrame:data.commands.length?{id:submission.id,revision:next.revision}:null,messages:[...context.messages,{role:'assistant' as const,text:answer}]};
-  })},onError:{target:'failed',actions:assign(({context,event})=>{context.timing.cancel();return {submission:null,pendingFrame:null,error:errorText(event.error)};})}}},
-  settled:{always:[{guard:({context})=>Boolean(context.pending),target:'clarifying'},{target:'idle'}]},
+   const reply=submission.spoken&&context.replies&&context.runtime.output?.supported?answer:null;
+   return {reply,...(data.commands.length?acceptOrder(context,next):{}),pending,metrics:data.metrics??null,submission:null,pendingFrame:data.commands.length?{id:submission.id,revision:next.revision}:null,messages:[...context.messages,{role:'assistant' as const,text:answer}]};
+  })},onError:{target:'failed',actions:assign(({context,event})=>{context.timing.cancel();return {conversation:false,reply:null,submission:null,pendingFrame:null,error:errorText(event.error)};})}}},
+  settled:{always:[{guard:({context})=>Boolean(context.reply),target:'speaking'},{target:'afterReply'}]},
+  speaking:{tags:['speaking'],after:{20000:{target:'failed',actions:assign(({context})=>{
+   context.runtime.output?.stop();
+   return {conversation:false,reply:null,error:'Spoken reply timed out. Start another conversation or type your order.'};
+  })}},invoke:{src:'speech',input:({context})=>({output:context.runtime.output!,text:context.reply!})},on:{
+   'REPLY.ENDED':{target:'afterReply'},
+   'REPLY.ERROR':{target:'failed',actions:assign({conversation:false,reply:null,error:'Spoken reply stopped. You can start another conversation or type.'})},
+   'REPLIES.CHANGED':{guard:({event})=>!event.enabled,target:'afterReply',actions:assign(({context})=>{context.runtime.output?.stop();return {replies:false};})}
+  }},
+  afterReply:{entry:assign({reply:null}),always:[{guard:({context})=>!context.pendingFrame&&context.conversation&&canListen(context),target:'listening',actions:'resumeVoice'},{guard:({context})=>!context.conversation&&Boolean(context.pending),target:'clarifying'},{guard:({context})=>!context.conversation,target:'idle'}]},
  },
 });
 export type OrderingActor=ActorRefFrom<typeof orderingMachine>;

@@ -16,6 +16,7 @@ const allCases=[
  {id:'ambiguous-target',phase:'manual-two-latte-seed-clarification',text:'make one of the two lattes iced',seed:'two-lattes',clarify:true,expected:[latte('Tall',[]),latte('Grande',[])]},
  {id:'asr-american-multiple',phase:'new-phrase',text:'one American and one cold brew',expected:[{identity:'406:Hot',size:null,quantity:1,instructions:['one American ']},{identity:'2121255:Iced',size:null,quantity:1,instructions:['and one cold brew']}]},
  {id:'iced-oat-extra-shot',phase:'new-phrase',text:'one grande iced latte with oat milk and one extra shot',expected:[{identity:'407:Iced',size:'Grande',quantity:1,instructions:['one grande iced latte with oat milk and one extra shot']}]},
+ {id:'iced-oat-extra-shot-unsized',phase:'new-phrase-unsized-modifiers',text:'an iced oat milk latte with an extra shot',expected:[{identity:'407:Iced',size:null,quantity:1,instructions:['an iced oat milk latte with an extra shot']}]},
  {id:'followup-size-decaf',phase:'manual-iced-modifier-seed-followup',text:'make it venti and decaf',seed:'iced-modified',expected:[{identity:'407:Iced',size:'Venti',quantity:1,instructions:['oat milk','one extra shot','make it venti and decaf']}]},
  {id:'trenti-half-syrup-ownership',phase:'new-phrase',text:'one trenti cold brew, a shaken espresso with half the syrup',expected:[{identity:'2121255:Iced',size:'Trenta',quantity:1,instructions:['one trenti cold brew']},{identity:'2123425:Iced',size:null,quantity:1,instructions:[', a shaken espresso with half the syrup']}]},
  {id:'holdout-independent-quantities',phase:'holdout-new-phrase',text:'two tall Americanos and one trenta cold brew',expected:[{identity:'406:Hot',size:'Tall',quantity:2,instructions:['two tall Americanos ']},{identity:'2121255:Iced',size:'Trenta',quantity:1,instructions:['and one trenta cold brew']}]},
@@ -42,7 +43,7 @@ test('real OpenRouter accuracy and latency with synthetic recognition, cold warm
   scope.liveVoice={turns:[],active:0,sent:0,maxRequests:0,dispatches:[],finalAt:null,stopped:false};
   class Recognition{
    onresult:((event:unknown)=>void)|null=null;onaudiostart:(()=>void)|null=null;onspeechend:(()=>void)|null=null;
-   start(){scope.liveVoice.finalAt=null;scope.liveVoice.emit=(text,final)=>{if(final){scope.liveVoice.finalAt=performance.now();this.onspeechend?.();}this.onresult?.({results:[{isFinal:final,0:{transcript:text}}]});};this.onaudiostart?.();}
+   start(){scope.liveVoice.emit=(text,final)=>{if(final){scope.liveVoice.finalAt=performance.now();this.onspeechend?.();}this.onresult?.({results:[{isFinal:final,0:{transcript:text}}]});};this.onaudiostart?.();}
    stop(){}abort(){}
   }
   scope.SpeechRecognition=Recognition;
@@ -82,6 +83,8 @@ test('real OpenRouter accuracy and latency with synthetic recognition, cold warm
   expect(config.liveAvailable).toBe(true);model=typeof config.model==='string'?config.model:'';provider=typeof config.provider==='string'?config.provider:'';
   const initialBudget=await budget();expect(initialBudget.maxRequests).toBe(providerBudget);await browser.evaluate(max=>(window as unknown as {liveVoice:Harness}).liveVoice.maxRequests=max,providerBudget);expect(initialBudget.serverRequests??initialBudget.requestCount).toBe(0);providerStart=initialBudget.requestCount;
   await screen.getByRole('button',{name:'Search stores',exact:true}).click();await screen.getByRole('radio').first().click();await screen.getByRole('button',{name:'Use this store',exact:true}).click();
+  await screen.getByText('Conversation settings & details',{exact:true}).click();
+  await screen.getByRole('checkbox',{name:'Spoken replies',exact:true}).uncheck();
   for(const c of cases){
    const start=await browser.evaluate(()=>(window as unknown as {liveVoice:Harness}).liveVoice.turns.length);
    const sentBefore=await browser.evaluate(()=>(window as unknown as {liveVoice:Harness}).liveVoice.sent);let stage='budget';console.log(JSON.stringify({caseId:c.id,stage}));
@@ -92,6 +95,7 @@ test('real OpenRouter accuracy and latency with synthetic recognition, cold warm
     stage='setup';console.log(JSON.stringify({caseId:c.id,stage}));
     if(!('preserve'in c))await screen.getByRole('button',{name:'Start new order',exact:true}).click();
     if('seed'in c){
+     await screen.getByRole('button',{name:'Browse menu',exact:true}).click();
      const menu=screen.getByRole('region',{name:'Full menu'});
      if(c.seed==='iced-modified'){
       await menu.getByLabel('Iced Caffè Latte size',{exact:true}).selectOption('Grande');await menu.getByRole('button',{name:'Add Iced Caffè Latte',exact:true}).click();
@@ -101,6 +105,7 @@ test('real OpenRouter accuracy and latency with synthetic recognition, cold warm
       if(c.seed==='two-lattes'){await menu.getByLabel('Caffè Latte size',{exact:true}).selectOption('Grande');await menu.getByRole('button',{name:'Add Caffè Latte',exact:true}).click();}
      }
     }
+    if('seed'in c)await screen.getByRole('button',{name:'Close menu',exact:true}).click();
     const beforeOrder=await committed();
     if('seed'in c){
      stage='manual_seed';expect(beforeOrder.items).toEqual([]);
@@ -108,7 +113,9 @@ test('real OpenRouter accuracy and latency with synthetic recognition, cold warm
      if(c.seed==='iced-modified')expect(seed.map(({identity,size,quantity,instructions})=>({identity,size,quantity,instructions}))).toEqual([{identity:'407:Iced',size:'Grande',quantity:1,instructions:['oat milk','one extra shot']}]);
      else expect(seed.map(({identity,size,quantity,instructions})=>({identity,size,quantity,instructions}))).toEqual(c.seed==='two-lattes'?[latte('Tall',[]),latte('Grande',[])]:[latte(null,[])]);
     }
-    await screen.getByRole('button',{name:'Start microphone',exact:true}).click();
+    await browser.evaluate(()=>{(window as unknown as {liveVoice:Harness}).liveVoice.finalAt=null;return null;});
+    if(await browser.evaluate(()=>document.querySelector('.talk-button')?.getAttribute('aria-pressed')!=='true'))await screen.getByRole('button',{name:'Talk to barista',exact:true}).click();
+    await expect.poll(async()=>await browser.evaluate(()=>Boolean(document.querySelector('.talk-button[data-listening]')))).toBe(true);
     stage='interpretation';console.log(JSON.stringify({caseId:c.id,stage}));
     const finalResponse='prepared'in c?null:browser.waitForResponse('**/api/turn',{timeout:70_000});
     if('prepared'in c){
@@ -169,7 +176,7 @@ test('real OpenRouter accuracy and latency with synthetic recognition, cold warm
   const finalBudget=await budget().catch(()=>null);
   const actualProviderRequests=finalBudget?finalBudget.requestCount-providerStart:rows.reduce((n,row)=>n+(row.providerRequests??0),0);
   await fs.mkdir(path.dirname(output),{recursive:true});
-  await fs.writeFile(output,JSON.stringify({schemaVersion:2,model,provider,measurement:'Real OpenRouter; synthetic recognition excludes physical ASR, natural endpointing and physical paint. Prepared stable final emitted at1200ms; revised interim at900ms/final2000ms regardless provider readiness. Cold requires fresh server. Background store search, photos and pricing are isolated.',providerBudget,httpTurnLimit:14,actualProviderRequests,complete:rows.length===cases.length,selectedCases:cases.map(c=>c.id),budgetExceeded:finalBudget?.budgetExceeded??null,rows},null,2)+'\n',{flag:'wx'});
+  await fs.writeFile(output,JSON.stringify({schemaVersion:2,model,provider,measurement:'Real OpenRouter; synthetic recognition excludes physical ASR, natural endpointing and physical paint. Prepared stable final emitted at1200ms; revised interim at900ms/final2000ms regardless provider readiness. Cold requires fresh server. Background store search, photos and pricing are isolated. Spoken replies disabled to isolate recognition-to-cart timing; continuous conversation may resume after each committed frame.',providerBudget,httpTurnLimit:14,actualProviderRequests,complete:rows.length===cases.length,selectedCases:cases.map(c=>c.id),budgetExceeded:finalBudget?.budgetExceeded??null,rows},null,2)+'\n',{flag:'wx'});
   console.log(JSON.stringify({output,cases:rows.length,passed:rows.filter(row=>row.pass).length,actualProviderRequests}));
  }
  expect(rows.length).toBe(cases.length);expect(rows.every(row=>row.pass)).toBe(true);expect(rows.reduce((n,row)=>n+(metric(row.providerRequests)??providerBudget),0)).toBeLessThanOrEqual(providerBudget);

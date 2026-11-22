@@ -1,12 +1,18 @@
 import {readDecisionChoice} from './decision-choice.mjs';
-import {buildMenuIdentityPacket} from './menu-identity.mjs';
+import {buildMenuIdentityPacket,buildBeverageSchedulingHint} from './menu-identity.mjs';
 const choice=(instructions,criteria)=>({type:'choice',instructions,criteria});
 const record=value=>value&&typeof value==='object'&&!Array.isArray(value);
 export async function tryMenuAddBatch({clauses,groups,post,signal,threshold=.85,margin=.15,requests=0}){
- if(!Array.isArray(clauses)||clauses.length<2||clauses.length>6||requests+Math.ceil(clauses.length/2)+3*clauses.length>20)return null;
+ if(!Array.isArray(clauses)||clauses.length<1||clauses.length>6||requests+Math.ceil(clauses.length/2)+3*clauses.length>20)return null;
  if(clauses.some(clause=>/^[\s,;]*(?:(?:and|then|plus|also|but)\b[\s,;]*)*(?:both|all|each)\b/i.test(clause.text)))return null;
  const candidates=groups.filter(group=>group.products.length&&group.products.every(product=>product.productType==='Beverage'));
  if(candidates.length!==1||candidates[0].products.length>253)return null;
+ if(clauses.length===1){
+  const text=clauses[0].text;
+  if(/^\s*(?:please\s+)?(?:make|change|set|remove|delete|duplicate|copy|repeat|undo|clear|confirm|not)\b/i.test(text))return null;
+  const hint=buildBeverageSchedulingHint(groups.flatMap(group=>group.products),groups);
+  if(!hint({text,clauseIndex:0,initiallyEmpty:true,draftEmpty:true,requests,remainingClauses:1}))return null;
+ }
  const group=candidates[0],products=new Map(group.products.map(product=>[product.identity,product]));
  const sizes=[...new Set(group.products.flatMap(product=>product.sizes.map(size=>size.sizeCode)))];
  if(sizes.length>252||groups.length>253)return null;

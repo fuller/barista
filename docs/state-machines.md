@@ -50,3 +50,9 @@ Final responses must match the submitted turn ID and base revision. Commands are
 Actors are local in-memory state. Promises, abort controllers and native resources are not durable cart persistence. OpenRouter receives explicit context on every call; the actors do not create a model-side session.
 
 Transition tests cover cleanup, request budgets, correlation and failure paths. Browser tests exercise React Strict Mode and native timer binding. See [testing](testing.md) for commands and coverage.
+
+## Continuous conversation
+
+`CONVERSATION.START` is an explicit user gesture. It enters listening and keeps the conversation enabled across accepted turns. Final speech stops recognition during submission. A spoken reply invokes a cancellable speech actor; listening resumes only after both reply completion and the matching cart frame. Latest completed timing remains available across automatic resumption. A clarification may resume listening without a cart commit.
+
+`CONVERSATION.END` is idempotent when no conversation is active and does not cancel unrelated typed work. End, page hiding, store changes, manual edits, connection loss, recognition errors and disposal release resources. Muting an active reply cancels synthesis before reopening the microphone. A reply that never completes times out after 20 seconds, stops synthesis and ends the conversation; late callbacks cannot restart it. There is no page-load microphone request or silent retry loop after speech errors.

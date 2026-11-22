@@ -162,11 +162,11 @@ test('lean-v10 preserves v9 questions and all cart context while compacting repe
  assert.deepEqual(newState,oldState);assert.deepEqual(order,before);
  assert.ok(results[1].body.state.length<results[0].body.state.length);
 });
-test('lean-v10 empty-cart context and candidate sets remain identical to lean-v9',async()=>{
+test('lean-v10 noneligible empty-cart context and candidate sets remain identical to lean-v9',async()=>{
  const bodies=[];
  for(const questionProfile of ['lean-v9','lean-v10']){
-  const f=fixture({text:'a latte',questionProfile,plans:[{identity:'407:Hot',singleAddQuantity:'single'}]});
-  await f.adapter.interpretTurn({text:'a latte',order:createOrder()});bodies.push(f.requests.map(r=>r.body));
+  const f=fixture({text:'a croissant',questionProfile,plans:[{identity:pastry.identity,singleAddQuantity:'detail'}]});
+  await f.adapter.interpretTurn({text:'a croissant',order:createOrder()});bodies.push(f.requests.map(r=>r.body));
  }
  assert.equal(bodies[1].length,bodies[0].length);
  for(let i=0;i<bodies[0].length;i++){assert.equal(bodies[1][i].state,bodies[0][i].state);for(const key of Object.keys(bodies[0][i].questions))assert.deepEqual(Object.keys(bodies[1][i].questions[key].criteria),Object.keys(bodies[0][i].questions[key].criteria));}
@@ -186,7 +186,7 @@ test('lean-v10 resolves uncertain applicability with confident selected-product 
 
 test('v10 package and correction instructions survive final packet construction',async()=>{
  const f=fixture({text:'one Americano',questionProfile:'lean-v10',plans:[{identity:'406:Hot',singleAddQuantity:'single'}]});
- await f.adapter.interpretTurn({text:'one Americano',order:createOrder()});
+ await f.adapter.interpretTurn({text:'one Americano',order:applyCommands(createOrder(),[{type:'add-menu',identity:pastry.identity}])});
  const q=f.requests.find(r=>r.body.questions.coverage).body.questions;
  assert.match(q.sizeRequested.instructions,/package contents such as 12-count/);
  assert.match(q.sizeRequested.instructions,/final explicitly corrected size/);

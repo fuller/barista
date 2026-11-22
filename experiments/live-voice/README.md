@@ -13,7 +13,7 @@ Run the explicit suite in another terminal. Its same-origin `GET /_benchmark/sta
 LIVE_VOICE_BASE_URL=http://127.0.0.1:4185 E2E_TELEMETRY_DISABLED=1 npm exec -- e2e run --no-cache --config e2e.live-voice.config.ts --output work/live-voice-browser
 ```
 
-Twelve sequential cases cover cold latte, warm identical repeat, second-latte setup, ambiguous target requiring clarification with unchanged cart, American/cold-brew recognition, iced/oat/extra-shot modifiers, size/decaf follow-up, trenti/half-syrup ownership, stable preparation, revised preparation, independent quantity/size holdout and shared-oat ownership holdout. No retries. The browser allows at most fourteen HTTP turns and stops admitting cases at the configured provider cap; the server enforces that same absolute cap, including canceled preparation work.
+Thirteen sequential cases cover cold latte, warm identical repeat, second-latte setup, ambiguous target requiring clarification with unchanged cart, American/cold-brew recognition, iced/oat/extra-shot modifiers with and without explicit size, size/decaf follow-up, trenti/half-syrup ownership, stable preparation, revised preparation, independent quantity/size holdout and shared-oat ownership holdout. No retries. The browser allows at most fourteen HTTP turns and stops admitting cases at the configured provider cap; the server enforces that same absolute cap, including canceled preparation work.
 
 Configuration and interpretation endpoints remain real. Only product photos, store search and background pricing are isolated. The store fixture enables the UI gate without starting external pricing sessions.
 
@@ -30,3 +30,5 @@ Use `LIVE_VOICE_CASES` as a comma-separated list of case IDs to select a budgete
 Holdout `holdout-independent-quantities` requires Tall Americano quantity two and Trenta cold brew quantity one. Holdout `holdout-shared-oat` requires one default-size latte and cold brew, each retaining only its original owning clause plus `, both with oat milk`. Offline boundary-span checks establish those exact source slices without provider calls.
 
 `LIVE_VOICE_MAX_REQUESTS` sets the shared cumulative provider cap (default60, integer1–100). It must match the guard server’s reported `maxRequests`; restarting a server does not reset earlier spend when its ledger is retained. Preparation completed before final speech records `finalToResponseMs:null`, keeping every browser result JSON-safe.
+
+The counter uses Talk to barista and continuous conversation. This inference benchmark turns spoken replies off, keeps the latest completed timing through automatic listening resumption, and uses the secondary menu only for explicit manual seeds. It verifies a follow-up in the existing conversation. Simulated speech events exclude physical ASR; browser lifecycle tests separately verify reply completion, muting, page hiding and late-event rejection.

@@ -45,7 +45,7 @@ test('malformed or truncated answers never compile and abort does not start anot
 });
 test('batch size, catalog eligibility and fallback reservation are bounded before provider work',async()=>{
  const post=()=>assert.fail('must skip speculative work');
- assert.equal(await run({clauses:[clauses[0]],post}),null);
+ assert.equal(await run({clauses:[],post}),null);
  assert.equal(await run({clauses:Array(6).fill(clauses[0]),requests:1,post}),null);
  assert.equal(await run({groups:groups.filter(group=>group.label!=='Beverage'),post}),null);
 });
@@ -135,4 +135,44 @@ test('explicit shared-clause prefixes skip speculative batches without matching 
  }
  const local=[{text:'one latte with both vanilla and caramel'},{text:'and one cold brew'}];
  const commands=await run({clauses:local});assert.equal(commands.length,2);assert.deepEqual(commands[0].instructions,[local[0].text]);
+});
+
+test('one catalog-backed beverage uses the same six confirmed fields and atomic source notes',async()=>{
+ const text='one grande iced latte with oat milk and one extra shot';let calls=0;
+ const selected=[{...plans[0],identity:'407:Iced',size:'Grande'}];
+ const commands=await run({clauses:[{text}],post:async(route,packet)=>{calls++;assert.equal(Object.keys(packet.questions).length,6);return {answers:answers(packet.questions,selected)};}});
+ assert.equal(calls,1);assert.deepEqual(commands,[{type:'add-menu',identity:'407:Iced',quantity:1,size:'Grande',instructions:[text]}]);
+});
+test('single-clause speculation skips food, unknown, dependent and existing-line operation hints',async()=>{
+ for(const text of ['a croissant','something mysterious','make the latte iced','duplicate the latte','remove the latte','both with oat milk','not a latte'])assert.equal(await run({clauses:[{text}],post:()=>assert.fail('must use existing pipeline')}),null);
+});
+test('single beverage retains confidence, group, count, size and source-negation validation',async()=>{
+ const clauses=[{text:'one latte, not iced'}];
+ for(const changed of [{identity:'407:Hot',size:'Trenta'},{group:'group_1'},{quantity:'unclear'},{coverage:'unproven'},{action:'other'},{size:'__source_invalid__'}])assert.equal(await run({clauses,post:async(route,packet)=>({answers:answers(packet.questions,[{...plans[0],...changed}])})}),null);
+ assert.equal(await run({clauses},{low:'c0_identity'}),null);
+ const result=await run({clauses,post:async(route,packet)=>({answers:answers(packet.questions,[{...plans[0],identity:'407:Hot'}])})});assert.equal(result[0].identity,'407:Hot');assert.deepEqual(result[0].instructions,['one latte, not iced']);
+});
+test('iced oat extra-shot single order needs boundary plus one confirmed packet; plain latte needs one call',async()=>{
+ for(const [text,expectedCalls,size,identity] of [['one grande iced latte with oat milk and one extra shot',2,'Grande','407:Iced'],['one latte',1,'unchanged','407:Hot']]){
+  let calls=0;const adapter=createMenuDeciderAdapter({apiKey:'test',fetchImpl:async(url,init)=>{
+   calls++;const packet=JSON.parse(init.body);
+   if(Object.keys(packet.questions).every(key=>/^b\d+$/.test(key)))return Response.json({answers:Object.fromEntries(Object.keys(packet.questions).map(key=>[key,{type:'choice',choice:'continue',probabilities:{split:.005,continue:.99,unclear:.005}}]))});
+   return Response.json({answers:answers(packet.questions,[{...plans[0],identity,size}])});
+  }});
+  const result=await adapter.interpretTurn({text,order:createOrder()});assert.equal(result.clarification,null);assert.equal(calls,expectedCalls);assert.equal(result.metrics.totalRequests,expectedCalls);assert.equal(result.metrics.strategy,'single');assert.equal(result.commands[0].identity,identity);assert.deepEqual(result.commands[0].instructions,[text]);
+ }
+});
+
+test('rejected single-admission fields cannot commit before the existing fallback validates',async()=>{
+ let batchCalls=0,routingCalls=0;
+ const adapter=createMenuDeciderAdapter({apiKey:'test',fetchImpl:async(url,init)=>{
+  const packet=JSON.parse(init.body),questions=packet.questions;
+  if(Object.hasOwn(questions,'c0_coverage')){batchCalls++;return Response.json({answers:answers(questions,[{...plans[0],identity:'407:Hot',size:'Trenta'}])});}
+  routingCalls++;const selected={coverage:'unclear',action:'add',productGroup:'group_0',target:'none',targetScope:'item',replacementRequested:'absent',sizeRequested:'requested',quantityRequested:'absent',singleAddQuantity:'detail'};
+  return Response.json({answers:Object.fromEntries(Object.entries(questions).map(([key,question])=>{const value=selected[key],keys=Object.keys(question.criteria);assert.ok(keys.includes(value));return [key,{type:'choice',choice:value,probabilities:Object.fromEntries(keys.map(candidate=>[candidate,candidate===value?.99:.01/(keys.length-1)]))}];}))});
+ }});
+ const before=createOrder(),result=await adapter.interpretTurn({text:'a Trenta latte',order:before});assert.deepEqual(result.commands,[]);assert.ok(result.clarification);assert.equal(batchCalls,1);assert.equal(routingCalls,1);assert.equal(before.revision,0);
+});
+test('malformed single counts are protocol failures rather than defaults',async()=>{
+ await assert.rejects(run({clauses:[{text:'one latte'}],post:async(route,packet)=>{const result=answers(packet.questions,[plans[0]]);result.c0_quantity.choice='0';return {answers:result};}}),/Invalid decision answer/);
 });

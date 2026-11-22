@@ -24,7 +24,7 @@ test('a generic live retry leaves the next complete order fresh and recoverable'
 
  await input.fill('A drink with an impossible flavor');
  await send.click();
- await expect(screen.getByText(retry,{exact:true})).toBeVisible();
+ await expect(screen.getByRole('log',{name:'Order messages'}).getByText(retry,{exact:true})).toBeVisible();
  await expect(screen.getByRole('button',{name:'Cancel question',exact:true})).toHaveCount(0);
  await expect(order.getByRole('heading',{name:'Caffè Latte'})).toHaveCount(0);
 

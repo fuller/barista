@@ -29,14 +29,12 @@ test('recipe refresh preserves active cart and native full-menu items',async({ap
  await screen.getByRole('button',{name:'Add Caffè Latte'}).click();
  const order=screen.getByRole('complementary',{name:'Your order'});
  const revision=await browser.evaluate(()=>document.querySelector('aside.cart')!.getAttribute('data-commit-revision'));
- await screen.getByText('Order catalog details',{exact:true}).click();
- await expect(screen.getByText(original.version,{exact:true})).toBeVisible();
+ await screen.getByText('Conversation settings & details',{exact:true}).click();
+ await expect(screen.getByText('Menu version '+original.version,{exact:true})).toBeVisible();
  await browser.route('**/api/catalog',route=>route.fulfill({json:refreshed}));
  await screen.getByRole('button',{name:'Refresh menu',exact:true}).click();
- await screen.getByText('Catalog details',{exact:true}).click();
- await expect(screen.getByText('Menu version '+directory.version,{exact:true})).toBeVisible();
  await expect(order.getByRole('heading',{name:'Caffè Latte'})).toBeVisible();
- await expect(screen.getByText(original.version,{exact:true})).toBeVisible();
+ await expect(screen.getByText('Menu version '+original.version,{exact:true})).toBeVisible();
  expect(await browser.evaluate(()=>document.querySelector('aside.cart')!.getAttribute('data-commit-revision'))).toBe(revision);
  await screen.getByRole('button',{name:'Start new order',exact:true}).click();
  await expect(order.getByRole('heading',{name:'Caffè Latte'})).toHaveCount(0);
@@ -44,7 +42,7 @@ test('recipe refresh preserves active cart and native full-menu items',async({ap
  await expect(order.getByRole('heading',{name:'Flat White',exact:true})).toBeVisible();
  await expect(order.getByText('Demo estimate',{exact:true})).toBeVisible();
  await expect(order.getByText(/^\$\d+\.\d{2}$/).first()).toBeVisible();
- await expect(screen.getByText(refreshed.version,{exact:true})).toBeVisible();
+ await expect(screen.getByText('Menu version '+refreshed.version,{exact:true})).toBeVisible();
 });
 
 test('an invalid refreshed recipe retains the old menu and current cart',async({app,screen,browser})=>{
@@ -55,40 +53,21 @@ test('an invalid refreshed recipe retains the old menu and current cart',async({
  await screen.getByRole('button',{name:'Refresh menu',exact:true}).click();
  await expect(screen.getByText('Refresh failed. Showing the last good menu.',{exact:true})).toBeVisible();
  await expect(screen.getByRole('complementary',{name:'Your order'}).getByRole('heading',{name:'Caffè Latte'})).toBeVisible();
- await screen.getByText('Catalog details',{exact:true}).click();
- await expect(screen.getByText('Menu version '+directory.version,{exact:true})).toBeVisible();
- await screen.getByRole('button',{name:'Start new order',exact:true}).click();
+ await screen.getByText('Conversation settings & details',{exact:true}).click();await screen.getByRole('button',{name:'Start new order',exact:true}).click();
  await screen.getByRole('button',{name:'Add Flat White'}).click();
  await expect(screen.getByRole('complementary',{name:'Your order'}).getByRole('heading',{name:'Flat White',exact:true})).toBeVisible();
 });
 
-test('desktop order panel fills the left column with the composer above the cart',async({app,screen,browser})=>{
+test('secondary menu product photos remain contained and cart stays inline',async({app,screen,browser})=>{
  await browser.setViewport({width:1440,height:900});await app.open('/');await chooseStore(screen);
- await expect(screen.getByRole('textbox',{name:'Tell us your order'})).toBeVisible();
- const geometry=await browser.evaluate(()=>{const rail=document.querySelector('.order-rail')!.getBoundingClientRect(),menu=document.querySelector('.menu-column')!.getBoundingClientRect(),composer=document.querySelector('.conversation')!.getBoundingClientRect(),cart=document.querySelector('aside.cart')!.getBoundingClientRect();return {rail:{left:rail.left,right:rail.right,top:rail.top,bottom:rail.bottom,height:rail.height},menuLeft:menu.left,composerBottom:composer.bottom,cartTop:cart.top,cartBottom:cart.bottom,height:innerHeight};});
- expect(geometry.rail.right).toBeLessThan(geometry.menuLeft);
- expect(geometry.composerBottom).toBeLessThanOrEqual(geometry.cartTop+1);
- expect(geometry.rail.height).toBeGreaterThanOrEqual(geometry.height-geometry.rail.top-24);
- expect(geometry.rail.bottom).toBeLessThanOrEqual(geometry.height);
- await screen.getByRole('button',{name:'Add Caffè Latte',exact:true}).click();
- await expect(screen.getByRole('complementary',{name:'Your order'}).getByRole('heading',{name:'Caffè Latte',exact:true})).toBeVisible();
- await app.screenshot('left-order-panel-desktop');
-});
-
-test('first desktop fold exposes drink add actions and the persistent composer',async({app,screen,browser})=>{
- await browser.setViewport({width:1440,height:900});
- await app.open('/');await chooseStore(screen);
- await expect(screen.getByRole('button',{name:'Add Cold Brew'})).toBeVisible();
- const geometry=await browser.evaluate(()=>({composer:document.querySelector('#order-input')!.getBoundingClientRect().bottom,cards:Array.from(document.querySelectorAll('.product-card')).slice(0,3).map(card=>card.getBoundingClientRect().bottom),height:innerHeight}));
- expect(geometry.composer).toBeLessThanOrEqual(geometry.height);
- expect(Math.max(...geometry.cards)).toBeLessThanOrEqual(geometry.height);
+ await expect(screen.getByRole('complementary',{name:'Your order'})).toBeVisible();
  const photos=await browser.evaluate(()=>Array.from(document.querySelectorAll('.product-photo')).slice(0,3).map(frame=>{const media=frame.querySelector('img,svg')!,box=frame.getBoundingClientRect(),image=media.getBoundingClientRect();return {frameHeight:box.height,mediaHeight:image.height,top:image.top-box.top,bottom:image.bottom-box.bottom,fit:getComputedStyle(media).objectFit};}));
  for(const photo of photos){expect(photo.mediaHeight).toBeLessThanOrEqual(photo.frameHeight+.5);expect(photo.top).toBeGreaterThanOrEqual(-.5);expect(photo.bottom).toBeLessThanOrEqual(.5);expect(photo.fit).toBe('contain');}
 });
 
 test('full menu filters product cards and adds an unpriced source drink',async({app,screen})=>{
  await app.open('/');await chooseStore(screen);
- await expect(screen.getByRole('heading',{name:'Find your next favorite.'})).toBeVisible();
+ await expect(screen.getByRole('region',{name:'Full menu'})).toBeVisible();
  const menu=screen.getByRole('region',{name:'Full menu'});
  await expect(menu.getByRole('img',{name:'Caffè Latte · product photo'})).toBeVisible();
  await menu.getByRole('navigation',{name:'Menu categories'}).getByRole('button',{name:'Food',exact:true}).click();
@@ -101,25 +80,18 @@ test('full menu filters product cards and adds an unpriced source drink',async({
  const order=screen.getByRole('complementary',{name:'Your order'});
  await expect(order.getByRole('heading',{name:'Caffè Latte'})).toBeVisible();
  await expect(order.getByText('Tax not included',{exact:true})).toBeVisible();
- await expect(screen.getByText(/Catalog source: Starbucks website/)).toBeVisible();
+ await expect(screen.getByText('Product photos show menu items. Demo menu prices; live store quotes when available.',{exact:true})).toBeVisible();
 });
 
-test('mobile cart opens as a keyboard reachable dialog and restores menu access',async({app,screen,browser})=>{
- await browser.setViewport({width:390,height:844});
- await app.open('/');await chooseStore(screen);
+test('mobile cart stays inline while secondary menu remains keyboard reachable',async({app,screen,browser})=>{
+ await browser.setViewport({width:390,height:844});await app.open('/');await chooseStore(screen);
  await screen.getByRole('button',{name:'Add Caffè Latte'}).click();
- const drawer=screen.getByRole('dialog',{name:'Your order'});
- await expect(drawer).toBeVisible();
- await expect(drawer.getByRole('heading',{name:'Caffè Latte'})).toBeVisible();
- await drawer.getByRole('button',{name:'Close order'}).click();
- await expect(drawer).not.toBeVisible();
- await screen.getByRole('button',{name:/View order/}).click();
- await expect(drawer).toBeVisible();
- await browser.keyboard.press('Escape');
- await expect(drawer).not.toBeVisible();
- await expect(screen.getByRole('button',{name:/View order/})).toBeFocused();
- await expect(screen.getByRole('textbox',{name:'Tell us your order'})).toBeVisible();
- await expect(screen.getByRole('button',{name:'Test menu',exact:true})).toHaveCount(0);
+ const cart=screen.getByRole('complementary',{name:'Your order'});await expect(cart.getByRole('heading',{name:'Caffè Latte'})).toBeVisible();
+ await screen.getByRole('button',{name:'Close menu',exact:true}).click();
+ await expect(cart).toBeVisible();await expect(screen.getByRole('region',{name:'Full menu'})).toHaveCount(0);
+ await expect(screen.getByRole('button',{name:'Browse menu',exact:true})).toBeFocused();
+ await browser.keyboard.press('Enter');await expect(screen.getByRole('region',{name:'Full menu'})).toBeVisible();
+ await browser.keyboard.press('Escape');await expect(screen.getByRole('region',{name:'Full menu'})).toHaveCount(0);await expect(cart).toBeVisible();
 });
 
 test('broken product photos keep a stable fallback and remain orderable',async({app,screen,browser})=>{
@@ -186,7 +158,7 @@ test('committed modifiers and undo show authoritative final price',async({app,sc
  const input=screen.getByRole('textbox',{name:'Tell us your order'});
  await input.fill('make it hot and iced');
  await screen.getByRole('button',{name:'Send order'}).click();
- await expect(screen.getByText('Please choose one value for each modifier so I can keep every change.',{exact:true})).toBeVisible();
+ await expect(screen.getByRole('log',{name:'Order messages'}).getByText('Please choose one value for each modifier so I can keep every change.',{exact:true})).toBeVisible();
  await expect(order.getByText('$5.25',{exact:true}).first()).toBeVisible();
  expect(await browser.evaluate(()=>(window as unknown as {baristaAnimationCalls:number}).baristaAnimationCalls)).toBe(animationsBeforeClarification);
 });

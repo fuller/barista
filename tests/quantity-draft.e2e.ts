@@ -55,7 +55,7 @@ test('interim speech does not repeat cart price formatting',async({app,screen,br
  await browser.route('**/api/quote',route=>route.fulfill({status:503,json:{error:'Live pricing unavailable'}}));
  await app.open('/');await chooseStore(screen);
  await screen.getByRole('button',{name:'Add Caffè Latte',exact:true}).click();
- await screen.getByRole('button',{name:'Start microphone',exact:true}).click();
+ await screen.getByRole('button',{name:'Talk to barista',exact:true}).click();
  await browser.evaluate(()=>new Promise(resolve=>setTimeout(resolve,1600)));
  const calls=await browser.evaluate(()=>(window as unknown as {formatCalls:number}).formatCalls);
  for(const text of ['one','one cold','one cold brew','one cold brew with','one cold brew with oat']){

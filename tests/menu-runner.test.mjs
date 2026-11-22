@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import directory from '../src/catalog/data/starbucks-menu-directory.json' with {type:'json'};
+import {buildMenuIdentityGroups} from '../src/adapters/menu-decider.mjs';
 import {createOrder,applyCommands} from '../src/domain/order.mjs';
 import {gradeMenuResult,runMenuEvaluation,validateMenuCases} from '../src/evals/menu-runner.mjs';
 import {parseMenuArgs} from '../scripts/evaluate-menu.mjs';
@@ -9,7 +10,7 @@ const sample=(extra={})=>({id:'dev-basic',split:'dev',text:'one Americano',seedC
 const add=(id=identity,text='one Americano')=>({type:'add-menu',identity:id,instructions:[text]});
 function grade(command=add(),gold=sample().expected){const before=createOrder(),after=applyCommands(before,[command]);return gradeMenuResult({before,after,result:{commands:[command],clarification:null},expected:gold});}
 function answer(q,value){return {type:'choice',choice:value,probabilities:Object.fromEntries(Object.keys(q.criteria).map(k=>[k,k===value?1:0]))};}
-function mockProvider({chosen=identity,usage}={}){return async(_url,init)=>{const p=JSON.parse(init.body);const values={coverage:'complete',action:'add',replacementRequested:'absent',productGroup:Object.keys(p.questions.productGroup?.criteria??{}).find(k=>p.questions.productGroup.criteria[k]==='Beverage'),target:'none',sizeRequested:'absent',size:'unchanged',quantityRequested:'absent',quantity:'1',targetScope:'item',identity:chosen,singleAddQuantity:'single'};return Response.json({answers:Object.fromEntries(Object.entries(p.questions).map(([k,q])=>[k,answer(q,values[k])])),...(usage?{usage}:{})});};}
+function mockProvider({chosen=identity,usage}={}){return async(_url,init)=>{const p=JSON.parse(init.body);const group=buildMenuIdentityGroups(directory.products).find(g=>g.products.some(p=>p.identity===chosen)).id;const values={c0_coverage:'complete',c0_action:'add',c0_group:group,c0_identity:chosen,c0_quantity:'1',c0_size:'unchanged',coverage:'complete',action:'add',replacementRequested:'absent',productGroup:Object.keys(p.questions.productGroup?.criteria??{}).find(k=>p.questions.productGroup.criteria[k]==='Beverage'),target:'none',sizeRequested:'absent',size:'unchanged',quantityRequested:'absent',quantity:'1',targetScope:'item',identity:chosen,singleAddQuantity:'single'};return Response.json({answers:Object.fromEntries(Object.entries(p.questions).map(([k,q])=>[k,answer(q,values[k])])),...(usage?{usage}:{})});};}
 test('gold validation rejects unknown identities, invalid sizes and duplicate case IDs',()=>{
  assert.throws(()=>validateMenuCases([sample(),sample()]));assert.throws(()=>validateMenuCases([sample({expected:{outcome:'commit',items:[{identity:'fake',size:null,quantity:1}]}})]));assert.throws(()=>validateMenuCases([sample({expected:{outcome:'commit',items:[{identity,size:'wrong',quantity:1}]}})]));
 });
@@ -40,7 +41,7 @@ test('missing token usage stays null and unavailable, even when only cost exists
  for(const usage of [undefined,{cost:0}]){const report=await runMenuEvaluation([sample()],{apiKey:'test',fetchImpl:mockProvider({usage})});assert.equal(report.summary.usage.available,false);assert.equal(report.summary.usage.promptTokens,null);assert.equal(report.summary.usage.completionTokens,null);assert.equal(report.summary.usage.totalTokens,null);}
 });
 test('global dispatch cap stops new cases, retains interrupted cases and never overshoots',async()=>{
- let calls=0;const report=await runMenuEvaluation(Array.from({length:5},(_,i)=>sample({id:'dev-'+i})),{apiKey:'test',maxRequests:1,fetchImpl:async(...args)=>{calls++;return mockProvider()(...args);}});assert.equal(calls,1);assert.equal(report.summary.requests,1);assert.equal(report.results.length,5);assert.equal(report.summary.passed,0);assert.ok(report.results.some(r=>r.status==='budget_exhausted'));assert.ok(report.results.some(r=>r.status==='not_run_budget'));
+ let calls=0;const report=await runMenuEvaluation(Array.from({length:5},(_,i)=>sample({id:'dev-'+i})),{apiKey:'test',profile:'lean-v9',maxRequests:1,fetchImpl:async(...args)=>{calls++;return mockProvider()(...args);}});assert.equal(calls,1);assert.equal(report.summary.requests,1);assert.equal(report.results.length,5);assert.equal(report.summary.passed,0);assert.ok(report.results.some(r=>r.status==='budget_exhausted'));assert.ok(report.results.some(r=>r.status==='not_run_budget'));
 });
 test('independent cases run with bounded concurrency and preserve result ordering',async()=>{
  let active=0,max=0;const report=await runMenuEvaluation(Array.from({length:5},(_,i)=>sample({id:'dev-'+i})),{apiKey:'test',concurrency:3,fetchImpl:async(...args)=>{active++;max=Math.max(max,active);await new Promise(resolve=>setTimeout(resolve,2));active--;return mockProvider()(...args);}});assert.ok(max>1&&max<=3);assert.equal(report.summary.passed,5);assert.deepEqual(report.results.map(r=>r.caseId),['dev-0','dev-1','dev-2','dev-3','dev-4']);
@@ -82,9 +83,9 @@ test('lean-v8 is opt-in and keeps strict grading',async()=>{
 test('cached provider tokens are sanitized and unknown observations stay null',async()=>{
  for(const [usage,expected] of [[{input_tokens_details:{cached_tokens:12}},12],[{prompt_tokens_details:{cached_tokens:0}},0],[{input_tokens_details:{cached_tokens:-1}},null],[{input_tokens_details:{cached_tokens:'12'}},null],[{input_tokens_details:{cached_tokens:1.5}},null],[{},null]]){
   const report=await runMenuEvaluation([sample()],{apiKey:'test',fetchImpl:mockProvider({usage})});
-  assert.equal(report.results[0].requests[0].usage.cachedTokens,expected);assert.equal(report.summary.usage.cachedTokens,expected===null?null:expected*2);
+  assert.equal(report.results[0].requests[0].usage.cachedTokens,expected);assert.equal(report.summary.requests,1);assert.equal(report.summary.usage.cachedTokens,expected);
  }
- let count=0;const report=await runMenuEvaluation([sample()],{apiKey:'test',fetchImpl:async(...args)=>mockProvider({usage:++count===1?{input_tokens_details:{cached_tokens:7}}:{}})(...args)});
+ let count=0;const report=await runMenuEvaluation([sample()],{apiKey:'test',profile:'lean-v9',fetchImpl:async(...args)=>mockProvider({usage:++count===1?{input_tokens_details:{cached_tokens:7}}:{}})(...args)});
  assert.equal(report.summary.usage.cachedTokens,null);
 });
 test('lean-v9 is opt-in and keeps strict grading',async()=>{

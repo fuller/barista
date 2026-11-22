@@ -1,4 +1,4 @@
-import {useLayoutEffect,useMemo,useState} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useState} from 'react';
 import {useActorRef,useSelector} from '@xstate/react';
 import type {Command} from '../contracts';
 import {createOrder} from '../domain/order.mjs';
@@ -12,10 +12,19 @@ export function useOrdering(connection:{ready:boolean;available:boolean;error:st
  useLayoutEffect(()=>{
   actor.send({type:'CONNECTION.CHANGED',...connection});
  },[actor,connection.ready,connection.available,connection.error]);
+ useEffect(()=>{
+  const end=()=>{if(actor.getSnapshot().context.conversation)actor.send({type:'CONVERSATION.END'});};
+  const hidden=()=>{if(document.hidden)end();};
+  document.addEventListener('visibilitychange',hidden);
+  window.addEventListener('pagehide',end);
+  return ()=>{document.removeEventListener('visibilitychange',hidden);window.removeEventListener('pagehide',end);};
+ },[actor]);
  const actions=useMemo(()=>({
   changeStore(storeId:string|null){actor.send({type:'STORE.CHANGED',storeId});},
   commit(commands:Command[]){const before=actor.getSnapshot().context.order;actor.send({type:'ORDER.COMMIT',commands});return actor.getSnapshot().context.order!==before;},
   submit(text:string){actor.send({type:'ORDER.SUBMIT',text});return actor.getSnapshot().hasTag('busy');},
+  startConversation(){actor.send({type:'CONVERSATION.START'});},
+  endConversation(){actor.send({type:'CONVERSATION.END'});},
   startVoice(){actor.send({type:'VOICE.START'});},
   finishVoice(){actor.send({type:'VOICE.FINISH'});},
   cancel(message?:string){actor.send({type:'REQUEST.CANCEL',message});},
@@ -31,5 +40,5 @@ export function useOrdering(connection:{ready:boolean;available:boolean;error:st
   const handle=requestAnimationFrame(()=>actor.send({type:'UI.FRAME_PAINTED',turnId:frame.id,revision:frame.revision}));
   return()=>cancelAnimationFrame(handle);
  },[actor,frame,snapshot.context.order.revision]);
- return {...snapshot.context,...actions,busy:snapshot.hasTag('busy'),listening:snapshot.hasTag('listening'),preparing:snapshot.hasTag('preparing')};
+ return {...snapshot.context,...actions,speaking:snapshot.hasTag('speaking'),busy:snapshot.hasTag('busy'),listening:snapshot.hasTag('listening'),preparing:snapshot.hasTag('preparing')};
 }
