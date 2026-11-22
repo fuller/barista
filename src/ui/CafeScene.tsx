@@ -17,6 +17,9 @@ export const CafeScene = memo(function CafeScene({ state }: { state: BaristaStat
   const skyId = `${id}-sky`;
   const wallId = `${id}-wall`;
   const counterId = `${id}-counter`;
+  const skinId = `${id}-skin`;
+  const shirtId = `${id}-shirt`;
+  const apronId = `${id}-apron`;
 
   return (
     <div className="cafe-scene" data-barista-state={state} role="img" aria-label={stateDescriptions[state]}>
@@ -36,6 +39,19 @@ export const CafeScene = memo(function CafeScene({ state }: { state: BaristaStat
           <linearGradient id={counterId} x2="1" y2=".4">
             <stop stopColor="#c67f56" />
             <stop offset="1" stopColor="#9b5438" />
+          </linearGradient>
+          <linearGradient id={skinId} x2="1" y2=".6">
+            <stop stopColor="#dca17a" />
+            <stop offset=".56" stopColor="#bf805f" />
+            <stop offset="1" stopColor="#a4644e" />
+          </linearGradient>
+          <linearGradient id={shirtId} x2="1" y2=".65">
+            <stop stopColor="#f1c38d" />
+            <stop offset="1" stopColor="#ca8b59" />
+          </linearGradient>
+          <linearGradient id={apronId} x2="1" y2=".7">
+            <stop stopColor="#587968" />
+            <stop offset="1" stopColor="#334f43" />
           </linearGradient>
         </defs>
 
@@ -95,68 +111,81 @@ export const CafeScene = memo(function CafeScene({ state }: { state: BaristaStat
         <path d="M65 246h40v5H65z" fill="#d07c56" />
 
         <g className="cafe-scene__body">
-          <path d="M250 269l5-51q3-27 28-38l23-9h48l26 10q25 11 29 37l6 51" fill="#e6ae76" stroke="#653d2e" strokeWidth="3" strokeLinejoin="round" />
-          <path d="m292 179 12-5 9 22h31l14-22 11 5-8 42 10 48h-91l14-48z" fill="#416352" stroke="#354e41" strokeWidth="2.5" />
-          <path d="M302 224h49v27q-24 8-49 0z" fill="#527764" stroke="#355747" strokeWidth="2" />
-          <path d="M306 229h41m-41 18q20 5 41 0" fill="none" stroke="#7d9b7f" strokeWidth="1.5" strokeDasharray="3 3" />
-          <circle cx="301" cy="201" r="2.5" fill="#d8b27a" />
-          <circle cx="353" cy="201" r="2.5" fill="#d8b27a" />
-          <path d="M313 153h32v22q14 8 5 15-18 16-36 1-9-8-1-16z" fill="#ad6548" stroke="#693f32" strokeWidth="2.5" />
+          <path d="M248 263l7-40c4-22 17-35 34-40l23-8h34l22 7c24 6 36 18 41 40l8 41Z" fill={`url(#${shirtId})`} stroke="#8d5f43" strokeWidth="1.9" />
+          <path className="cafe-scene__rest-arm cafe-scene__rest-arm--left" d="M257 232q8 6 21 4l-4 23h-22Z" fill={`url(#${skinId})`} />
+          <path className="cafe-scene__rest-arm cafe-scene__rest-arm--right" d="M401 232q-12 7-23 4l5 24h28Z" fill={`url(#${skinId})`} />
+          <path d="M254 231q12 6 25 4m100 0q15 1 24-5m-137-19q7 2 13 13m116-15q-7 4-11 14" fill="none" stroke="#976348" strokeWidth="1.5" strokeLinecap="round" />
+          <path d="M313 146h30l1 22q0 9 14 12c-5 15-19 21-29 21-13-1-26-9-30-21q15-4 15-13Z" fill={`url(#${skinId})`} stroke="#945c47" strokeWidth="1.5" />
+          <path d="M314 156q15 12 29 1l1 11q-10 9-31 2Z" fill="#925743" opacity=".66" />
+          <path d="M303 179q8 16 25 17 17 0 26-17l7 2c-5 15-17 24-32 24-16-1-27-10-33-24Z" fill="#efc093" />
+          <path d="m294 181 8-3 6 27 43 1 8-27 8 3-7 37 11 44h-87l11-45Z" fill={`url(#${apronId})`} stroke="#334f43" strokeWidth="1.8" />
+          <path d="M298 183l5 24m59-24-6 24m-57 8q31 3 55 1m-57 11-5 24m65-22 6 24" fill="none" stroke="#a5ab83" strokeWidth="1" strokeLinecap="round" opacity=".57" />
+          <path d="M308 233q20 2 43 0l-2 17q-20 7-40 0Z" fill="#496a58" stroke="#365447" strokeWidth="1.3" />
+          <path d="M311 237q17 2 36 0" fill="none" stroke="#a5ab83" strokeWidth="1" strokeDasharray="2 2" />
+          <circle cx="302" cy="210" r="2" fill="#d9af73" />
+          <circle cx="355" cy="211" r="2" fill="#d9af73" />
         </g>
 
         <g className="cafe-scene__head">
-          <path d="M285 144q-12-12-10-36-9-25 10-44 15-14 35-12 26-10 43 8 20 8 20 28 11 18-2 44l-14 18-66 7z" fill="#412b25" />
-          <path d="M280 105q6-13 16-19m-8-15q12-11 29-10m22-4q16 0 25 13m6 9q9 5 10 19" fill="none" stroke="#755044" strokeWidth="2.5" strokeLinecap="round" />
-          <path d="M292 114q-11-9-15 2-4 15 13 18m75-20q13-10 16 2 4 15-13 18" fill="#b87654" stroke="#693f32" strokeWidth="2.5" />
-          <path d="M288 108q4-5 5-24 12 16 41 9 17-4 25 4l9 11v22q-1 24-23 37-14 9-28 3-26-10-29-36Z" fill="#bd7b58" stroke="#693f32" strokeWidth="2.5" />
-          <path d="M291 132q1 22 25 34 15 7 29-2-19 2-32-10-7-6-10-15" fill="#ad644a" opacity=".45" />
-          <path d="M303 109q6-5 15-1m23 0q10-4 15 2" fill="none" stroke="#57392f" strokeWidth="2.7" strokeLinecap="round" />
-          <ellipse cx="311" cy="121" rx="2.8" ry="3.6" fill="#362721" />
-          <ellipse cx="347" cy="121" rx="2.8" ry="3.6" fill="#362721" />
-          <path d="M329 122l-3 11q2 3 7 1" fill="none" stroke="#8f4f3a" strokeWidth="2" strokeLinecap="round" />
-          <ellipse cx="303" cy="137" rx="7.5" ry="3.8" fill="#d58c70" />
-          <ellipse cx="354" cy="137" rx="7.5" ry="3.8" fill="#d58c70" />
-          <path className="cafe-scene__smile" d="M319 144q11 8 21-1-3 10-10 11-7 0-11-10Z" fill="#713b31" />
-          <path className="cafe-scene__mouth" d="M322 148q7-8 14-1-2 7-7 7t-7-6" fill="#713b31" />
-          <path className="cafe-scene__ready-smile" d="M317 143q13 6 25-1-3 13-13 13-8 0-12-12" fill="#713b31" />
-          <path className="cafe-scene__ready-smile" d="M319 144q11 4 21-1l-2 4q-11 4-17 0Z" fill="#ffe7c9" />
-          <circle cx="288" cy="133" r="3.6" fill="#edc37b" />
-          <circle cx="370" cy="133" r="3.6" fill="#edc37b" />
-          <path d="M291 96q-1-22 19-26 17-4 30 5 13 8 20 5-11 13-30 9-20-4-27 5-9 9-10 21-5-5-2-19Z" fill="#412b25" />
-          <path d="M300 85q12-13 30-8 12 4 19 4" fill="none" stroke="#765044" strokeWidth="2" strokeLinecap="round" />
+          <path d="M293 119c-6-10-8-28-4-40 3-13 13-23 26-25 4-3 12-5 18-3 10-2 20 4 25 10 12 3 17 17 16 27 4 10 0 25-8 32l-9 17h-54Z" fill="#412b25" />
+          <path d="M292 96c3-14 11-23 22-28m-16 6c7-11 18-16 31-15m-12 7c17-8 32-4 39 7m-19-16c13 0 22 8 25 17m3 1q6 8 5 17" fill="none" stroke="#92614c" strokeWidth="1.5" strokeLinecap="round" opacity=".67" />
+          <path d="M301 113c-6-7-13-4-12 4 1 9 6 14 13 13m56-17c6-7 12-4 11 4-1 8-5 13-12 13" fill={`url(#${skinId})`} stroke="#935841" strokeWidth="1.5" />
+          <path d="M293 117q5-4 7 8m65-7q-3-4-6 7" fill="none" stroke="#87503e" strokeWidth="1.2" strokeLinecap="round" />
+          <path d="M299 99c1-17 12-25 27-24 15 0 26 7 32 24l2 22c-1 13-7 26-17 34-6 5-14 8-21 5-13-5-23-18-25-35Z" fill={`url(#${skinId})`} />
+          <path d="M301 120q0 25 20 38 13 7 24-5-11 4-20-1-16-8-20-28Z" fill="#a65d47" opacity=".42" />
+          <path d="M308 125q7-5 14 0-6 5-14 0m33 0q7-5 14 0-5 5-14 0" fill="#e0a182" opacity=".48" />
+          <path d="M306 104q7-4 16-1m15 0q8-4 16 0" fill="none" stroke="#5b382d" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M306 113q7-6 16 0-8 4-16 0m32 0q7-6 16-1-8 5-16 1" fill="#f0d6bc" />
+          <circle cx="314.5" cy="112.6" r="2.55" fill="#462d27" />
+          <circle cx="346.5" cy="112.1" r="2.55" fill="#462d27" />
+          <path d="M306 113q7-6 16 0m16 0q7-6 16-1" fill="none" stroke="#58372d" strokeWidth="1.25" strokeLinecap="round" />
+          <path d="M328 114q1 6-3 12 0 3 5 3m2-2q3 2 5-1" fill="none" stroke="#975642" strokeWidth="1.25" strokeLinecap="round" />
+          <path d="m329 117 2 7" stroke="#dda380" strokeWidth="1.35" strokeLinecap="round" />
+          <path className="cafe-scene__smile" d="M319 138q5 0 10-2l2 1q6 0 10-2-3 8-10 9-7 0-12-6" fill="#a25c4c" />
+          <path className="cafe-scene__smile" d="M319 138q12 4 22-3" fill="none" stroke="#713e36" strokeWidth="1.25" strokeLinecap="round" />
+          <path className="cafe-scene__mouth" d="M321 139q8-6 17-2-2 7-8 7-6 0-9-5" fill="#713e36" stroke="#a46050" strokeWidth="1.4" />
+          <path className="cafe-scene__ready-smile" d="M318 137q12 3 24-2-4 10-12 10-8 0-12-8" fill="#713e36" stroke="#a46050" strokeWidth="1.3" />
+          <path className="cafe-scene__ready-smile" d="M320 138q11 2 20-2l-2 3q-9 4-16 1Z" fill="#f7dfc7" />
+          <path d="M326 149q5 1 9-1" stroke="#b16e56" strokeWidth="1.2" strokeLinecap="round" />
+          <path d="M295 128c-4 1-2 7 1 6 2 0 3-3 2-5m64-1c4 0 3 6 0 6-2 0-3-2-3-4" fill="none" stroke="#e9b96f" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M296 111c-5-12-4-28 5-36 9-11 24-13 35-9 12 4 21 10 28 7-2 10-9 15-17 14-15-2-22-10-33-2-7 5-13 11-18 26Z" fill="#412b25" />
+          <path d="M297 96c6-14 17-24 28-24 14 0 17 9 28 9m-49 2q13-17 29-11m5-2q12 7 21 6" fill="none" stroke="#9c6950" strokeWidth="1.4" strokeLinecap="round" opacity=".61" />
         </g>
 
         <g className="cafe-scene__pose cafe-scene__wave">
-          <path d="M269 215q-25 11-42-8-9-11-13-32l-2-13-6-10q-3-6 1-9 3-2 8 5l-3-15q-1-5 3-6 3-1 5 5l4 12-1-16q0-5 4-5 4 1 4 7l2 13 3-11q2-5 5-3 3 1 1 7l-2 14 3-5q4-4 7-1 2 3-2 8l-8 11q2 18 10 23 6 5 16 1" fill="#bd7b58" stroke="#693f32" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M256 198q4-13 17-14l11 28q-15 10-26 7z" fill="#e6ae76" stroke="#653d2e" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M273 223c-19 10-39 7-48-8-7-12-9-29-10-43l-3-10-5-9q-2-4 1-6 3-1 7 5l-2-12q0-4 3-4 3 0 4 5l3 9 1-13q0-4 3-4 3 0 3 5l1 13 3-9q1-4 4-3 2 1 1 6l-2 14 3-4q3-3 5-1 2 2-1 6l-7 10c0 16 7 34 16 35q8 2 15-3Z" fill={`url(#${skinId})`} stroke="#905c46" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M217 155q5-3 12 0m2 4q-7 1-8 8m-4 1q4 3 10 2" fill="none" stroke="#955440" strokeWidth="1.15" strokeLinecap="round" />
+          <path d="M254 201q9-11 22-14l10 26q-13 11-26 10Z" fill={`url(#${shirtId})`} stroke="#986549" strokeWidth="1.7" strokeLinejoin="round" />
         </g>
 
         <g className="cafe-scene__pose cafe-scene__listen">
-          <path d="M387 190q13-10 18-30l-4-9q-6-13-14-15-5-2-4-6 1-4 7-3l7 3-8-12q-4-5 0-8 3-2 7 3l10 12-4-13q-2-6 2-7 4-1 6 5l5 15 4-5q4-5 7-2 3 2 0 8l-6 11q7 39-21 69" fill="#bd7b58" stroke="#693f32" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M374 185q15 1 25-5l12 23q-10 13-24 15z" fill="#e6ae76" stroke="#653d2e" strokeWidth="2.5" strokeLinejoin="round" />
-          <path d="m429 104 8-9m-5 21 14-4m-27-14 1-12" fill="none" stroke="#9f6945" strokeWidth="3" strokeLinecap="round" />
+          <path d="M388 196q14-20 16-42l-4-11q-5-7-13-11-4-2-2-5 2-2 7 0l7 3-5-9q-3-5 0-7 3-1 6 4l7 9-2-10q-1-4 2-5 3 0 4 4l5 13 3-4q3-3 6-1 2 2-1 6l-5 11q6 39-18 71Z" fill={`url(#${skinId})`} stroke="#905c46" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M373 187q14 3 24 3l13 19q-12 10-24 13Z" fill={`url(#${shirtId})`} stroke="#986549" strokeWidth="1.7" strokeLinejoin="round" />
+          <path d="M404 132q7 0 11 5m-13-1q5 3 6 8" fill="none" stroke="#955440" strokeWidth="1.15" strokeLinecap="round" />
         </g>
 
         <g className="cafe-scene__pose cafe-scene__prepare">
-          <path d="M279 210q2 28 44 32l38 1q10-3 8-9-1-5-11-5l-29-2q-29-6-31-20" fill="#bd7b58" stroke="#693f32" strokeWidth="2.5" strokeLinecap="round" />
-          <path d="M270 199q10-8 18-8l12 19-22 11z" fill="#e6ae76" stroke="#653d2e" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M279 210q2 28 44 32l38 1q10-3 8-9-1-5-11-5l-29-2q-29-6-31-20" fill={`url(#${skinId})`} stroke="#905c46" strokeWidth="1.7" strokeLinecap="round" />
+          <path d="M270 199q10-8 18-8l12 19-22 11z" fill={`url(#${shirtId})`} stroke="#986549" strokeWidth="1.7" strokeLinejoin="round" />
           <g className="cafe-scene__mix">
-            <path d="M386 212q-7 9-21 6l-12-4q-9-3-5-9 3-3 10-2l13 1 6-9" fill="#bd7b58" stroke="#693f32" strokeWidth="2.5" strokeLinecap="round" />
+            <path d="M386 212q-7 9-21 6l-12-4q-9-3-5-9 3-3 10-2l13 1 6-9" fill={`url(#${skinId})`} stroke="#905c46" strokeWidth="1.7" strokeLinecap="round" />
             <path d="m363 213-3 27" stroke="#794633" strokeWidth="3" strokeLinecap="round" />
           </g>
-          <path d="m383 190 14 10-12 17-14-13z" fill="#e6ae76" stroke="#653d2e" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="m383 190 14 10-12 17-14-13z" fill={`url(#${shirtId})`} stroke="#986549" strokeWidth="1.7" strokeLinejoin="round" />
           <path d="M345 232h30l-4 24h-21z" fill="#f3dfb8" stroke="#8e674a" strokeWidth="2" />
           <path d="M375 235h5q7 0 4 6t-11 6" fill="none" stroke="#f3dfb8" strokeWidth="3" />
         </g>
 
         <g className="cafe-scene__pose cafe-scene__talk">
-          <path d="M384 216q23-1 36-21l7-10q3-4 7-2 5 4 0 11l12-7q5-4 8 0 2 4-4 8l-13 9 12-3q6-1 7 3 0 4-6 6l-18 5q-13 21-37 21z" fill="#bd7b58" stroke="#693f32" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M378 193q15 3 26 20l-12 24-19-18" fill="#e6ae76" stroke="#653d2e" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M388 214q16 1 28-13l8-11q3-3 6-1 3 3-1 9l11-7q5-2 6 1 1 3-4 6l-9 6 12-4q4-1 5 2 0 3-4 5l-13 4q-12 21-36 24Z" fill={`url(#${skinId})`} stroke="#905c46" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M420 203q4-1 8 2m0 3-4 4" fill="none" stroke="#955440" strokeWidth="1.15" strokeLinecap="round" />
+          <path d="M378 193q15 3 26 20l-12 24-19-18" fill={`url(#${shirtId})`} stroke="#986549" strokeWidth="1.7" strokeLinejoin="round" />
         </g>
 
         <g className="cafe-scene__pose cafe-scene__present">
-          <path d="M276 211q8 14 27 13l22-6q9-2 11 3 2 7-9 10l-20 8q-26 8-43-11m128-18q-6 14-25 14l-17-5q-10-2-11 3-2 7 9 11l16 7q26 7 44-13" fill="#bd7b58" stroke="#693f32" strokeWidth="2.5" strokeLinecap="round" />
-          <path d="m270 193 20 22-20 19-13-15m124-24-10 19 25 19 12-15" fill="#e6ae76" stroke="#653d2e" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d="M276 211q8 14 27 13l22-6q9-2 11 3 2 7-9 10l-20 8q-26 8-43-11m128-18q-6 14-25 14l-17-5q-10-2-11 3-2 7 9 11l16 7q26 7 44-13" fill={`url(#${skinId})`} stroke="#905c46" strokeWidth="1.7" strokeLinecap="round" />
+          <path d="m270 193 20 22-20 19-13-15m124-24-10 19 25 19 12-15" fill={`url(#${shirtId})`} stroke="#986549" strokeWidth="1.7" strokeLinejoin="round" />
+          <path d="M313 224q-5 2-8 6m60-5q5 2 8 6" fill="none" stroke="#955440" strokeWidth="1.15" strokeLinecap="round" />
           <path d="M312 226h58l-4 6h-49z" fill="#d9c39e" stroke="#886046" strokeWidth="2" strokeLinejoin="round" />
           <path d="M323 205q-1 21 16 21 17 0 17-21z" fill="#fff0d5" stroke="#8e6147" strokeWidth="2" />
           <path d="M356 207h4q6 0 4 5-2 6-10 6" fill="none" stroke="#f6dfb8" strokeWidth="3" />

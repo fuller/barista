@@ -22,6 +22,12 @@ Use the existing system sans stack for all interface type. Set hierarchy with we
 
 Keep the desktop conversation left and the order right. Stack the order under the scene and voice controls at 720 px and below. The current illustration keeps its 640:340 aspect ratio and is capped at 489 px, or 320 px at widths of 480 px and below. Keep the face, window, and counter legible at that size. Put the voice button and live status together. Keep typing and menu access visible as secondary controls. Normal view shows the barista, listening status and committed drinks; follow-up questions and price remain readable. Transcript, speculative preview, raw request history and diagnostics require the Debug mode checkbox in settings. Checkout custom requests expand on demand.
 
+## Character
+
+Use natural adult proportions: a narrower jaw, defined neck and shoulders, almond-shaped eyes with eyelids, a modeled nose and restrained smile. Warm light comes from the window on the left; use subtle SVG gradients for skin, shirt and apron, with small shadow shapes under the hair, jaw and hands. Hair follows the skull in swept strands. Hands have distinct fingers and palm creases. Apron seams, pocket stitching and fabric folds supply detail without texture filters.
+
+Keep expressions welcoming and attentive. Listening uses a five-degree head tilt; preparing uses a four-degree dip. The wave and stirring rotate at most five degrees, and the speaking hand moves three degrees. Hide resting forearms when the active pose supplies them. Keep detail legible at mobile size, and preserve the five semantic poses instead of introducing an animation framework.
+
 ## Poses and microphone
 
 | Turn | Barista pose | Microphone and order |
@@ -30,7 +36,7 @@ Keep the desktop conversation left and the order right. Stack the order under th
 | Listening | Head tilt, raised hand, attentive gaze | Open during capture. Interim words appear only in the debug preview. |
 | Interpreting | Head dips and hands work near a cup | Capture pauses. Debug previews stay separate from committed order lines. |
 | Committed drink | Preparing or presenting, depending on turn state | After a successful commit, render the new layers. The drink animation adds no capture delay. |
-| Spoken reply | Open mouth and a small hand gesture | Closed for playback. Show the reply in the live log. |
+| Spoken reply | Open mouth and a small hand gesture | Closed for playback. Essential questions and prices remain visible; other reply text appears only in Debug mode. |
 | Next turn or confirmation | Listening pose when capture resumes, otherwise a smile with cup and steam when ready | Resume capture only when the active session permits. Confirmation shows “All set.” |
 | Voice closeout after an accepted order | Ask “Anything else?” in the speaking pose, then listen. Use the speaking pose for the closeout, then return to ready. | Listen for five seconds of silence. New speech resets the timer. Close the mic for the price reply, then end the voice conversation. |
 

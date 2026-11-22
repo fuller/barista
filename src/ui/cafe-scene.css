@@ -22,7 +22,12 @@
 
 .cafe-scene__pose,
 .cafe-scene__mouth,
-.cafe-scene__ready-smile {
+.cafe-scene__ready-smile,
+[data-barista-state="idle"] .cafe-scene__rest-arm--left,
+[data-barista-state="listening"] .cafe-scene__rest-arm--right,
+[data-barista-state="preparing"] .cafe-scene__rest-arm,
+[data-barista-state="speaking"] .cafe-scene__rest-arm--right,
+[data-barista-state="ready"] .cafe-scene__rest-arm {
   display: none;
 }
 
@@ -41,15 +46,15 @@
 }
 
 .cafe-scene__head {
-  transform-origin: 329px 161px;
+  transform-origin: 329px 154px;
 }
 
 [data-barista-state="listening"] .cafe-scene__head {
-  transform: rotate(8deg) translateX(2px);
+  transform: rotate(5deg) translateX(1px);
 }
 
 [data-barista-state="preparing"] .cafe-scene__head {
-  transform: rotate(7deg) translateY(4px);
+  transform: rotate(4deg) translateY(3px);
 }
 
 .cafe-scene__wave {
@@ -81,16 +86,16 @@
 
 @keyframes cafe-wave {
   0%, 100% { transform: rotate(0); }
-  25%, 70% { transform: rotate(-8deg); }
-  48% { transform: rotate(3deg); }
+  25%, 70% { transform: rotate(-5deg); }
+  48% { transform: rotate(2deg); }
 }
 
 @keyframes cafe-mix {
-  50% { transform: rotate(-8deg) translateX(2px); }
+  50% { transform: rotate(-5deg) translateX(2px); }
 }
 
 @keyframes cafe-gesture {
-  50% { transform: rotate(-5deg); }
+  50% { transform: rotate(-3deg); }
 }
 
 @keyframes cafe-mouth {
