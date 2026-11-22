@@ -28,6 +28,7 @@ Conversational ordering uses OpenRouter and sends text and relevant cart context
 - Customization requests remain literal text unless resolved by the recipe model. They do not establish a verified café recipe.
 - Stored illustrative USD prices appear immediately. Verified store quotes are requested automatically through an optional HTTP service; unavailable live quotes retain clearly labeled demo estimates. See [pricing setup](docs/pricing.md).
 - One tap starts a voice conversation that listens between turns until you end it. Recognition pauses during final interpretation and replies; leaving the page or a speech error stops it. Browser speech recognition depends on browser and service availability. Stable interim text may be interpreted before speech finishes; only final matching speech can update the cart. Audio is not stored by this application.
+- An illustrated barista follows the conversation state. Drink sketches distinguish typical espresso, milk, and foam layers; they are illustrative, not verified recipes. Structured ingredient edits update the sketch, while free-text requests remain listed separately. All animation respects reduced motion.
 - The cart lives in browser memory. Reloading clears it. Confirmation only confirms the simulated cart.
 
 ## Develop

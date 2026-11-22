@@ -1,0 +1,44 @@
+.drink-visual {
+  display: grid;
+  width: min(100%, 9rem);
+  justify-items: center;
+  align-content: center;
+  gap: 0.15rem;
+  flex: none;
+}
+
+.drink-visual svg {
+  display: block;
+  width: min(100%, 7.5rem);
+  height: auto;
+  overflow: visible;
+  transform: scale(var(--drink-visual-scale, 1));
+  transform-origin: center 90%;
+  transition: transform 200ms ease;
+}
+
+.drink-visual[data-size="short"] { --drink-visual-scale: .82; }
+.drink-visual[data-size="tall"] { --drink-visual-scale: .91; }
+.drink-visual[data-size="venti"] { --drink-visual-scale: 1.06; }
+.drink-visual[data-size="trenta"] { --drink-visual-scale: 1.1; }
+
+.drink-visual[data-compact="true"] {
+  width: 4.25rem;
+}
+
+.drink-visual-layer {
+  transition: transform 220ms ease, opacity 150ms ease;
+}
+
+.drink-visual-key {
+  color: var(--drink-key-ink, #79513b);
+  font-size: .68rem;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drink-visual svg,
+  .drink-visual-layer { transition: none; }
+}

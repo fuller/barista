@@ -5,6 +5,7 @@ import type {Store} from './StorePicker';
 import {VoicePreview} from './VoicePreview';
 import {MenuView} from './MenuView';
 import {OrderPanel} from './OrderPanel';
+import {CafeScene} from './CafeScene';
 import {useLiveQuote} from './quote-query';
 import {pricingAvailable} from './quote-cache.mjs';
 import {useOrdering} from './use-ordering';
@@ -68,6 +69,7 @@ export default function App(){
   {choosingStore?<StorePicker onConfirm={confirmStore} onCancel={store?()=>confirmStore(store):undefined}/>:<>
    <div className="counter-location"><span>{store?.name}<span className="location-detail"> · {store?[store.address.city,store.address.region].filter(Boolean).join(', '):''}</span></span><button type="button" onClick={changeStore}>Change store</button></div>
    <div className="counter-layout"><section className="counter-conversation" aria-label="Order conversation">
+    <CafeScene state={speaking?'speaking':busy?'preparing':listening?'listening':hasItems?'ready':'idle'}/>
     <div className="counter-greeting"><p className="eyebrow">MAKE YOURSELF AT HOME</p><h1 data-populated={hasItems||undefined}>{greeting}</h1><p className="greeting-line">{greetingLine}</p></div>
     <div className="counter-reply" role="log" aria-label="Order messages" aria-live="polite" aria-relevant="additions text">{lastRequest&&<p className="last-request"><span className="sr-only">You said: </span>“{lastRequest}”</p>}{messages.length>1&&lastAnswer&&<p className="barista-answer">{lastAnswer}</p>}</div>
     <div className="counter-voice"><button type="button" className="talk-button" data-listening={listening||undefined} data-active={conversation||undefined} aria-label={conversation?'End conversation':'Talk to barista'} aria-pressed={conversation} disabled={!conversation&&(!voiceSupported||!liveReady||busy)} onClick={()=>conversation?endConversation():startConversation()}><span className="talk-icon"><Icon kind="mic"/></span><span>{conversation?'End conversation':'Talk to barista'}</span>{conversation&&<span className="conversation-dot" aria-hidden="true"/>}</button><p className="voice-state" role="status">{voiceState}</p></div>

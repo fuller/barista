@@ -26,6 +26,8 @@ Exact validated decisions can be cached or share pending provider work within on
 
 [XState actors](state-machines.md) own voice, speculative preparation, final submission and cancellation. React renders actor state and keeps view-only state. The default interface is a voice-first counter with a greeting and visible order cards; typing and the full menu are secondary controls. Manual edits, cancellation and replacement turns invalidate stale responses.
 
+The café scene renders only the existing actor state; it owns no conversation logic. Drink illustrations come from a pure visual mapper over catalog identity and structured modifiers. Free-text requests remain separate from representative layers. Memoized SVG components add no provider requests or dependencies, and motion respects the browser’s reduced-motion preference.
+
 Stable interim speech can prepare an interpretation without changing the cart. One replacement preparation is allowed after a transcript correction; each microphone session has at most two preparation attempts and one active candidate. Only matching final text and an unchanged revision can adopt it. One explicit Talk gesture starts an ongoing conversation. The actor stops recognition for final interpretation and spoken replies, then resumes only after the reply ends and the committed cart frame is recorded. End, microphone errors, page hiding, store changes and manual edits stop the conversation. Reply timeouts leave the microphone closed. Speech synthesis uses accepted acknowledgements. See the state-machine guide for states, events and resource ownership.
 
 ## Menu and pricing
