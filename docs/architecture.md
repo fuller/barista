@@ -1,6 +1,6 @@
 # Architecture
 
-The React client browses a validated menu snapshot and holds the cart in memory. The Worker serves the client and validates API requests. Provider credentials stay on the server. There is no login, real payment processor, database or fulfillment integration. Demo checkout stays in browser memory.
+The React client browses a validated menu snapshot and holds the cart in memory. Customer controls use ui-sdk with the café’s existing CSS theme. SDK fields keep controlled values in React callbacks, store choices support keyboard navigation, and checkout uses SDK dialog focus management. The exported browser `uiAgent` bridge exposes named SDK actions for testing; marked checkout actions require explicit agent approval. The Worker serves the client and validates API requests. Provider credentials stay on the server. There is no login, real payment processor, database or fulfillment integration. Demo checkout stays in browser memory.
 
 ## Code layout
 

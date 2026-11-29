@@ -1,4 +1,6 @@
-import {useId,useLayoutEffect,useRef,useState} from 'react';
+import {useState} from 'react';
+import {Button} from '@ui-sdk/react/button';
+import {Dialog,DialogClose,DialogContent,DialogDescription,DialogTitle} from '@ui-sdk/react/dialog';
 import type {Order,Quote} from '../contracts';
 import type {MenuDirectory} from '../catalog/menu-directory-contracts';
 import directory from '../catalog/data/starbucks-menu-directory.json';
@@ -21,24 +23,11 @@ type Props={
 };
 
 export function DemoCheckout({debug=false,order,store,quote,priceKey,expiresAt,menuDirectory,onClose,onPayment}:Props){
- const dialog=useRef<HTMLDialogElement>(null);
- const back=useRef<HTMLButtonElement>(null);
- const titleId=useId(),noticeId=useId();
  const [reviewedPriceKey,setReviewedPriceKey]=useState(priceKey);
  const priceChanged=reviewedPriceKey!==priceKey;
  const [error,setError]=useState<{quote:Quote;message:string}|null>(null);
  const price=quote.estimated?quote.subtotalCents:quote.totalCents;
  const count=[...order.items,...(order.menuItems??[])].reduce((sum,item)=>sum+item.quantity,0);
- useLayoutEffect(()=>{
-  const node=dialog.current!;
-  const previousFocus=document.activeElement;
-  node.showModal();
-  back.current?.focus();
-  return ()=>{
-   node.close();
-   if(previousFocus instanceof HTMLElement&&previousFocus.isConnected)previousFocus.focus({preventScroll:true});
-  };
- },[]);
  function pay(){
   if(price===null||!count)return;
   if(expiresAt!==null&&expiresAt<=Date.now()){
@@ -51,11 +40,12 @@ export function DemoCheckout({debug=false,order,store,quote,priceKey,expiresAt,m
   }
   if(!onPayment())setError({quote,message:'Your order changed. Go back and review it again.'});
  }
- return <dialog ref={dialog} className="demo-checkout" aria-labelledby={titleId} aria-describedby={noticeId} onCancel={event=>{event.preventDefault();onClose();}}>
+ return <Dialog defaultOpen closeOnOutsidePress={false} onOpenChangeComplete={open=>{if(!open)onClose();}}>
+ <DialogContent className="demo-checkout" initialFocus='[data-slot="dialog-close"]'>
   <div className="demo-checkout-heading">
    <span className="eyebrow">DEMO CHECKOUT</span>
-   <h2 id={titleId}>Review demo checkout</h2>
-   <p id={noticeId}>No charge. No order will be sent to the café.</p>
+   <DialogTitle>Review demo checkout</DialogTitle>
+   <DialogDescription>No charge. No order will be sent to the café.</DialogDescription>
   </div>
   <p className="demo-checkout-store"><strong>{store.name}</strong><span>{storeAddress(store)}</span></p>
   <h3>{count} {count===1?'item':'items'}</h3>
@@ -84,8 +74,9 @@ export function DemoCheckout({debug=false,order,store,quote,priceKey,expiresAt,m
    {error?.quote===quote&&<p role="alert">{error.message}</p>}
   </div>
   <div className="demo-checkout-actions">
-   <button ref={back} type="button" onClick={onClose}>Back to order</button>
-   <button className="confirm" type="button" onClick={pay} disabled={!count||price===null||error?.quote===quote}>{priceChanged?'Review updated price':'Simulate payment'}</button>
+   <DialogClose>Back to order</DialogClose>
+   <Button className="confirm" data-agent-confirm={priceChanged?undefined:'Simulates checkout. No payment is taken.'} onClick={pay} disabled={!count||price===null||error?.quote===quote}>{priceChanged?'Review updated price':'Simulate payment'}</Button>
   </div>
- </dialog>;
+ </DialogContent>
+ </Dialog>;
 }

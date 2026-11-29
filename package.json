@@ -24,6 +24,8 @@
   },
   "dependencies": {
     "@tanstack/react-query": "5.107.1",
+    "@ui-sdk/core": "^0.1.0-beta.20",
+    "@ui-sdk/react": "^0.1.0-beta.20",
     "@xstate/react": "6.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

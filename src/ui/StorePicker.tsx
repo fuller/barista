@@ -1,4 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
+import {Button} from '@ui-sdk/react/button';
+import {Field,FieldLabel} from '@ui-sdk/react/field';
+import {Input} from '@ui-sdk/react/input';
+import {Radio,RadioGroup,RadioIndicator} from '@ui-sdk/react/radio';
 export type Store={storeId:string;source:'starbucks';sourceStoreNumber:string;name:string;address:{lines:string[];city:string;region:string;postalCode:string;countryCode:string};coordinates:{latitude:number;longitude:number};selectionToken:string};
 export const defaultStoreZip='11201';
 export async function searchStores(params:URLSearchParams,signal:AbortSignal):Promise<Store[]>{
@@ -10,12 +14,12 @@ export async function searchStores(params:URLSearchParams,signal:AbortSignal):Pr
 }
 export function storeAddress(store:Store){const lines=store.address.lines.filter(Boolean);return (lines.length?lines:[[store.address.city,store.address.region,store.address.postalCode].filter(Boolean).join(', ')]).join(' · ');}
 export function StorePicker({onConfirm,onCancel,initialError=''}:{onConfirm:(store:Store)=>void;onCancel?:()=>void;initialError?:string}){
- const [query,setQuery]=useState(defaultStoreZip),[stores,setStores]=useState<Store[]>([]),[selected,setSelected]=useState(''),[phase,setPhase]=useState<'idle'|'locating'|'searching'>('idle'),[searched,setSearched]=useState(false),[error,setError]=useState(initialError);
+ const [query,setQuery]=useState(defaultStoreZip),[stores,setStores]=useState<Store[]>([]),[selected,setSelected]=useState<string|null>(null),[phase,setPhase]=useState<'idle'|'locating'|'searching'>('idle'),[searched,setSearched]=useState(false),[error,setError]=useState(initialError);
  const controller=useRef<AbortController|null>(null),heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{heading.current?.focus();return()=>controller.current?.abort();},[]);
  function beginSearch(phase:'locating'|'searching'){
   controller.current?.abort();const current=new AbortController();controller.current=current;
-  setPhase(phase);setError('');setStores([]);setSelected('');setSearched(false);return current;
+  setPhase(phase);setError('');setStores([]);setSelected(null);setSearched(false);return current;
  }
  async function search(params=new URLSearchParams({q:query.trim()}),current=beginSearch('searching')){
   if(current.signal.aborted)return;setPhase('searching');
@@ -38,5 +42,40 @@ export function StorePicker({onConfirm,onCancel,initialError=''}:{onConfirm:(sto
   }catch{fail('Could not find your location.');}
  }
  const choice=stores.find(store=>store.storeId===selected);
- return <section className="store-picker panel" aria-labelledby="store-picker-title"><h1 id="store-picker-title" ref={heading} tabIndex={-1}>Choose your store</h1><p>Find a café for live prices. Your cart stays with you when you change stores.</p><form onSubmit={event=>{event.preventDefault();if(query.trim())void search();}}><label htmlFor="store-search">ZIP code or city</label><div className="store-search"><input id="store-search" value={query} maxLength={120} onChange={event=>setQuery(event.target.value)} autoComplete="postal-code"/><button disabled={!query.trim()}>Search stores</button></div></form><div className="location-search"><button type="button" className="use-location" aria-label="Use my location" disabled={phase==='locating'} onClick={useLocation}>Use my location</button><span>Find nearby cafés with browser permission.</span></div>{phase!=='idle'&&<p role="status">{phase==='locating'?'Finding your location…':'Finding stores…'}</p>}{error&&<p role="alert" className="error">{error}</p>}{searched&&<p role="status">{stores.length?`${stores.length} stores found`:'No stores found. Try another ZIP code or city.'}</p>}{stores.length>0&&<fieldset><legend>Select a store</legend><div className="store-results">{stores.map(store=><label className="store-card" key={store.storeId}><input type="radio" name="store" value={store.storeId} checked={selected===store.storeId} onChange={()=>setSelected(store.storeId)}/><span><strong>{store.name}</strong><span>{storeAddress(store)}</span></span></label>)}</div></fieldset>}<div className="store-actions"><button disabled={!choice} onClick={()=>choice&&onConfirm(choice)}>Use this store</button>{onCancel&&<button onClick={onCancel}>Keep current store</button>}</div></section>;
+ return (
+  <section className="store-picker panel" aria-labelledby="store-picker-title">
+   <h1 id="store-picker-title" ref={heading} tabIndex={-1}>Choose your store</h1>
+   <p>Find a café for live prices. Your cart stays with you when you change stores.</p>
+   <Field render={<form onSubmit={event=>{event.preventDefault();if(query.trim())void search();}}/>}>
+    <FieldLabel render={<label htmlFor="store-search"/>}>ZIP code or city</FieldLabel>
+    <div className="store-search">
+     <Input render={<input id="store-search"/>} value={query} maxLength={120} onValueChange={(value,details)=>{if(value.length>120){details.cancel();return;}setQuery(value);}} autoComplete="postal-code"/>
+     <Button type="submit" disabled={!query.trim()}>Search stores</Button>
+    </div>
+   </Field>
+   <div className="location-search">
+    <Button className="use-location" disabled={phase==='locating'} onClick={useLocation}>Use my location</Button>
+    <span>Find nearby cafés with browser permission.</span>
+   </div>
+   {phase!=='idle'&&<p role="status">{phase==='locating'?'Finding your location…':'Finding stores…'}</p>}
+   {error&&<p role="alert" className="error">{error}</p>}
+   {searched&&<p role="status">{stores.length?`${stores.length} stores found`:'No stores found. Try another ZIP code or city.'}</p>}
+   {stores.length>0&&
+    <fieldset>
+     <legend id="store-results-title">Select a store</legend>
+     <RadioGroup className="store-results" aria-labelledby="store-results-title" value={selected} onValueChange={setSelected}>
+      {stores.map(store=>(
+       <label className="store-card" key={store.storeId}>
+        <Radio value={store.storeId}><RadioIndicator/></Radio>
+        <span><strong>{store.name}</strong><span>{storeAddress(store)}</span></span>
+       </label>
+      ))}
+     </RadioGroup>
+    </fieldset>}
+   <div className="store-actions">
+    <Button disabled={!choice} onClick={()=>{if(choice)onConfirm(choice);}}>Use this store</Button>
+    {onCancel&&<Button onClick={onCancel}>Keep current store</Button>}
+   </div>
+  </section>
+ );
 }

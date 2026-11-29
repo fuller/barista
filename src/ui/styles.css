@@ -1,4 +1,17 @@
+@layer ui-sdk;
+
 :root {
+  color-scheme: light;
+  --ui-background: #fffefa;
+  --ui-foreground: #163f32;
+  --ui-muted: #edf1e6;
+  --ui-muted-foreground: #566950;
+  --ui-primary: #163f32;
+  --ui-primary-foreground: #fffefa;
+  --ui-border: #dce1d4;
+  --ui-input: #a6b6af;
+  --ui-ring: #a66b28;
+  --ui-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #163f32;
   background: #f7f5ef;
@@ -16,6 +29,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button, a, summary { touch-action: manipulation; }
 button, summary { -webkit-user-select: none; user-select: none; }
 button { cursor: pointer; transition: transform 120ms var(--ease-out), background-color 120ms ease, border-color 120ms ease; }
+button[data-slot="button"] { height: auto; white-space: normal; }
 button:disabled { cursor: default; opacity: .45; }
 [data-input-modality=pointer] button:not(:disabled):active { transform: scale(.97); transition-duration: 80ms; }
 button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #a66b28; outline-offset: 3px; }
@@ -258,3 +272,12 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 28px
 .drink-overview .drink-visual { width: 100%; }
 .drink-overview .drink-visual svg { width: 100%; }
 .drink-overview .drink-visual-key { font-size: 9px; line-height: 1.5; }
+
+.typed-order-field { flex: 1; min-width: 0; }
+.spoken-replies [data-slot="checkbox"] { width: 18px; height: 18px; flex: none; padding: 0; border: 1px solid #566950; border-radius: 4px; background: var(--surface); color: var(--surface); }
+.spoken-replies [data-slot="checkbox"][data-checked] { background: #163f32; border-color: #163f32; }
+.spoken-replies [data-slot="checkbox-indicator"] { width: 12px; height: 12px; }
+.store-picker .store-card [data-slot="radio"] { width: 16px; height: 16px; flex: none; margin-top: 5px; padding: 0; border: 1px solid #566950; border-radius: 50%; background: var(--surface); display: grid; place-items: center; }
+.store-picker .store-card [data-slot="radio-indicator"] { width: 8px; height: 8px; border-radius: 50%; background: #163f32; }
+.store-card:has([data-slot="radio"][data-checked]) { border: 2px solid #173e32; padding: 17px; background: #f0f6f1; }
+.store-card:has(:focus-visible) { outline: 3px solid #a66b28; outline-offset: 4px; }

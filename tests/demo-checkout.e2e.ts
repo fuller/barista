@@ -41,7 +41,7 @@ test('mobile demo checkout reviews the cart and requires explicit simulated paym
  await expect(checkout.getByText('extra foam',{exact:true})).not.toBeVisible();
  await expect(checkout.getByText('Estimated subtotal before tax',{exact:true})).toBeVisible();
  await expect(checkout.getByText(/Tax and final total are unavailable/)).toBeVisible();
- expect(await browser.evaluate(()=>document.querySelector('dialog')!.scrollHeight>document.querySelector('dialog')!.clientHeight)).toBe(true);
+ expect(await browser.evaluate(()=>document.querySelector('.demo-checkout')!.scrollHeight>document.querySelector('.demo-checkout')!.clientHeight)).toBe(true);
  await browser.keyboard.press('Tab');
  await expect(checkout.getByRole('button',{name:'Simulate payment',exact:true})).toBeFocused();
  await checkout.getByText('Custom requests',{exact:true}).click();

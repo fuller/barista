@@ -1,4 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
+import {Button} from '@ui-sdk/react/button';
+import {Input} from '@ui-sdk/react/input';
 import type {CatalogSnapshot} from '../catalog/contracts';
 import type {MenuDirectory,MenuDirectoryProduct} from '../catalog/menu-directory-contracts';
 import bundledDirectory from '../catalog/data/starbucks-menu-directory.json';
@@ -33,7 +35,7 @@ function MenuItemCard({product,onSelect}:{product:MenuDirectoryProduct;onSelect:
    <p className="product-description">{product.description||product.productType}</p>
    {product.sizes.length>1&&<label>Size<select aria-label={product.name+' size'} value={size??''} onChange={event=>setSize(event.target.value||null)}><option value="">Default size</option>{product.sizes.map(option=><option key={option.sizeCode} value={option.sizeCode}>{option.sizeCode}</option>)}</select></label>}
    {product.sizes.length===1&&<p className="product-kind">{product.sizes[0].sizeCode}</p>}
-   <div className="product-bottom"><span className="menu-demo-price">{demoPrice===null?<small>Price unavailable</small>:<><strong>{formatMoney(demoPrice)}</strong><small>Demo estimate</small></>}</span><button aria-label={'Add '+product.name} data-added={added||undefined} onClick={add}><span aria-hidden="true">{added?'✓':'+'}</span> {added?'Added':'Add'}</button></div>
+   <div className="product-bottom"><span className="menu-demo-price">{demoPrice===null?<small>Price unavailable</small>:<><strong>{formatMoney(demoPrice)}</strong><small>Demo estimate</small></>}</span><Button aria-label={'Add '+product.name} data-added={added||undefined} onClick={add}><span aria-hidden="true">{added?'✓':'+'}</span> {added?'Added':'Add'}</Button></div>
    <span className="sr-only" role="status">{added?product.name+' added to your order.':''}</span>
   </div>
  </article>;
@@ -50,11 +52,11 @@ export function MenuView({catalog:_,menuDirectory=directory,onSelect}:{catalog?:
  const filtered=Boolean(search||root!=='all'||category!=='all');
  function resetFilters(){setSearch('');setRoot('all');setCategory('all');searchInput.current?.focus();}
  return <section className="menu-view" aria-label="Full menu">
-  <div className="menu-heading"><div><p className="eyebrow">THE FULL MENU</p><h2>Find your next favorite.</h2><p>Drinks, food and more. Make it yours.</p></div><label className="menu-search"><span className="sr-only">Search menu</span><input ref={searchInput} type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search the full menu…" autoComplete="off" enterKeyHint="search"/></label></div>
-  <nav className="category-strip" aria-label="Menu categories"><button aria-pressed={root==='all'} onClick={()=>{setRoot('all');setCategory('all');}}>All menu</button>{roots.map(c=><button key={c.pathKey} aria-pressed={root===c.id} onClick={()=>{setRoot(c.id);setCategory('all');}}>{c.name}</button>)}</nav>
-  <div className="menu-filters"><label className="menu-path-filter">Category<select aria-label="Menu category" value={category} onChange={event=>setCategory(event.target.value)}><option value="all">All categories</option>{categories.map(c=><option key={c.pathKey} value={c.pathKey}>{c.path.map(p=>p.name).join(' › ')}</option>)}</select></label>{filtered&&products.length>0&&<button className="clear-menu-filters" onClick={resetFilters}>Clear filters</button>}</div>
+  <div className="menu-heading"><div><p className="eyebrow">THE FULL MENU</p><h2>Find your next favorite.</h2><p>Drinks, food and more. Make it yours.</p></div><label className="menu-search"><span className="sr-only">Search menu</span><Input ref={searchInput} type="search" value={search} onValueChange={setSearch} placeholder="Search the full menu…" autoComplete="off" enterKeyHint="search"/></label></div>
+  <nav className="category-strip" aria-label="Menu categories"><Button aria-pressed={root==='all'} onClick={()=>{setRoot('all');setCategory('all');}}>All menu</Button>{roots.map(c=><Button key={c.pathKey} aria-pressed={root===c.id} onClick={()=>{setRoot(c.id);setCategory('all');}}>{c.name}</Button>)}</nav>
+  <div className="menu-filters"><label className="menu-path-filter">Category<select aria-label="Menu category" value={category} onChange={event=>setCategory(event.target.value)}><option value="all">All categories</option>{categories.map(c=><option key={c.pathKey} value={c.pathKey}>{c.path.map(p=>p.name).join(' › ')}</option>)}</select></label>{filtered&&products.length>0&&<Button className="clear-menu-filters" onClick={resetFilters}>Clear filters</Button>}</div>
   <p className="menu-count" role="status">{products.length} {products.length===1?'item':'items'} · full menu</p>
   <div className="product-grid">{products.map(product=><MenuItemCard key={menuDirectory.version+':'+product.identity} product={product} onSelect={onSelect}/>)}</div>
-  {!products.length&&<div className="no-results"><h3>No matching items</h3><p>{search.trim()?`No items match “${search.trim()}” with these filters.`:'No items match these categories.'} Try another name or browse the full menu.</p><button className="clear-menu-filters" onClick={resetFilters}>Clear filters</button></div>}
+  {!products.length&&<div className="no-results"><h3>No matching items</h3><p>{search.trim()?`No items match “${search.trim()}” with these filters.`:'No items match these categories.'} Try another name or browse the full menu.</p><Button className="clear-menu-filters" onClick={resetFilters}>Clear filters</Button></div>}
  </section>;
 }
