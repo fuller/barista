@@ -1,0 +1,346 @@
+{
+  "schemaVersion": 1,
+  "menuVersion": "starbucks-menu-b06e76b0e1761aef",
+  "cases": [
+    {
+      "id": "four-local-modifiers",
+      "split": "dev",
+      "text": "one latte with oat milk and one americano and one cold brew with vanilla and one cappuccino",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "407:Hot",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "one latte with oat milk"
+            ],
+            "instructionExcludes": [
+              "americano",
+              "vanilla",
+              "cappuccino"
+            ]
+          },
+          {
+            "identity": "406:Hot",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "one americano"
+            ],
+            "instructionExcludes": [
+              "oat milk",
+              "vanilla",
+              "cappuccino"
+            ]
+          },
+          {
+            "identity": "2121255:Iced",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "one cold brew with vanilla"
+            ],
+            "instructionExcludes": [
+              "oat milk",
+              "americano",
+              "cappuccino"
+            ]
+          },
+          {
+            "identity": "409:Hot",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "one cappuccino"
+            ],
+            "instructionExcludes": [
+              "oat milk",
+              "americano",
+              "vanilla"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu",
+          "add-menu",
+          "add-menu",
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "local-customization",
+        "regression"
+      ]
+    },
+    {
+      "id": "four-plain",
+      "split": "dev",
+      "text": "one latte and one americano and one cold brew and one cappuccino",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "407:Hot",
+            "size": null,
+            "quantity": 1
+          },
+          {
+            "identity": "406:Hot",
+            "size": null,
+            "quantity": 1
+          },
+          {
+            "identity": "2121255:Iced",
+            "size": null,
+            "quantity": 1
+          },
+          {
+            "identity": "409:Hot",
+            "size": null,
+            "quantity": 1
+          }
+        ]
+      },
+      "tags": [
+        "four-drink-packet",
+        "source-ownership"
+      ]
+    },
+    {
+      "id": "four-counts-sizes",
+      "split": "dev",
+      "text": "two tall lattes with oat milk and one venti americano and one trenta cold brew with vanilla and three grande cappuccinos",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "407:Hot",
+            "size": "Tall",
+            "quantity": 2,
+            "instructionIncludes": [
+              "oat milk"
+            ],
+            "instructionExcludes": [
+              "vanilla"
+            ]
+          },
+          {
+            "identity": "406:Hot",
+            "size": "Venti",
+            "quantity": 1,
+            "instructionExcludes": [
+              "oat milk",
+              "vanilla"
+            ]
+          },
+          {
+            "identity": "2121255:Iced",
+            "size": "Trenta",
+            "quantity": 1,
+            "instructionIncludes": [
+              "vanilla"
+            ],
+            "instructionExcludes": [
+              "oat milk"
+            ]
+          },
+          {
+            "identity": "409:Hot",
+            "size": "Grande",
+            "quantity": 3,
+            "instructionExcludes": [
+              "vanilla",
+              "oat milk"
+            ]
+          }
+        ]
+      },
+      "tags": [
+        "four-drink-packet",
+        "source-ownership"
+      ]
+    },
+    {
+      "id": "four-repeated",
+      "split": "dev",
+      "text": "one latte and one latte and one cold brew and one cold brew",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "407:Hot",
+            "size": null,
+            "quantity": 1
+          },
+          {
+            "identity": "407:Hot",
+            "size": null,
+            "quantity": 1
+          },
+          {
+            "identity": "2121255:Iced",
+            "size": null,
+            "quantity": 1
+          },
+          {
+            "identity": "2121255:Iced",
+            "size": null,
+            "quantity": 1
+          }
+        ]
+      },
+      "tags": [
+        "four-drink-packet",
+        "source-ownership"
+      ]
+    },
+    {
+      "id": "four-specialties",
+      "split": "dev",
+      "text": "one Vanilla Sweet Cream Cold Brew and one cold brew with vanilla and one Cold Brew with Nondairy Vanilla Sweet Cream Cold Foam and one latte with oat milk",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "2121859:Iced",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "one Vanilla Sweet Cream Cold Brew"
+            ],
+            "instructionExcludes": [
+              "nondairy",
+              "oat milk"
+            ]
+          },
+          {
+            "identity": "2121255:Iced",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "cold brew with vanilla"
+            ],
+            "instructionExcludes": [
+              "sweet cream",
+              "oat milk"
+            ]
+          },
+          {
+            "identity": "2123880:Iced",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "Nondairy Vanilla Sweet Cream Cold Foam"
+            ],
+            "instructionExcludes": [
+              "oat milk"
+            ]
+          },
+          {
+            "identity": "407:Hot",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "oat milk"
+            ],
+            "instructionExcludes": [
+              "vanilla"
+            ]
+          }
+        ]
+      },
+      "tags": [
+        "four-drink-packet",
+        "source-ownership"
+      ]
+    },
+    {
+      "id": "four-local-conjunction",
+      "split": "dev",
+      "text": "one latte with both vanilla and caramel and one americano and one cold brew and one cappuccino",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "407:Hot",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "vanilla",
+              "caramel"
+            ]
+          },
+          {
+            "identity": "406:Hot",
+            "size": null,
+            "quantity": 1
+          },
+          {
+            "identity": "2121255:Iced",
+            "size": null,
+            "quantity": 1
+          },
+          {
+            "identity": "409:Hot",
+            "size": null,
+            "quantity": 1
+          }
+        ]
+      },
+      "tags": [
+        "four-drink-packet",
+        "source-ownership"
+      ]
+    },
+    {
+      "id": "four-invalid-first",
+      "split": "dev",
+      "text": "one Trenta latte and one americano and one cold brew and one cappuccino",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "clarify",
+        "items": []
+      },
+      "tags": [
+        "four-drink-packet",
+        "source-ownership"
+      ]
+    },
+    {
+      "id": "four-invalid-last",
+      "split": "dev",
+      "text": "one latte and one americano and one cold brew and one Trenta cappuccino",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "clarify",
+        "items": []
+      },
+      "tags": [
+        "four-drink-packet",
+        "source-ownership"
+      ]
+    },
+    {
+      "id": "four-ambiguous-target",
+      "split": "dev",
+      "text": "one latte and make the second one iced and one cold brew and one cappuccino",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "clarify",
+        "items": []
+      },
+      "tags": [
+        "four-drink-packet",
+        "source-ownership"
+      ]
+    }
+  ]
+}

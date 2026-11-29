@@ -19,7 +19,7 @@ test('local flavor guidance distinguishes generic bases from fully named special
  for(const questionProfile of ['lean-v8','lean-v9'])assert.doesNotMatch(buildMenuIdentityPacket({group,text,questionProfile}).questions.identity.instructions,/cold brew with vanilla/i);
 });
 
-test('four independent customized drinks commit atomically in three calls and retain local notes',async()=>{
+test('four independent customized drinks commit atomically in two calls and retain local notes',async()=>{
  let calls=0;
  const adapter=createMenuDeciderAdapter({apiKey:'fixture',scheduling:'guarded-overlap',fetchImpl:async(url,init)=>{
   calls++;const {questions}=JSON.parse(init.body);
@@ -37,7 +37,7 @@ test('four independent customized drinks commit atomically in three calls and re
   return Response.json({answers});
  }});
  const before=createOrder(),result=await adapter.interpretTurn({text,order:before});
- assert.equal(result.clarification,null);assert.equal(calls,3);assert.equal(result.metrics.totalRequests,3);
+ assert.equal(result.clarification,null);assert.equal(calls,2);assert.equal(result.metrics.totalRequests,2);
  const after=applyCommands(before,result.commands);
  assert.equal(after.revision,before.revision+1);assert.equal((before.menuItems??[]).length,0);
  assert.deepEqual(after.menuItems.map(item=>item.identity),identities);

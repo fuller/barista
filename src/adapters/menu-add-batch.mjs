@@ -2,8 +2,10 @@ import {readDecisionChoice} from './decision-choice.mjs';
 import {buildMenuIdentityPacket,buildBeverageSchedulingHint,COFFEE_GROUP_GUIDANCE,CUP_SIZE_GUIDANCE} from './menu-identity.mjs';
 const choice=(instructions,criteria)=>({type:'choice',instructions,criteria});
 const record=value=>value&&typeof value==='object'&&!Array.isArray(value);
-export async function tryMenuAddBatch({clauses,groups,post,signal,threshold=.85,margin=.15,requests=0,addBatchConcurrency=1}){
- if(!Array.isArray(clauses)||clauses.length<1||clauses.length>6||requests+Math.ceil(clauses.length/2)+3*clauses.length>20)return null;
+export async function tryMenuAddBatch({clauses,groups,post,signal,threshold=.85,margin=.15,requests=0,addBatchConcurrency=1,addBatchSize=4}){
+ if(![2,4].includes(addBatchSize))throw new Error('Invalid add batch size');
+ const packetSize=clauses?.length===4?addBatchSize:2;
+ if(!Array.isArray(clauses)||clauses.length<1||clauses.length>6||requests+Math.ceil(clauses.length/packetSize)+3*clauses.length>20)return null;
  if(clauses.some(clause=>/^[\s,;]*(?:(?:and|then|plus|also|but)\b[\s,;]*)*(?:both|all|each)\b/i.test(clause.text)))return null;
  const candidates=groups.filter(group=>group.products.length&&group.products.every(product=>product.productType==='Beverage'));
  if(candidates.length!==1||candidates[0].products.length>253)return null;
@@ -20,11 +22,11 @@ export async function tryMenuAddBatch({clauses,groups,post,signal,threshold=.85,
  async function decidePacket(offset,signal){
   const commands=[];
   signal?.throwIfAborted();
-  const batch=clauses.slice(offset,offset+2),questions={},state={clauses:batch.map((clause,index)=>({id:'c'+(offset+index),transcript:clause.text})),rules:'Each cN owns only its exact transcript. Other clauses cannot supply its product, count, size or customization. Preserve every source word; shared dependent edits and references are not independent additions.'};
+  const batch=clauses.slice(offset,offset+packetSize),questions={},state={clauses:batch.map((clause,index)=>({id:'c'+(offset+index),transcript:clause.text})),rules:'Each cN owns only its exact transcript. Other clauses cannot supply its product, count, size or customization. Preserve every source word; shared dependent edits and references are not independent additions.'};
   for(const [index,clause] of batch.entries()){
    const id='c'+(offset+index),scope=`For ${id} ONLY, ignoring every other clause: `;
    questions[id+'_coverage']=choice(scope+'does this entire source express ONE independent menu line/base product with 1–100 copies and all customizations local to that line? Two identical drinks are two copies of ONE line, not multiple independent products. Unspecified count/size/form permit ordinary defaults. Ingredient numbers are not item copies. Shared modifiers, ordinal/pronoun targets, references to other items, missing base products, unresolved conflicting requests or multiple distinct base products or independently customized lines are unproven.',{complete:'One independent menu line with one or more copies; no dependency on another clause or cart line',unproven:'Not one proven independent menu line'});
-   questions[id+'_action']=choice(scope+'is this a NEW menu line? Noun-only orders and another named product mean add one new line. Duplicate/copy/repeat an existing line, edits, removal, global actions and unresolved relative counts are other.',{add:'Add a new independently named item',other:'Any other or unresolved cart operation'});
+   questions[id+'_action']=choice(scope+'is this a NEW menu line? Noun-only orders and another named product mean add one new line. An independently named item adds a new line even if another clause names the same product: "and one latte" is add, not duplicate. Only explicit duplicate/copy/repeat instructions refer to an existing line. Edits, removal, global actions and unresolved relative counts are other.',{add:'Add a new independently named item',other:'Any other or unresolved cart operation'});
    questions[id+'_group']=choice(scope+'choose the final base product menu group independently of the speculative identity options. Preparation, milk, shots and syrup are customization, not a different product type. '+COFFEE_GROUP_GUIDANCE,groupChoices);
    const identityQuestion=buildMenuIdentityPacket({group,text:clause.text}).questions.identity;
    questions[id+'_identity']={...identityQuestion,instructions:scope+identityQuestion.instructions};
@@ -45,12 +47,12 @@ export async function tryMenuAddBatch({clauses,groups,post,signal,threshold=.85,
   return commands;
  }
  const commands=[];
- const width=addBatchConcurrency===2?2:1;
- for(let offset=0;offset<clauses.length;offset+=2*width){
+ const width=packetSize===2&&addBatchConcurrency===2?2:1;
+ for(let offset=0;offset<clauses.length;offset+=packetSize*width){
   const controller=new AbortController();
   const packetSignal=signal?AbortSignal.any([signal,controller.signal]):controller.signal;
   const pending=[];
-  for(let start=offset;start<Math.min(clauses.length,offset+2*width);start+=2){
+  for(let start=offset;start<Math.min(clauses.length,offset+packetSize*width);start+=packetSize){
    pending.push(decidePacket(start,packetSignal).then(commands=>({commands}),error=>({error})));
   }
   try{

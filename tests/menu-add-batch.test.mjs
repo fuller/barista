@@ -179,7 +179,7 @@ test('malformed single counts are protocol failures rather than defaults',async(
 test('two overlapping packets preserve source order when the second finishes first',async()=>{
  const local=Array.from({length:5},(_,i)=>({text:'a latte '+i}));
  const release=Promise.withResolvers(),completed=[];
- const commands=await run({clauses:local,addBatchConcurrency:2,post:async(route,{questions,state})=>{
+ const commands=await run({clauses:local,addBatchConcurrency:2,addBatchSize:2,post:async(route,{questions,state})=>{
   const id=state.clauses[0].id;
   if(id==='c0')await release.promise;
   if(id==='c2')release.resolve();

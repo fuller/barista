@@ -60,3 +60,15 @@ test('local ingredient ownership never bypasses low-confidence or uncertain evid
   assert.deepEqual(result.clauses,[]);assert.equal(result.failure.reason,'decision_low_confidence');
  }
 });
+test('local both ingredients retain one owner while shared both still separates',async()=>{
+ for(const [text,choices,count] of [
+  ['one latte with both vanilla and caramel and one americano and one cold brew and one cappuccino',{b2:'split',b3:'split',b4:'split'},4],
+  ['one latte and one americano, both with oat milk',{b0:'split',b1:'split'},3],
+ ]){
+  const f=run(text,choices,{boundaryProfile:'preparation-v1'}),result=await f.result;
+  assert.equal(result.clauses.length,count);
+  assert.equal(result.clauses.map(clause=>clause.text).join(''),text);
+  assert.match(f.calls[0].payload.questions.b0.instructions,/both vanilla and caramel/);
+  assert.match(f.calls[0].payload.state.rules,/both with oat milk/);
+ }
+});

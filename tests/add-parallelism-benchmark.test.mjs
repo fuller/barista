@@ -35,3 +35,34 @@ test('exhausting benchmark budget cannot appear as an accurate zero-call win',as
  assert.equal(report.noExtraCalls,false);
  assert.equal(report.rolloutRecommended,false);
 });
+
+test('packet experiment compares size two versus four without increasing concurrency',async()=>{
+ const pauses=[];
+ const report=await compareAddParallelism({apiKey:'fixture',selected:[cases[3]],experiment:'packet-size',maxRequests:10,requestPaceMs:1000,pause:async ms=>{pauses.push(ms);},fetchImpl:fakeFetch});
+ assert.equal(report.complete,true);
+ assert.equal(report.accuracyPreserved,true);
+ assert.equal(report.noExtraCalls,true);
+ assert.equal(report.requests,5);
+ assert.equal(report.pairs[0].controlRequests,3);
+ assert.equal(report.pairs[0].candidateRequests,2);
+ assert.deepEqual(report.trials.map(trial=>trial.questionCounts),[[3,12,12],[3,24]]);
+ assert.equal(report.pairs[0].measuredPacketSavings,true);
+ assert.equal(report.measuredPacketSavings,true);
+ assert.equal(report.instructionParity,true);
+ assert.deepEqual(report.trials.map(trial=>trial.addBatchSize),[2,4]);
+ assert.deepEqual(report.trials.map(trial=>trial.addBatchConcurrency),[1,1]);
+ assert.equal(pauses.length,2);
+ assert.ok(pauses.every(ms=>ms>0));
+});
+
+test('packet experiment cannot recommend rollout on equal calls alone',async()=>{
+ let calls=0;
+ const report=await compareAddParallelism({apiKey:'fixture',selected:[cases[0]],experiment:'packet-size',fetchImpl:async(...args)=>{
+  if(++calls===1)await new Promise(resolve=>setTimeout(resolve,25));
+  return fakeFetch(...args);
+ }});
+ assert.equal(report.accuracyPreserved,true);
+ assert.equal(report.noExtraCalls,true);
+ assert.equal(report.measuredPacketSavings,false);
+ assert.equal(report.rolloutRecommended,false);
+});
