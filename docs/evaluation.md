@@ -1,6 +1,6 @@
 # Evaluation
 
-Six authored corpora exercise full-menu identity, size, quantity, literal requests, prior history and atomic clarification:
+Seven authored corpora exercise full-menu identity, size, quantity, literal requests, prior history and atomic clarification:
 
 | Corpus | Cases | Role |
 | --- | ---: | --- |
@@ -10,6 +10,7 @@ Six authored corpora exercise full-menu identity, size, quantity, literal reques
 | `evals/menu-cart-context-regression.json` | 10 | Authored large-cart development regression |
 | `evals/menu-singleton-modifier-regression.json` | 4 | Bare modifier follow-ups and ambiguous targets |
 | `evals/menu-coffee-language-regression.json` | 11 | Everyday coffee names, cup sizes, and explicit roast/product overrides |
+| `evals/menu-local-customization-regression.json` | 8 | Local flavor requests, exact specialty names, final corrections and atomic ambiguity |
 
 The holdout has been inspected and must not be described as blind. These small corpora do not establish general model accuracy, physical voice accuracy, recipe correctness, pricing or real fulfillment.
 
@@ -21,6 +22,7 @@ npm run eval:menu -- --live --profile lean-v10 --split dev --max-requests 160 --
 npm run eval:menu -- --live --profile lean-v10 --corpus evals/menu-single-copy-regression.json --max-requests 160 --output work/new-target.json
 npm run eval:menu -- --live --profile lean-v10 --corpus evals/menu-cart-context-regression.json --max-requests 160 --output work/new-cart.json
 npm run eval:menu -- --live --profile lean-v10 --corpus evals/menu-singleton-modifier-regression.json --max-requests 30 --output work/new-modifiers.json
+npm run eval:menu -- --live --profile lean-v10 --corpus evals/menu-local-customization-regression.json --max-requests 45 --output work/new-local-customization.json
 npm run eval:menu -- --live --profile lean-v10 --split holdout --max-requests 160 --output work/new-holdout.json
 npm run benchmark:menu -- --live --profile lean-v10 --control-profile lean-v9 --max-requests 250 --scheduling guarded-overlap --control-scheduling guarded-overlap --output work/new-latency.json
 node scripts/compare-menu-evals.mjs baseline.json candidate.json

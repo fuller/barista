@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 1,
+  "menuVersion": "starbucks-menu-b06e76b0e1761aef",
+  "evidenceClass": "targeted-development-regression",
+  "cases": [
+    {
+      "id": "four-drinks-local-modifiers",
+      "split": "dev",
+      "text": "one latte with oat milk and one americano and one cold brew with vanilla and one cappuccino",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "407:Hot",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "one latte with oat milk"
+            ],
+            "instructionExcludes": [
+              "americano",
+              "vanilla",
+              "cappuccino"
+            ]
+          },
+          {
+            "identity": "406:Hot",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "one americano"
+            ],
+            "instructionExcludes": [
+              "oat milk",
+              "vanilla",
+              "cappuccino"
+            ]
+          },
+          {
+            "identity": "2121255:Iced",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "one cold brew with vanilla"
+            ],
+            "instructionExcludes": [
+              "oat milk",
+              "americano",
+              "cappuccino"
+            ]
+          },
+          {
+            "identity": "409:Hot",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "one cappuccino"
+            ],
+            "instructionExcludes": [
+              "oat milk",
+              "americano",
+              "vanilla"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu",
+          "add-menu",
+          "add-menu",
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "local-customization",
+        "regression"
+      ]
+    },
+    {
+      "id": "cold-brew-with-vanilla-syrup",
+      "split": "dev",
+      "text": "one cold brew with vanilla syrup",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "2121255:Iced",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "one cold brew with vanilla syrup"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "local-customization",
+        "regression"
+      ]
+    },
+    {
+      "id": "explicit-vanilla-sweet-cream-cold-brew",
+      "split": "dev",
+      "text": "one Vanilla Sweet Cream Cold Brew",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "2121859:Iced",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "one Vanilla Sweet Cream Cold Brew"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "local-customization",
+        "regression"
+      ]
+    },
+    {
+      "id": "explicit-specialty-name-containing-with",
+      "split": "dev",
+      "text": "one Cold Brew with Nondairy Vanilla Sweet Cream Cold Foam",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "2123880:Iced",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "one Cold Brew with Nondairy Vanilla Sweet Cream Cold Foam"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "local-customization",
+        "regression"
+      ]
+    },
+    {
+      "id": "correction-to-plain-cold-brew-with-vanilla",
+      "split": "dev",
+      "text": "one Vanilla Sweet Cream Cold Brew, actually make it a cold brew with vanilla syrup",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "2121255:Iced",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "one Vanilla Sweet Cream Cold Brew, actually make it a cold brew with vanilla syrup"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "local-customization",
+        "regression"
+      ]
+    },
+    {
+      "id": "correction-to-explicit-specialty-cold-brew",
+      "split": "dev",
+      "text": "one cold brew with vanilla syrup, actually make it a Vanilla Sweet Cream Cold Brew",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "2121859:Iced",
+            "size": null,
+            "quantity": 1,
+            "instructionIncludes": [
+              "one cold brew with vanilla syrup, actually make it a Vanilla Sweet Cream Cold Brew"
+            ]
+          }
+        ],
+        "expectedCommandTypes": [
+          "add-menu"
+        ]
+      },
+      "tags": [
+        "local-customization",
+        "regression"
+      ]
+    },
+    {
+      "id": "flavor-without-a-base-needs-clarification",
+      "split": "dev",
+      "text": "one with vanilla syrup",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "clarify",
+        "items": [],
+        "expectedCommandTypes": []
+      },
+      "tags": [
+        "local-customization",
+        "regression"
+      ]
+    },
+    {
+      "id": "unresolved-base-stops-whole-turn",
+      "split": "dev",
+      "text": "one latte with oat milk and either a cold brew with vanilla or a cappuccino",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "clarify",
+        "items": [],
+        "expectedCommandTypes": []
+      },
+      "tags": [
+        "local-customization",
+        "regression"
+      ]
+    }
+  ]
+}
