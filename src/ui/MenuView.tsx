@@ -1,10 +1,9 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Button} from '@ui-sdk/react/button';
 import {Input} from '@ui-sdk/react/input';
-import type {CatalogSnapshot} from '../catalog/contracts';
 import type {MenuDirectory,MenuDirectoryProduct} from '../catalog/menu-directory-contracts';
-import bundledDirectory from '../catalog/data/starbucks-menu-directory.json';
-import {ProductPhoto} from './ProductCard';
+import bundledDirectory from '../catalog/data/starbucks-menu-directory.json' with {type:'json'};
+import {ProductPhoto} from './ProductPhoto';
 import {formatMoney} from '../domain/pricing.mjs';
 import {getDemoMenuPrice} from '../domain/demo-pricing.mjs';
 const directory=bundledDirectory as MenuDirectory;
@@ -28,7 +27,7 @@ function MenuItemCard({product,onSelect}:{product:MenuDirectoryProduct;onSelect:
   if(accepted)feedbackTimer.current=setTimeout(()=>{setAdded(false);feedbackTimer.current=null;},1400);
  }
  return <article className="product-card" data-menu-identity={product.identity}>
-  <ProductPhoto key={product.imageURL} src={product.imageURL} name={product.name} subject="product"/>
+  <ProductPhoto key={product.imageURL} src={product.imageURL} name={product.name}/>
   <div className="product-info">
    <p className="product-kind" title={path}><span aria-hidden="true">{categoryName}</span><span className="sr-only">{path}</span></p>
    <h3>{product.name}</h3>
@@ -40,7 +39,7 @@ function MenuItemCard({product,onSelect}:{product:MenuDirectoryProduct;onSelect:
   </div>
  </article>;
 }
-export function MenuView({catalog:_,menuDirectory=directory,onSelect}:{catalog?:CatalogSnapshot;menuDirectory?:MenuDirectory;onSelect:SelectMenuProduct}){
+export function MenuView({menuDirectory=directory,onSelect}:{menuDirectory?:MenuDirectory;onSelect:SelectMenuProduct}){
  const [search,setSearch]=useState(''),[root,setRoot]=useState('all'),[category,setCategory]=useState('all');
  const searchInput=useRef<HTMLInputElement>(null);
  const roots=useMemo(()=>menuDirectory.categories.filter(c=>c.parentPathKey===null),[menuDirectory]);

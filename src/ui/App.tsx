@@ -86,7 +86,7 @@ export default function App(){
 
  const menuSelectRef=useRef(selectProduct);menuSelectRef.current=selectProduct;
  const stableMenuSelect=useCallback((identity:string,size:string|null)=>menuSelectRef.current(identity,size),[]);
- const menuView=useMemo(()=><MenuView catalog={catalog.data} menuDirectory={menuDirectory.data} onSelect={stableMenuSelect}/>,[catalog.data,menuDirectory.data,stableMenuSelect]);
+ const menuView=useMemo(()=><MenuView menuDirectory={menuDirectory.data} onSelect={stableMenuSelect}/>,[menuDirectory.data,stableMenuSelect]);
  const pricing=useLiveQuote(order,configReady&&config.pricingAvailable,activeStore,config.cacheScope),quote=pricing.quote;
  const {setCloseoutQuote}=workflow;
  const verifiedQuote=pricing.verifiedQuote;

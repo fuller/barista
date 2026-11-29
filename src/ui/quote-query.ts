@@ -2,7 +2,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import type {Order,Quote,ItemQuote} from '../contracts';
 import type {Store} from './StorePicker';
-import {quoteKey,requestQuote} from './quote-cache.mjs';
+import {quoteKey,quoteRefreshInterval,requestQuote} from './quote-cache.mjs';
 import {quoteDemoOrder} from '../domain/demo-pricing.mjs';
 import {createLocalQuoteCache,materializeQuoteRecord} from './quote-local-cache.mjs';
 export type LiveQuote=Quote&{revision:number;source:'starbucks';storeId:string;storeNumber:string;expiresAt:number|string;cacheScope?:string;unavailable?:Array<{itemId:string;reason:string}>};
@@ -30,7 +30,7 @@ export function useLiveQuote(order:Order,available:boolean,store:Store|null,cach
   enabled:enabled&&hasItems,retry:false,retryOnMount:false,
   staleTime:query=>query.state.data?Math.max(0,query.state.data.expiresAt-query.state.dataUpdatedAt):0,
   refetchOnWindowFocus:false,refetchOnReconnect:false,
-  refetchInterval:query=>query.state.status==='error'||!query.state.data?false:Math.max(1000,query.state.data.expiresAt-Date.now()),
+  refetchInterval:query=>quoteRefreshInterval(query.state),
  });
  const expiresAt=query.data?.expiresAt;
  const [expiredAt,setExpiredAt]=useState<number|null>(null);

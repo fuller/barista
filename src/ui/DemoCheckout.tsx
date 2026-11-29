@@ -3,7 +3,7 @@ import {Button} from '@ui-sdk/react/button';
 import {Dialog,DialogClose,DialogContent,DialogDescription,DialogTitle} from '@ui-sdk/react/dialog';
 import type {Order,Quote} from '../contracts';
 import type {MenuDirectory} from '../catalog/menu-directory-contracts';
-import directory from '../catalog/data/starbucks-menu-directory.json';
+import directory from '../catalog/data/starbucks-menu-directory.json' with {type:'json'};
 import {CATALOG} from '../domain/catalog.mjs';
 import {formatMoney} from '../domain/pricing.mjs';
 import {Components} from './Customizer';
