@@ -176,3 +176,43 @@ test('rejected single-admission fields cannot commit before the existing fallbac
 test('malformed single counts are protocol failures rather than defaults',async()=>{
  await assert.rejects(run({clauses:[{text:'one latte'}],post:async(route,packet)=>{const result=answers(packet.questions,[plans[0]]);result.c0_quantity.choice='0';return {answers:result};}}),/Invalid decision answer/);
 });
+test('two overlapping packets preserve source order when the second finishes first',async()=>{
+ const local=Array.from({length:5},(_,i)=>({text:'a latte '+i}));
+ const release=Promise.withResolvers(),completed=[];
+ const commands=await run({clauses:local,addBatchConcurrency:2,post:async(route,{questions,state})=>{
+  const id=state.clauses[0].id;
+  if(id==='c0')await release.promise;
+  if(id==='c2')release.resolve();
+  completed.push(id);
+  return {answers:answers(questions,Array(5).fill(plans[0]))};
+ }});
+ assert.deepEqual(completed,['c2','c0','c4']);
+ assert.deepEqual(commands.map(command=>command.instructions[0]),local.map(clause=>clause.text));
+});
+
+test('earlier unproven packet costs one extra call only with overlap and cancels its sibling',async()=>{
+ for(const width of [1,2]){
+  const started=[],aborted=[];
+  const commands=await run({clauses:Array(5).fill(clauses[0]),addBatchConcurrency:width,post:async(route,{state},signal)=>{
+   const id=state.clauses[0].id;started.push(id);
+   if(id==='c0')return {truncated:true};
+   await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
+   aborted.push(id);signal.throwIfAborted();
+  }});
+  assert.equal(commands,null);
+  assert.deepEqual(started,width===2?['c0','c2']:['c0']);
+  assert.deepEqual(aborted,width===2?['c2']:[]);
+ }
+});
+
+test('external abort cancels both packets before another wave starts',async()=>{
+ const controller=new AbortController(),started=[];
+ const pending=run({clauses:Array(5).fill(clauses[0]),addBatchConcurrency:2,signal:controller.signal,post:async(route,{state},signal)=>{
+  started.push(state.clauses[0].id);
+  await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
+  signal.throwIfAborted();
+ }});
+ controller.abort();
+ await assert.rejects(pending,{name:'AbortError'});
+ assert.deepEqual(started,['c0','c2']);
+});

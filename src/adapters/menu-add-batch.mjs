@@ -2,7 +2,7 @@ import {readDecisionChoice} from './decision-choice.mjs';
 import {buildMenuIdentityPacket,buildBeverageSchedulingHint,COFFEE_GROUP_GUIDANCE,CUP_SIZE_GUIDANCE} from './menu-identity.mjs';
 const choice=(instructions,criteria)=>({type:'choice',instructions,criteria});
 const record=value=>value&&typeof value==='object'&&!Array.isArray(value);
-export async function tryMenuAddBatch({clauses,groups,post,signal,threshold=.85,margin=.15,requests=0}){
+export async function tryMenuAddBatch({clauses,groups,post,signal,threshold=.85,margin=.15,requests=0,addBatchConcurrency=1}){
  if(!Array.isArray(clauses)||clauses.length<1||clauses.length>6||requests+Math.ceil(clauses.length/2)+3*clauses.length>20)return null;
  if(clauses.some(clause=>/^[\s,;]*(?:(?:and|then|plus|also|but)\b[\s,;]*)*(?:both|all|each)\b/i.test(clause.text)))return null;
  const candidates=groups.filter(group=>group.products.length&&group.products.every(product=>product.productType==='Beverage'));
@@ -17,8 +17,8 @@ export async function tryMenuAddBatch({clauses,groups,post,signal,threshold=.85,
  const sizes=[...new Set(group.products.flatMap(product=>product.sizes.map(size=>size.sizeCode)))];
  if(sizes.length>252||groups.length>253)return null;
  const groupChoices={unchanged:'No unique offered menu group',...Object.fromEntries(groups.map(item=>[item.id,item.products.every(product=>product.productType==='Beverage')?'Prepared coffee, espresso, cold brew, tea and other drinks; not packaged beans or grounds':item.products.every(product=>product.productType==='Coffee')?'Packaged coffee beans, grounds and VIA; not prepared drinks or cups of coffee':item.products.every(product=>product.productType==='Food')?'Food, bakery and snacks; not prepared drinks or packaged coffee':item.label]))};
- const commands=[];
- for(let offset=0;offset<clauses.length;offset+=2){
+ async function decidePacket(offset,signal){
+  const commands=[];
   signal?.throwIfAborted();
   const batch=clauses.slice(offset,offset+2),questions={},state={clauses:batch.map((clause,index)=>({id:'c'+(offset+index),transcript:clause.text})),rules:'Each cN owns only its exact transcript. Other clauses cannot supply its product, count, size or customization. Preserve every source word; shared dependent edits and references are not independent additions.'};
   for(const [index,clause] of batch.entries()){
@@ -41,6 +41,30 @@ export async function tryMenuAddBatch({clauses,groups,post,signal,threshold=.85,
    if(value('coverage')!=='complete'||value('action')!=='add'||value('group')!==group.id||!product||value('size')===null||value('size')==='__source_invalid__'||value('quantity')===null||!/^([1-9]\d?|100)$/.test(value('quantity')))return null;
    const size=value('size');if(size!=='unchanged'&&!product.sizes.some(item=>item.sizeCode===size))return null;
    commands.push({type:'add-menu',identity:product.identity,quantity:Number(value('quantity')),...(size==='unchanged'?{}:{size}),instructions:[clause.text]});
+  }
+  return commands;
+ }
+ const commands=[];
+ const width=addBatchConcurrency===2?2:1;
+ for(let offset=0;offset<clauses.length;offset+=2*width){
+  const controller=new AbortController();
+  const packetSignal=signal?AbortSignal.any([signal,controller.signal]):controller.signal;
+  const pending=[];
+  for(let start=offset;start<Math.min(clauses.length,offset+2*width);start+=2){
+   pending.push(decidePacket(start,packetSignal).then(commands=>({commands}),error=>({error})));
+  }
+  try{
+   for(const result of pending){
+    const packet=await result;
+    signal?.throwIfAborted();
+    if(Object.hasOwn(packet,'error'))throw packet.error;
+    if(!packet.commands)return null;
+    commands.push(...packet.commands);
+   }
+  }finally{
+   controller.abort();
+   await Promise.all(pending);
+   signal?.throwIfAborted();
   }
  }
  return commands;

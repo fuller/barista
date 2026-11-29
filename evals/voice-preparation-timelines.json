@@ -1,0 +1,64 @@
+[
+  {
+    "id": "quick-final",
+    "caseId": "plain-latte",
+    "interims": [[180, "a"], [430, "a latte"]],
+    "endMs": 640
+  },
+  {
+    "id": "endpoint-gap",
+    "caseId": "bearista-cake-pop",
+    "interims": [[220, "one"], [460, "one Bearista"], [850, "one Bearista cake pop"], [1040, "one Bearista cake pop"]],
+    "endMs": 1310
+  },
+  {
+    "id": "slow-endpoint",
+    "caseId": "packaged-water",
+    "interims": [[530, "One 20-ounce"], [780, "One 20-ounce DASANI"], [1050, "One 20-ounce DASANI water bottle"]],
+    "endMs": 1850
+  },
+  {
+    "id": "pause-before-modifiers",
+    "caseId": "iced-latte-modifiers",
+    "interims": [[350, "A grande iced"], [610, "A grande iced latte"], [1165, "A grande iced latte with oat milk"], [1350, "A grande iced latte with oat milk and two pumps vanilla"]],
+    "endMs": 1740
+  },
+  {
+    "id": "spoken-correction",
+    "caseId": "explicit-product-correction",
+    "interims": [[250, "A latte"], [1030, "A latte, actually"], [1260, "A latte, actually make it an Americano"]],
+    "endMs": 1460
+  },
+  {
+    "id": "punctuation-revision",
+    "caseId": "two-warmed-croissants",
+    "interims": [[300, "Two chocolate croissants"], [570, "Two chocolate croissants warmed"]],
+    "endMs": 1350
+  },
+  {
+    "id": "long-multiple-pauses",
+    "caseId": "local-milk-ownership",
+    "interims": [[590, "Add a tall latte"], [1030, "Add a tall latte with oat milk"], [1550, "Add a tall latte with oat milk and add"], [1840, "Add a tall latte with oat milk and add a grande mocha"], [2280, "Add a tall latte with oat milk and add a grande mocha with whole milk"]],
+    "endMs": 3050
+  },
+  {
+    "id": "ambiguous-target",
+    "caseId": "ambiguous-existing-target",
+    "interims": [[510, "Make one of the two"], [740, "Make one of the two lattes"], [945, "Make one of the two lattes iced"]],
+    "endMs": 1410
+  },
+  {
+    "id": "withdrawn-speech",
+    "caseId": "plain-latte",
+    "interims": [[300, "a latte"], [815, ""]],
+    "endMs": 1120,
+    "action": "cancel"
+  },
+  {
+    "id": "cart-revision-change",
+    "caseId": "add-to-populated-cart",
+    "interims": [[310, "Add a latte"]],
+    "endMs": 1120,
+    "action": "stale-final"
+  }
+]

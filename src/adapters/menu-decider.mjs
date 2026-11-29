@@ -29,11 +29,13 @@ const beverageSchedulingHint = buildBeverageSchedulingHint(menu.products, identi
 const choice = (instructions, criteria) => ({ type: 'choice', instructions, criteria });
 const criteria = values => Object.fromEntries(values.map(v => [String(v), String(v)]));
 const record = v => v && typeof v === 'object' && !Array.isArray(v);
-export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchImpl = fetch, threshold = .85, margin = .15, clock = () => performance.now(), questionProfile = DEFAULT_MENU_PROFILE, cache = null, scheduling = 'sequential' } = {}) {
+export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchImpl = fetch, threshold = .85, margin = .15, clock = () => performance.now(), questionProfile = DEFAULT_MENU_PROFILE, cache = null, scheduling = 'sequential', addBatchConcurrency = 1 } = {}) {
     if (!['lean-v8', 'lean-v9', 'lean-v10'].includes(questionProfile))
         throw new Error('Invalid menu question profile');
     if (!['sequential', 'guarded-overlap'].includes(scheduling))
         throw new Error('Invalid decision scheduling');
+    if (![1, 2].includes(addBatchConcurrency))
+        throw new Error('Invalid add batch concurrency');
     if (!apiKey)
         throw new Error('Decision model key is not configured');
     if (typeof model !== 'string' || !model || model.length > 160 || !Number.isFinite(threshold) || threshold < 0 || threshold > 1 || !Number.isFinite(margin) || margin < 0 || margin > 1)
@@ -127,7 +129,7 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
                     return await retry(extracted.failure.message, 'extraction', extracted.failure.reason);
                 metrics.clauseCount = extracted.clauses.length;
                 if(questionProfile==='lean-v10'&&!pending&&!clarificationContext&&order.items.length+(order.menuItems?.length??0)===0){
-                    const batch=await tryMenuAddBatch({clauses:extracted.clauses,groups:identityGroups,post,signal,threshold,margin,requests:transport.attemptsUsed});
+                    const batch=await tryMenuAddBatch({clauses:extracted.clauses,groups:identityGroups,post,signal,threshold,margin,requests:transport.attemptsUsed,addBatchConcurrency});
                     if(batch){applyCommands(order,batch);metrics.strategy=extracted.clauses.length===1?'single':'batch';return await finish({commands:batch,clarification:null});}
                 }
                 let draft = order;
