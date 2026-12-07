@@ -1,5 +1,6 @@
 import {PRODUCT_IDS} from './identity.mjs';
 export const MENU_DIRECTORY_SOURCE_URL='https://www.starbucks.com/apiproxy/v1/ordering/menu';
+export const menuDirectoryEtag=directory=>'"'+directory.version+'-'+Date.parse(directory.provenance.fetchedAt)+'-'+directory.provenance.acquisition+'"';
 const invalid=()=>{throw new Error('Invalid menu directory');};
 const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
 const string=(value,max=1000,empty=false)=>typeof value==='string'&&value.length<=max&&(empty||value.length>0);

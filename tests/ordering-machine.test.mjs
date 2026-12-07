@@ -7,6 +7,40 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
 function harness(request,{speechSupported=true,clock,silenceMs}={}){let callbacks,serial=0;const calls=[],timers=new Map(),resources={events:[],starts:0,replies:[],disposed:0,stopped:0,spoken:[]};const actor=createActor(orderingMachine,{...(clock?{clock}:{}),input:{order:createOrder(),silenceMs,makeId:()=>`turn-${++serial}`,request:(input,options)=>{calls.push({input,options});return request(input,options);},createVoiceInput:cb=>{callbacks=cb;return {supported:true,start(){resources.events.push("mic.start");resources.starts++;cb.onState(true);},finish(){},stop(){resources.events.push("mic.stop");resources.stopped++;cb.onState(false);},dispose(){resources.disposed++;}};},createVoiceOutput:()=>({supported:speechSupported,speak:(text,done)=>{resources.events.push("tts.start");resources.spoken.push(text);resources.replies.push(done);},stop(){resources.events.push("tts.stop");}}),preparationOptions:{setTimer:(fn)=>{const id=++serial;timers.set(id,fn);return id;},clearTimer:id=>timers.delete(id)}}}).start();actor.send({type:'STORE.CHANGED',storeId:'store-a'});actor.send({type:'CONNECTION.CHANGED',ready:true,available:true,error:''});return {actor,calls,resources,timers,get voice(){return callbacks;},fire(){const [id,fn]=timers.entries().next().value;timers.delete(id);fn();},context:()=>actor.getSnapshot().context};}
 const response=(input,extra={})=>({turnId:input.turnId,baseRevision:input.baseRevision,commands:[{type:'add',productId:'latte'}],clarification:null,pending:null,source:'test',...extra});
+test('a manual commit clones the current cart history only once',t=>{
+ const h=harness(()=>new Promise(()=>{}));
+ t.after(()=>h.actor.stop());
+ h.actor.send({type:'ORDER.COMMIT',commands:[{type:'add',productId:'latte'}]});
+ const before=h.context().order;
+ const clone=t.mock.method(globalThis,'structuredClone');
+ h.actor.send({type:'ORDER.COMMIT',commands:[{type:'remove',itemId:before.items[0].id}]});
+ assert.equal(h.context().order.revision,2);
+ assert.equal(h.context().order.items.length,0);
+ assert.equal(clone.mock.calls.filter(call=>call.arguments[0]===before).length,1);
+});
+test('forged, replayed and cross-actor commit results cannot change the cart or cancel a request',t=>{
+ const source=harness(()=>new Promise(()=>{}));
+ const other=harness(()=>new Promise(()=>{}));
+ t.after(()=>{source.actor.stop();other.actor.stop();});
+ source.actor.send({type:'ORDER.COMMIT',commands:[{type:'add',productId:'latte'}]});
+ const replay={type:'ORDER.COMMIT.APPLIED',next:source.context().order};
+ for(const [h,event,label] of [
+  [source,replay,'replay'],
+  [other,replay,'cross-actor result'],
+  [other,{...replay,next:{...replay.next,revision:2}},'forged result'],
+  [other,{type:'ORDER.COMMIT.APPLIED'},'missing result'],
+ ]){
+  const before=h.context().order;
+  h.actor.send({type:'ORDER.SUBMIT',text:'latte'});
+  h.actor.send(event);
+  assert.equal(h.context().order,before,label);
+  assert.ok(h.actor.getSnapshot().hasTag('busy'),label);
+  assert.equal(h.calls.at(-1).options.signal.aborted,false,label);
+ }
+ other.actor.send({type:'STORE.CHANGED',storeId:null});
+ other.actor.send(replay);
+ assert.equal(other.context().order.revision,0);
+});
 test('typed success commits once and root actor disposes resources',async()=>{const h=harness(async input=>response(input));h.actor.send({type:'ORDER.SUBMIT',text:'latte'});assert.ok(h.actor.getSnapshot().hasTag('busy'));await flush();assert.equal(h.context().order.revision,1);assert.equal(h.context().messages.length,3);assert.ok(h.actor.getSnapshot().matches('idle'));h.actor.stop();assert.equal(h.resources.disposed,1);});
 test('clarification preserves revision, cancellation preserves cart',async()=>{const h=harness(async input=>response(input,{commands:[],clarification:'What size?',pending:{revision:0,question:'What size?',originalText:'latte',answers:[],targetIds:[]}}));h.actor.send({type:'ORDER.SUBMIT',text:'latte'});await flush();assert.ok(h.actor.getSnapshot().matches('clarifying'));assert.equal(h.context().order.revision,0);h.actor.send({type:'CLARIFICATION.CANCEL'});assert.equal(h.context().pending,null);h.actor.stop();});
 test('invalid response and invalid commands fail without crashing',async()=>{for(const extra of [{turnId:'wrong'},{baseRevision:1},{commands:[{type:'unknown'}]},{commands:null}]){const h=harness(async input=>response(input,extra));h.actor.send({type:'ORDER.SUBMIT',text:'latte'});await flush();assert.ok(h.actor.getSnapshot().matches('failed'));assert.equal(h.context().order.revision,0);assert.ok(h.context().error);h.actor.stop();}});

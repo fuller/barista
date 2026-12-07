@@ -1,4 +1,4 @@
-import {assign,fromCallback,fromPromise,setup} from 'xstate';
+import {assign,enqueueActions,fromCallback,fromPromise,setup} from 'xstate';
 import type {ActorRefFrom,SnapshotFrom} from 'xstate';
 import type {Command,DecisionMetrics,Order,PendingClarification,TurnResponse} from '../contracts.ts';
 import {applyCommands,createOrder} from '../domain/order.mjs';
@@ -24,6 +24,7 @@ type Preview=ReturnType<typeof buildVoicePreview>;
 export type CloseoutQuote={revision:number;storeId:string;expiresAt:number;totalCents:number};
 export type OrderingInput={order:Order;silenceMs?:number;request?:typeof requestTurn;createVoiceInput?:typeof createVoiceInput;createVoiceOutput?:typeof createVoiceOutput;timing?:Timing;makeId?:()=>string;preparationOptions?:Pick<Parameters<typeof createVoicePreparation>[0],'setTimer'|'clearTimer'|'delayMs'>};
 type Runtime={voice:ReturnType<typeof createVoiceInput>|null;output:ReturnType<typeof createVoiceOutput>|null;preparation:Preparation|null;traces:Map<string,ReturnType<Timing['fork']>>};
+const preparedCommits=new WeakMap<Runtime,Order>();
 type BaristaNotice={kind:'question'|'price';text:string};
 export type OrderingContext={notice:BaristaNotice|null;conversation:boolean;closeoutArmed:boolean;finishAfterFrame:boolean;closeoutQuote:CloseoutQuote|null;reply:string|null;storeId:string|null;order:Order;change:{before:Order;after:Order;diff:ReturnType<typeof diffOrder>}|null;pending:PendingClarification|null;messages:{role:'assistant'|'user';text:string}[];error:string;metrics:DecisionMetrics|null;interim:string;preview:Preview;voiceSupported:boolean;replies:boolean;localTiming:LocalTurnTiming|null;pendingFrame:{id:string;revision:number}|null;connection:{ready:boolean;available:boolean;error:string};voiceRevision:number|null;submission:Submission|null;input:OrderingInput;timing:Timing;runtime:Runtime};
 export type OrderingEvent=
@@ -64,7 +65,7 @@ function beginListening(context:OrderingContext){
 }
 
 export const orderingMachine=setup({
- types:{context:{} as OrderingContext,input:{} as OrderingInput,events:{} as OrderingEvent,tags:{} as 'busy'|'listening'|'preparing'|'speaking'},
+ types:{context:{} as OrderingContext,input:{} as OrderingInput,events:{} as OrderingEvent|{type:'ORDER.COMMIT.APPLIED';next:Order},tags:{} as 'busy'|'listening'|'preparing'|'speaking'},
  delays:{silence:({context})=>context.input.silenceMs??5000},
  actors:{
   resources:fromCallback<OrderingEvent,{context:OrderingContext}>(({input,sendBack})=>{
@@ -102,7 +103,10 @@ export const orderingMachine=setup({
  },
  guards:{
   validSubmit:({context,event})=>(event.type==='ORDER.SUBMIT'||event.type==='VOICE.FINAL')&&Boolean(event.text.trim())&&!preflight(context,event.text)&&(event.type!=='VOICE.FINAL'||context.voiceRevision===context.order.revision),
-  validCommit:({context,event})=>{if(event.type!=='ORDER.COMMIT'||(!context.storeId&&event.commands.some(command=>['add','add-menu','duplicate','confirm'].includes(command.type))))return false;try{applyCommands(context.order,event.commands);return true;}catch{return false;}},
+  ownsPreparedCommit:({context,event})=>{
+   const next=preparedCommits.get(context.runtime);
+   return next!==undefined&&event.type==='ORDER.COMMIT.APPLIED'&&event.next===next;
+  },
   validReset:({event})=>{if(event.type!=='ORDER.RESET')return false;try{createOrder(event.catalogVersion);return true;}catch{return false;}},
   canCloseout:({context})=>canCloseout(context),
   voiceAllowed:({context})=>canListen(context),
@@ -122,8 +126,27 @@ export const orderingMachine=setup({
    return {...cleared,notice:null,localTiming:spoken?context.localTiming:null,conversation:spoken&&context.conversation,closeoutArmed:spoken&&context.closeoutArmed,error:'',messages:[...context.messages,{role:'user' as const,text}],submission:{id,revision:context.order.revision,order:context.order,pending:context.pending?.revision===context.order.revision?context.pending:null,text,spoken,prepared,controller:prepared?.controller??new AbortController()}};
   }),
   rejectSubmit:assign(({context,event})=>event.type==='ORDER.SUBMIT'||event.type==='VOICE.FINAL'?{error:preflight(context,event.text)}:{}),
-  commit:assign(({context,event})=>{if(event.type!=='ORDER.COMMIT')return {};const next=applyCommands(context.order,event.commands) as Order;clearResources(context);return {...cleared,...acceptOrder(context,next),notice:null,pending:null,error:''};}),
-  invalidCommit:assign(({context,event})=>{if(!context.storeId&&event.type==='ORDER.COMMIT')return {error:'Choose a store before ordering.'};try{if(event.type==='ORDER.COMMIT')applyCommands(context.order,event.commands);else if(event.type==='ORDER.RESET')createOrder(event.catalogVersion);}catch(error){return {error:errorText(error,'Could not update the order.')};}return {};}),
+  prepareCommit:enqueueActions(({context,event,enqueue})=>{
+   if(event.type!=='ORDER.COMMIT')return;
+   try{
+    if(!context.storeId&&event.commands.some(command=>['add','add-menu','duplicate','confirm'].includes(command.type))){
+     enqueue.assign({error:'Choose a store before ordering.'});
+     return;
+    }
+    const next=applyCommands(context.order,event.commands) as Order;
+    preparedCommits.set(context.runtime,next);
+    enqueue.raise({type:'ORDER.COMMIT.APPLIED',next});
+   }catch(error){
+    enqueue.assign({error:context.storeId?errorText(error,'Could not update the order.'):'Choose a store before ordering.'});
+   }
+  }),
+  commit:assign(({context,event})=>{
+   if(event.type!=='ORDER.COMMIT.APPLIED')return {};
+   preparedCommits.delete(context.runtime);
+   clearResources(context);
+   return {...cleared,...acceptOrder(context,event.next),notice:null,pending:null,error:''};
+  }),
+  invalidReset:assign(({event})=>{try{if(event.type==='ORDER.RESET')createOrder(event.catalogVersion);}catch(error){return {error:errorText(error,'Could not update the order.')};}return {};}),
   reset:assign(({context,event})=>{if(event.type!=='ORDER.RESET')return {};const next=createOrder(event.catalogVersion) as Order;clearResources(context);return {...cleared,...acceptOrder(context,next),messages:[greeting],notice:null,closeoutQuote:null,pending:null,error:'',metrics:null};}),
   startVoice:assign(({context,event})=>{clearResources(context);return {...cleared,notice:context.notice?.kind==='question'?context.notice:null,...beginListening(context),conversation:event.type==='CONVERSATION.START'};}),
   resumeVoice:assign(({context})=>{
@@ -156,8 +179,9 @@ export const orderingMachine=setup({
   'ERROR.CHANGED':{actions:assign(({event})=>({error:event.message}))},
   'REPLIES.CHANGED':{actions:assign(({context,event})=>{if(!event.enabled)context.runtime.output?.stop();return {replies:event.enabled};})},
   'ORDER.SUBMIT':[{guard:'validSubmit',target:'.submitting',actions:'submit'},{actions:'rejectSubmit'}],
-  'ORDER.COMMIT':[{guard:'validCommit',target:'.idle',actions:'commit'},{actions:'invalidCommit'}],
-  'ORDER.RESET':[{guard:'validReset',target:'.idle',actions:'reset'},{actions:'invalidCommit'}],
+  'ORDER.COMMIT':{actions:'prepareCommit'},
+  'ORDER.COMMIT.APPLIED':{guard:'ownsPreparedCommit',target:'.idle',actions:'commit'},
+  'ORDER.RESET':[{guard:'validReset',target:'.idle',actions:'reset'},{actions:'invalidReset'}],
   'CONVERSATION.START':{guard:({context})=>!context.conversation&&canListen(context),target:'.listening',actions:'startVoice'},
   'CONVERSATION.END':{guard:({context})=>context.conversation,target:'.idle',actions:'clear'},
   'VOICE.START':{guard:'voiceAllowed',target:'.listening',actions:'startVoice'},

@@ -18,6 +18,18 @@ function answers(questions,selected=plans,{low,refusal}={}){
  }));
 }
 const run=(options={},postOptions={})=>tryMenuAddBatch({clauses,groups,post:async(route,packet)=>({answers:answers(packet.questions,plans,postOptions)}),...options});
+test('single additions reuse the supplied catalog scheduling hint',async()=>{
+ const single=[{text:'one cold brew'}];
+ let checked=0;
+ const result=await run({clauses:single,beverageSchedulingHint:input=>{
+  checked++;
+  assert.equal(input.text,single[0].text);
+  assert.equal(input.remainingClauses,1);
+  return null;
+ },post:async()=>assert.fail('unmatched hint must skip the provider packet')});
+ assert.equal(result,null);
+ assert.equal(checked,1);
+});
 test('two independent beverages share twelve bounded questions with exact local source notes',async()=>{
  let calls=0;
  const commands=await run({post:async(route,{questions,state})=>{calls++;assert.equal(route,'decisions');assert.equal(Object.keys(questions).length,12);for(const question of Object.values(questions))assert.ok(Object.keys(question.criteria).length<=254);assert.deepEqual(state.clauses,[{id:'c0',transcript:clauses[0].text},{id:'c1',transcript:clauses[1].text}]);return {answers:answers(questions)};}});
@@ -36,6 +48,15 @@ test('unproven action/group/identity/size/count or low confidence rejects the wh
  }
  for(const low of ['c0_coverage','c0_action','c0_group','c0_identity','c0_quantity','c0_size'])assert.equal(await run({}, {low}),null);
  assert.equal(await run({}, {refusal:'c1_identity'}),null);
+});
+test('a connector introduces an independent named drink without relaxing coverage confidence',async()=>{
+ await run({post:async(route,packet)=>{
+  assert.match(packet.questions.c1_coverage.instructions,/leading connector/i);
+  assert.match(packet.questions.c1_coverage.instructions,/and one cold brew/);
+  const result=answers(packet.questions);
+  result.c1_coverage.probabilities={complete:.844512973,unproven:.155487027};
+  return {answers:result};
+ }}).then(commands=>assert.equal(commands,null));
 });
 test('malformed or truncated answers never compile and abort does not start another batch',async()=>{
  for(const response of [{answers:{}},{answers:[]},{truncated:'yes',answers:{}}])await assert.rejects(run({post:async()=>response}),/Invalid batch/);

@@ -131,7 +131,7 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
                     return await retry(extracted.failure.message, 'extraction', extracted.failure.reason);
                 metrics.clauseCount = extracted.clauses.length;
                 if(questionProfile==='lean-v10'&&!pending&&!clarificationContext&&order.items.length+(order.menuItems?.length??0)===0){
-                    const batch=await tryMenuAddBatch({clauses:extracted.clauses,groups:identityGroups,post,signal,threshold,margin,requests:transport.attemptsUsed,addBatchConcurrency,addBatchSize});
+                    const batch=await tryMenuAddBatch({clauses:extracted.clauses,groups:identityGroups,post,signal,threshold,margin,requests:transport.attemptsUsed,addBatchConcurrency,addBatchSize,beverageSchedulingHint});
                     if(batch){applyCommands(order,batch);metrics.strategy=extracted.clauses.length===1?'single':'batch';return await finish({commands:batch,clarification:null});}
                 }
                 let draft = order;

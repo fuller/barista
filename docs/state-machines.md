@@ -8,6 +8,8 @@ The ordering actor gates input on a resolved store (automatic default or manual 
 
 The root callback actor creates the native speech input/output and preparation machine. Its cleanup disposes those resources, clears timers, cancels owned work and invalidates timing. Each final submission runs in a promise actor: leaving `submitting` aborts its transport and ignores late completion. Manual edits, new microphone sessions and replacement submissions invalidate old work.
 
+Manual commands are applied and validated once before interrupting active work. A private per-actor result authorizes the internal commit transition and is consumed once; forged or replayed events cannot update the cart or cancel a request. Invalid manual edits preserve the active turn.
+
 The order domain still validates immutable commands. Model confidence, coverage and complete-order validation remain on the server. Pricing still runs independently through TanStack Query and the browser pricing service.
 
 ## Ordering states

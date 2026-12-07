@@ -59,8 +59,8 @@ test('short mobile viewport can scroll the whole cart to confirmation and undo',
  await screen.getByRole('button',{name:'Add Caffè Latte',exact:true}).click();
  const cart=screen.getByRole('complementary',{name:'Your order'});
  await expect(cart).toBeVisible();
- await cart.getByRole('button',{name:'Confirm order',exact:true}).click();await screen.getByRole('dialog',{name:'Review demo checkout',exact:true}).getByRole('button',{name:'Simulate payment',exact:true}).click();
+ await cart.getByRole('button',{name:'Review order',exact:true}).click();await screen.getByRole('dialog',{name:'Review demo checkout',exact:true}).getByRole('button',{name:'Simulate payment',exact:true}).click();
  await expect(cart.getByText('Simulated receipt only. No payment taken or café order placed.',{exact:true})).toBeVisible();
  await cart.getByRole('button',{name:'Undo',exact:true}).click();
- await expect(cart.getByRole('button',{name:'Confirm order',exact:true})).toBeEnabled();
+ await expect(cart.getByRole('button',{name:'Review order',exact:true})).toBeEnabled();
 });

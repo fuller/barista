@@ -8,8 +8,10 @@ function validateCatalog(value){
  for(const p of value.products)if(typeof p.identity!=='string'||typeof p.productId!=='string'||typeof p.name!=='string'||typeof p.temperature!=='string'||!Array.isArray(p.categories)||p.categories.some(c=>typeof c.id!=='string'||typeof c.name!=='string')||!Array.isArray(p.sizes))throw new CatalogSchemaError();
  return value;
 }
-export async function fetchCatalog({signal,fetchImpl=fetch}={}){
- const response=await fetchImpl('/api/catalog',{signal,headers:{Accept:'application/json'}});
+export async function fetchCatalog({signal,fetchImpl=fetch,cached,trustedCache=false}={}){
+ const etag=cached&&'"'+cached.version+'-'+Date.parse(cached.provenance?.fetchedAt)+'"';
+ const response=await fetchImpl('/api/catalog',{signal,headers:{Accept:'application/json',...(etag?{'If-None-Match':etag}:{})}});
+ if(response.status===304){signal?.throwIfAborted();if(!cached||response.headers.get('ETag')!==etag)throw new CatalogSchemaError();if(!trustedCache)try{validateCatalog(cached);registerCatalogSnapshot(cached);}catch{throw new CatalogSchemaError();}return cached;}
  if(!response.ok)throw new CatalogHTTPError(response.status);
  let value;try{value=await response.json();}catch{throw new CatalogSchemaError();}
  signal?.throwIfAborted();
@@ -17,7 +19,7 @@ export async function fetchCatalog({signal,fetchImpl=fetch}={}){
  return value;
 }
 export const catalogQueryOptions=(fetchImpl=fetch)=>({
- queryKey:['catalog',1,'US','en-US'],queryFn:({signal})=>fetchCatalog({signal,fetchImpl}),
+ queryKey:['catalog',1,'US','en-US'],queryFn:({signal,queryKey,client})=>fetchCatalog({signal,fetchImpl,cached:client.getQueryData(queryKey),trustedCache:true}),
  staleTime:300000,gcTime:86400000,refetchOnWindowFocus:false,
  retry:(count,error)=>count<1&&(error instanceof TypeError||error instanceof CatalogHTTPError&&error.status>=500&&error.status<600),
 });

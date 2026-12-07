@@ -10,6 +10,17 @@ test('catalog queries deduplicate reads and reuse fresh memory cache',async()=>{
  const options=catalogQueryOptions(async()=>{calls++;return Response.json(snapshot);});
  try{await Promise.all([client.fetchQuery(options),client.fetchQuery(options)]);await client.fetchQuery(options);assert.equal(calls,1);assert.equal(options.staleTime,300000);assert.equal(options.gcTime,86400000);assert.equal(options.refetchOnWindowFocus,false);}finally{client.clear();}
 });
+test('catalog startup revalidates the bundled snapshot and reuses it on 304',async()=>{
+ const client=new QueryClient();let calls=0;const etag='"'+defaultCatalogService.version+'-'+Date.parse(defaultCatalogService.provenance.fetchedAt)+'"';
+ const options=catalogQueryOptions(async(_url,{headers})=>{calls++;assert.equal(headers['If-None-Match'],etag);return new Response(null,{status:304,headers:{ETag:etag}});});
+ client.setQueryData(options.queryKey,defaultCatalogService.getSnapshot());
+ try{assert.equal(await client.fetchQuery({...options,staleTime:0}),client.getQueryData(options.queryKey));assert.equal(calls,1);}finally{client.clear();}
+});
+test('direct catalog 304 cache input still passes registry collision checks',async()=>{
+ const invalid=defaultCatalogService.getSnapshot();invalid.products[0].sizes[0].recipe.defaults.shots='many';
+ const etag='"'+invalid.version+'-'+Date.parse(invalid.provenance.fetchedAt)+'"';
+ await assert.rejects(fetchCatalog({cached:invalid,fetchImpl:async()=>new Response(null,{status:304,headers:{ETag:etag}})}),/catalog.*schema/i);
+});
 test('stale refetch failure retains the last good catalog',async()=>{
  const client=new QueryClient();let failed=false,calls=0;
  const options={...catalogQueryOptions(async()=>{calls++;return failed?new Response('unavailable',{status:503}):Response.json(snapshot);}),retryDelay:0,staleTime:0};

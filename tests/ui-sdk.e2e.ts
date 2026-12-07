@@ -38,7 +38,7 @@ test('SDK controls keep order callbacks, keyboard settings and explicit checkout
   await control.click();await browser.keyboard.press('Space');
   await expect(control).toHaveAttribute('aria-checked',label==='Spoken replies'?'true':'false');
  }
- await cart.getByRole('button',{name:'Confirm order',exact:true}).click();
+ await cart.getByRole('button',{name:'Review order',exact:true}).click();
  const dialog=screen.getByRole('dialog',{name:'Review demo checkout',exact:true});
  await expect(dialog.getByRole('button',{name:'Back to order',exact:true})).toBeFocused();
  const refused=await browser.evaluate(async()=>{
@@ -49,8 +49,8 @@ test('SDK controls keep order callbacks, keyboard settings and explicit checkout
  await expect(cart.getByText('Simulated payment complete',{exact:true})).toHaveCount(0);
  await browser.keyboard.press('Escape');
  await expect(dialog).toHaveCount(0);
- await expect(cart.getByRole('button',{name:'Confirm order',exact:true})).toBeFocused();
- await cart.getByRole('button',{name:'Confirm order',exact:true}).click();
+ await expect(cart.getByRole('button',{name:'Review order',exact:true})).toBeFocused();
+ await cart.getByRole('button',{name:'Review order',exact:true}).click();
  await screen.getByRole('dialog',{name:'Review demo checkout',exact:true}).getByRole('button',{name:'Simulate payment',exact:true}).click();
  await expect(cart.getByText('Simulated receipt only. No payment taken or café order placed.',{exact:true})).toBeVisible();
  expect(submitted).toHaveLength(1);

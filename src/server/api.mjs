@@ -8,6 +8,7 @@ import previousSnapshot from '../catalog/data/previous.snapshot.json' with {type
 import {registerCatalogSnapshot} from '../catalog/service.mjs';
 import {createDecisionCache} from '../adapters/decision-cache.mjs';
 import menuDirectory from '../catalog/data/starbucks-menu-directory.json' with {type:'json'};
+import {menuDirectoryEtag} from '../catalog/menu-directory.mjs';
 import {handleQuoteApi} from './quote-api.mjs';
 import {readExistingQuoteSession,quoteCacheScope} from './pricing-session.mjs';
 import {handleStoresApi} from './stores-api.mjs';
@@ -56,7 +57,7 @@ export async function handleApi(request,env={}){
  const questionProfile=menuQuestionProfiles.has(requestedProfile)?requestedProfile:null;
  if(path==='/api/menu-directory'){
   if(request.method!=='GET')return json({error:'Method not allowed'},405);
-  const etag='\"'+menuDirectory.version+'\"',headers={'Cache-Control':'public, max-age=300','ETag':etag,'X-Content-Type-Options':'nosniff'};
+  const etag=menuDirectoryEtag(menuDirectory),headers={'Cache-Control':'public, max-age=300','ETag':etag,'X-Content-Type-Options':'nosniff'};
   if(request.headers.get('If-None-Match')===etag)return new Response(null,{status:304,headers});
   return Response.json(menuDirectory,{headers});
  }

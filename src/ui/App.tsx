@@ -16,6 +16,7 @@ import {expiryTime,pricingAvailable} from './quote-cache.mjs';
 import {useOrdering} from './use-ordering';
 import {useCatalog,useMenuDirectory} from './catalog-query';
 import {defaultCatalogService} from '../catalog/service.mjs';
+import {formatMoney} from '../domain/pricing.mjs';
 function Icon({kind}:{kind:'mic'|'arrow'}){return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">{kind==='mic'?<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 10v2a6 6 0 0012 0v-2M12 18v4m-4 0h8"/></>:<path d="M5 12h14m-6-6 6 6-6 6"/>}</svg>}
 function MenuSheet({children,onClose}:{children:React.ReactNode;onClose:()=>void}){
  const closeButton=useRef<HTMLButtonElement>(null);
@@ -77,8 +78,8 @@ export default function App(){
    if(!response.ok)throw new Error('Connection failed');const data=await response.json();if(controller.signal.aborted)return;
    if(typeof data.liveAvailable!=='boolean')throw new Error('Invalid connection response');
    setConfig({liveAvailable:data.liveAvailable,model:typeof data.model==='string'?data.model:'',provider:typeof data.provider==='string'?data.provider:'',pricingAvailable:pricingAvailable(data),cacheScope:typeof data.pricing?.cacheScope==='string'?data.pricing.cacheScope:null});
-   if(!data.liveAvailable)setConnectionError('Ordering is unavailable right now. You can still browse the menu.');
-  }).catch(()=>{if(!controller.signal.aborted)setConnectionError('Could not reach the live ordering service. Retry connection.');}).finally(()=>{
+   if(!data.liveAvailable)setConnectionError('Voice and typed ordering are unavailable. You can still add items from the menu.');
+  }).catch(()=>{if(!controller.signal.aborted)setConnectionError('Could not reach your barista. Try again, or add items from the menu.');}).finally(()=>{
    window.clearTimeout(timer);if(!controller.signal.aborted){setConfigReady(true);setError(current=>current==='Connecting to live ordering…'?'':current);}
   });
   return()=>{window.clearTimeout(timer);if(!timedOut)controller.abort();};
@@ -115,8 +116,9 @@ export default function App(){
   setCheckout(null);
   return true;
  }
- const greeting=order.confirmed?'All set.':hasItems?'Anything else?':'Hello.';
- const greetingLine=demoPaid?'Your demo receipt is ready.':hasItems?'Make a change, or review your demo checkout.':'What can I get started for you?';
+ const greeting=busy?'Coming right up.':pending?'One quick question.':listening?'I’m listening.':order.confirmed?'All set.':hasItems?'Anything else?':'Hello.';
+ const greetingLine=busy?'Making sure every detail is right.':pending?'Tell me, or type your answer below.':listening?'Order a drink, or tell me what you’d like to change.':demoPaid?'Your demo receipt is ready.':hasItems?'Keep ordering, or review when you’re ready.':'What can I get started for you?';
+ const itemCount=[...order.items,...(order.menuItems??[])].reduce((sum,item)=>sum+item.quantity,0);
  const lastUserIndex=messages.reduce((index,message,current)=>message.role==='user'?current:index,-1);
  const lastRequest=lastUserIndex>=0?messages[lastUserIndex].text:undefined;
  const lastAnswer=messages.slice(lastUserIndex+1).filter(message=>message.role==='assistant').at(-1)?.text;
@@ -126,7 +128,7 @@ export default function App(){
    <div className="counter-location"><span>{store?.name}<span className="location-detail"> · {store?[store.address.city,store.address.region].filter(Boolean).join(', '):''}</span></span><Button type="button" onClick={changeStore}>Change store</Button></div>
    <div className="counter-layout"><section className="counter-conversation" aria-label="Order conversation">
     <CafeScene state={speaking?'speaking':busy?'preparing':listening?'listening':hasItems?'ready':'idle'}/>
-    <div className="counter-greeting"><p className="eyebrow">MAKE YOURSELF AT HOME</p><h1 data-populated={hasItems||undefined}>{greeting}</h1><p className="greeting-line">{greetingLine}</p></div>
+    <div className="counter-greeting"><p className="eyebrow">MAKE YOURSELF AT HOME</p><h1 data-populated={hasItems||conversation||busy||Boolean(pending)||undefined}>{greeting}</h1><p className="greeting-line">{greetingLine}</p></div>
     {debug?<div className="counter-reply" role="log" aria-label="Order messages" aria-live="polite" aria-relevant="additions text">{lastRequest&&<p className="last-request"><span className="sr-only">You said: </span>“{lastRequest}”</p>}{messages.length>1&&lastAnswer&&<p className="barista-answer">{lastAnswer}</p>}</div>:<div className="counter-reply" role="status" aria-label="Barista message">{notice&&!(notice.kind==='question'&&pending)&&<p className="barista-answer">{notice.text}</p>}{!notice&&change&&<span key={change.after.revision} className="sr-only">Order updated.</span>}</div>}
     <div className="counter-voice"><Button type="button" className="talk-button" data-listening={listening||undefined} data-active={conversation||undefined} aria-label={conversation?'End conversation':'Talk to barista'} aria-pressed={conversation} disabled={!conversation&&(!voiceSupported||!liveReady||busy)} onClick={()=>conversation?endConversation():startConversation()}><span className="talk-icon"><Icon kind="mic"/></span><span>{conversation?'End conversation':'Talk to barista'}</span>{conversation&&<span className="conversation-dot" aria-hidden="true"/>}</Button><p className="voice-state" role="status">{voiceState}</p></div>
     {debug&&<VoicePreview transcript={interim} preparing={preparing} preview={preview}/>}
@@ -138,6 +140,7 @@ export default function App(){
     {typing&&<form id="typed-order" className="typed-order" onSubmit={event=>{event.preventDefault();submit(text);}}><Field className="typed-order-field"><FieldLabel className="sr-only">Tell us your order</FieldLabel><Input ref={textInput} id="order-input" enterKeyHint="send" maxLength={600} value={text} onFocus={()=>{if(conversation)endConversation();}} onValueChange={(value,details)=>{if(value.length>600){details.cancel();return;}if(conversation)endConversation();setText(value);}} placeholder="An iced latte with oat milk…" autoComplete="off"/></Field><Button type="submit" disabled={!text.trim()||!liveReady||busy} aria-label="Send order"><Icon kind="arrow"/></Button></form>}
     <details className="counter-details"><summary>Conversation settings & details</summary><label className="spoken-replies"><Checkbox checked={replies} onCheckedChange={checked=>setReplies(checked===true)}><CheckboxIndicator/></Checkbox> Spoken replies</label><label className="spoken-replies"><Checkbox checked={debug} onCheckedChange={checked=>setDebug(checked===true)}><CheckboxIndicator/></Checkbox> Debug mode</label>{debug&&<><div className="conversation-history">{messages.map((message,index)=><p key={index}><strong>{message.role==='assistant'?'barista':'You'}</strong> {message.text}</p>)}</div>{localTiming&&<details className="diagnostics" aria-label="Local voice timing"><summary>Local voice timing</summary><p>Milliseconds from microphone click to the next animation callback.</p><pre>{JSON.stringify(localTiming)}</pre></details>}{metrics&&<details className="diagnostics"><summary>Turn diagnostics</summary><p>{metrics.totalRequests} requests · {Math.round(metrics.totalMs)} ms</p></details>}<p>Menu version {order.catalogVersion}</p></>}<Button type="button" onClick={startNewOrder}>Start new order</Button></details>
    </section><div className="counter-order"><OrderPanel debug={debug} storeLabel={store?storeAddress(store):'Choose a store'} menuDirectory={menuDirectory.data} order={order} quote={quote} pricingStatus={pricing.status} pricingLoading={pricing.loading} onRefreshPrices={pricing.refresh} change={change} commit={commit} update={update} demoPaid={demoPaid} checkoutDisabled={!activeStore||busy||Boolean(pending)} onCheckout={openCheckout}/></div></div>
+   {hasItems&&!demoPaid&&<a className="mobile-order-shortcut" href="#your-order" aria-label={'View your order, '+itemCount+' '+(itemCount===1?'item':'items')}><span>View order <span className="shortcut-count">{itemCount}</span></span><strong>{quote.subtotalCents===null?'Review':formatMoney(quote.estimated?quote.subtotalCents:quote.totalCents??quote.subtotalCents)}{quote.subtotalCents!==null&&<small>{quote.estimated?'estimated · before tax':'total'}</small>}</strong><Icon kind="arrow"/></a>}
    {checkoutOpen&&activeStore&&<DemoCheckout debug={debug} order={order} store={activeStore} quote={quote} priceKey={priceKey} expiresAt={verifiedQuote?expiryTime(verifiedQuote.expiresAt):null} menuDirectory={menuDirectory.data} onClose={()=>setCheckout(null)} onPayment={simulatePayment}/>}
    {menuOpen&&<MenuSheet onClose={closeMenu}>{menuView}<div className="catalog-note"><p>Product photos show menu items. Demo menu prices; live store quotes when available.</p>{(menuDirectory.isError||catalog.isError)&&<p>Refresh failed. Showing the last good menu.</p>}<Button type="button" disabled={menuDirectory.isFetching||catalog.isFetching} onClick={()=>{void menuDirectory.refetch();void catalog.refetch();}}>Refresh menu</Button></div></MenuSheet>}
   </>}

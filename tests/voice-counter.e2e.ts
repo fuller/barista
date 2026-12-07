@@ -36,7 +36,7 @@ for(const width of [1440,390])test(`voice counter starts quiet with inline order
  await cart.getByRole('button',{name:'Clear order',exact:true}).click();
  await expect(cart.getByRole('heading',{name:'Your next favorite, coming up.',exact:true})).toBeVisible();
  await cart.getByRole('button',{name:'Undo',exact:true}).click();await expect(cart.getByRole('heading',{name:'Caffè Latte',exact:true})).toBeVisible();
- await cart.getByRole('button',{name:'Confirm order',exact:true}).click();await screen.getByRole('dialog',{name:'Review demo checkout',exact:true}).getByRole('button',{name:'Simulate payment',exact:true}).click();await expect(screen.getByRole('heading',{name:'All set.',exact:true})).toBeVisible();
+ await cart.getByRole('button',{name:'Review order',exact:true}).click();await screen.getByRole('dialog',{name:'Review demo checkout',exact:true}).getByRole('button',{name:'Simulate payment',exact:true}).click();await expect(screen.getByRole('heading',{name:'All set.',exact:true})).toBeVisible();
 });
 test('secondary controls preserve a typed request in flight and the next draft',async({app,screen,browser})=>{
  await installStoreFixture(browser);let release=()=>{};const gate=new Promise<void>(resolve=>{release=resolve;});let aborted=false;
@@ -61,7 +61,7 @@ test('a pending or failed new request never reuses the prior confirmation acknow
  const input=screen.getByLabel('Tell us your order',{exact:true}),log=screen.getByRole('log',{name:'Order messages',exact:true}),cart=screen.getByRole('complementary',{name:'Your order',exact:true});
  await input.fill('one latte and confirm');await screen.getByRole('button',{name:'Send order',exact:true}).click();
  await expect(log.getByText('Order confirmed. Review your demo checkout.',{exact:true})).toBeVisible();
- await cart.getByRole('button',{name:'Confirm order',exact:true}).click();
+ await cart.getByRole('button',{name:'Review order',exact:true}).click();
  await screen.getByRole('dialog',{name:'Review demo checkout',exact:true}).getByRole('button',{name:'Simulate payment',exact:true}).click();
  await input.fill('make it oat milk');await screen.getByRole('button',{name:'Send order',exact:true}).click();
  await expect(log.getByText('Order confirmed. Review your demo checkout.',{exact:true})).toHaveCount(0);

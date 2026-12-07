@@ -110,5 +110,5 @@ test('voice reads the corrected live total after five quiet seconds and leaves t
  await expect(ready).toBeVisible();
  expect(await state()).toMatchObject({mic:false,starts:3,timer:false});
  await expect(cart.getByRole('heading',{name:'Caffè Latte',exact:true})).toBeVisible();
- await expect(cart.getByRole('button',{name:'Confirm order',exact:true})).toBeVisible();
+ await expect(cart.getByRole('button',{name:'Review order',exact:true})).toBeVisible();
 });

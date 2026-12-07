@@ -1,6 +1,6 @@
 # Architecture
 
-The React client browses a validated menu snapshot and holds the cart in memory. Customer controls use ui-sdk with the café’s existing CSS theme. SDK fields keep controlled values in React callbacks, store choices support keyboard navigation, and checkout uses SDK dialog focus management. The exported browser `uiAgent` bridge exposes named SDK actions for testing; marked checkout actions require explicit agent approval. The Worker serves the client and validates API requests. Provider credentials stay on the server. There is no login, real payment processor, database or fulfillment integration. Demo checkout stays in browser memory.
+The React client browses a validated menu snapshot and holds the cart in memory. Customer controls use ui-sdk with the café’s existing CSS theme. SDK fields keep controlled values in React callbacks, store choices support keyboard navigation, and checkout uses SDK dialog focus management. The exported browser `uiAgent` bridge exposes named SDK actions for testing; marked checkout actions require explicit agent approval. The Worker serves content-hashed client scripts/styles with immutable caching and revalidates the HTML entry. It validates API requests. Provider credentials stay on the server. There is no login, real payment processor, database or fulfillment integration. Demo checkout stays in browser memory.
 
 ## Code layout
 
@@ -36,7 +36,7 @@ Demo checkout is a separate view and receipt state from `Order.confirmed`. Revie
 
 ## Menu and pricing
 
-Menu queries use a memory cache and acquisition-aware HTTP ETags. Source synchronization validates snapshots before atomic replacement; UI refresh rereads the local snapshot. See [data](data.md).
+Catalog and menu queries start with bundled snapshots, revalidate with exact HTTP ETags, and reuse the validated query data on a matching body-free 304 response. Changed 200 responses undergo full validation; manual refresh still revalidates. Source synchronization validates snapshots before atomic replacement; UI refresh rereads the local snapshot. See [data](data.md).
 
 Generic menu lines preserve source identity, size, quantity and literal customization requests. Those requests do not establish a computed recipe. Money is independent of model output. A versioned local price book provides clearly labeled demo estimates; estimated tax and final totals remain null.
 

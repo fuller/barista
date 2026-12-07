@@ -22,7 +22,7 @@ test('mobile demo checkout reviews the cart and requires explicit simulated paym
  await screen.getByLabel('Tell us your order',{exact:true}).fill('two venti lattes with extra foam');
  await screen.getByRole('button',{name:'Send order',exact:true}).click();
  const cart=screen.getByRole('complementary',{name:'Your order'});
- const review=cart.getByRole('button',{name:'Confirm order',exact:true});
+ const review=cart.getByRole('button',{name:'Review order',exact:true});
  const checkout=screen.getByRole('dialog',{name:'Review demo checkout',exact:true});
  const back=checkout.getByRole('button',{name:'Back to order',exact:true});
  const receipt=cart.getByText('Simulated receipt only. No payment taken or café order placed.',{exact:true});
@@ -93,7 +93,7 @@ test('a live price arriving during checkout requires review and an already confi
  try{
   await expect(cart.getByRole('heading',{name:'Caffè Latte',exact:true})).toBeVisible();
   await expect(receipt).toHaveCount(0);
-  await cart.getByRole('button',{name:'Confirm order',exact:true}).click();
+  await cart.getByRole('button',{name:'Review order',exact:true}).click();
   await expect(checkout.getByText('Estimated subtotal before tax',{exact:true})).toBeVisible();
  }finally{release();}
  await expect(checkout.getByText('Verified total',{exact:true})).toBeVisible();

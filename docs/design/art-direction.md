@@ -54,7 +54,7 @@ Under reduced motion, show the current pose and final cup immediately, with no s
 
 ## Demo checkout
 
-After confirming the practice order, let the guest review the price before choosing **Simulate payment**. Label demo pricing as an estimate and keep the simulation disclosure visible at the decision point. The resulting **Demo receipt** acknowledges the simulation. Confirmation records the order and takes the guest to price review. A separate action completes demo payment. The flow takes no card details and makes no charge.
+**Review order** opens the price review before the guest chooses **Simulate payment**. Label demo pricing as an estimate and keep the simulation disclosure visible at the decision point. The resulting **Demo receipt** acknowledges the simulation. Review alone does not confirm or pay. Simulated payment confirms the cart and records the demo receipt. The flow takes no card details and makes no charge.
 
 ## Source ownership
 
@@ -62,3 +62,5 @@ After confirming the practice order, let the guest review the price before choos
 - [OrderPanel.tsx](../../src/ui/OrderPanel.tsx) passes the committed line to [DrinkVisual.tsx](../../src/ui/DrinkVisual.tsx). For structured drinks, the fields on the committed drink are authoritative. For menu lines, the committed per-item request history in `instructions` is authoritative for modifiers. [drink-visual-requests.mjs](../../src/ui/drink-visual-requests.mjs) projects supported instructions in order. Recognition drafts, assistant copy, and conversation transcripts stay outside this projection.
 - [drink-visual.mjs](../../src/ui/drink-visual.mjs) maps the line to a visual family and ingredient amounts. [drink-geometry.mjs](../../src/ui/drink-geometry.mjs) fits those amounts into the cup. [DrinkVisual.tsx](../../src/ui/DrinkVisual.tsx) and [drink-visual.css](../../src/ui/drink-visual.css) render and move stable ingredient layers. Keep this path local and deterministic, with no model calls for art. See [testing](../testing.md) for the ingredient coverage and voice sequence.
 - [DemoCheckout.tsx](../../src/ui/DemoCheckout.tsx) renders price review and the demo receipt. [OrderPanel.tsx](../../src/ui/OrderPanel.tsx) hosts checkout, and [App.tsx](../../src/ui/App.tsx) owns the simulated payment state separately from the ordering actor and its confirmed cart.
+
+The counter headline follows the turn: “Hello.” at rest, “I’m listening.” during capture, “Coming right up.” during interpretation, and the existing question or receipt after completion. Mobile guests get a persistent order/price shortcut after the first item. Estimated pricing shows the subtotal and before-tax qualification; final totals appear only when verified. Per-item request details stay closed until the guest explicitly expands Edit item; debug mode remains the only automatic transcript view.
