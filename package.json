@@ -20,7 +20,8 @@
     "deploy": "wrangler deploy",
     "deploy:dry-run": "wrangler deploy --dry-run",
     "pricing:service": "node scripts/pricing-service.mjs",
-    "benchmark:interactions": "E2E_TELEMETRY_DISABLED=1 e2e run tests/interaction-performance.e2e.ts --no-cache"
+    "benchmark:interactions": "E2E_TELEMETRY_DISABLED=1 e2e run tests/interaction-performance.e2e.ts --no-cache",
+    "recipes:sync": "node scripts/sync-menu-recipes.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.107.1",

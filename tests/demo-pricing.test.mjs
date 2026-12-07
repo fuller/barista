@@ -161,3 +161,13 @@ test('espresso shot removals recognize the same nouns as additions',()=>{
   assert.equal(quote.items[0].unitCents,getDemoMenuPrice(product),removal);
  }
 });
+
+test('full-menu defaults credit the included syrup and topping in the exact ordered size', () => {
+  for (const [size, extra] of [['Tall', 20], ['Grande', 0]]) {
+    const order = applyCommands(createOrder(), [{
+      type: 'add-menu', identity: '2121215:Hot', size,
+      instructions: ['4 pumps of vanilla syrup', 'regular velvet mascarpone cold foam', 'regular cocoa cookie dusting'],
+    }]);
+    assert.equal(quoteDemoOrder(order).items[0].unitCents, getDemoMenuPrice('2121215:Hot', size) + extra);
+  }
+});

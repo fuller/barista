@@ -24,7 +24,7 @@ export function drinkAccents(item, defaults, name) {
   const visuals = ingredients.filter(entry => entry.quantity > 0 && entry.id !== 'whipped-cream' && Object.hasOwn(accents, entry.group))
     .map(entry => ({ ...entry, color: ingredientColor(entry.id, accents[entry.group]) }));
 
-  if (!structured) {
+  if (!structured && !Array.isArray(defaults?.ingredients)) {
     for (const [id, pattern, label] of [
       ['caramel', /\bcaramel (?:snowy apple|macchiato|frappuccino|latte)\b/, 'Caramel'],
       ['white-mocha', /\bwhite chocolate mocha\b/, 'White mocha'],
@@ -38,6 +38,10 @@ export function drinkAccents(item, defaults, name) {
 
   return {
     accents: visuals,
+    baseIngredients: ingredients.filter(entry => entry.quantity > 0 && entry.group.startsWith('source:')
+      && !/^(?:source:(?:cup|other|milk|shot|line-the-cup|personal-cup|temperature|ice|creamer))/.test(entry.group))
+      .map(entry => entry.label),
+    creamer: ingredients.find(entry => entry.group === 'source:creamer' && entry.quantity > 0),
     whip: ingredients.find(entry => entry.group === 'toppings' && entry.id === 'whipped-cream'),
     coldFoam: ingredients.find(entry => entry.group === 'coldFoams' && entry.quantity > 0),
     removedFoam: ingredients.some(entry => entry.group === 'coldFoams' && entry.quantity === 0),

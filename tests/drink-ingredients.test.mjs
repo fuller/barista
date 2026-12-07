@@ -59,3 +59,61 @@ test('restores recipe ingredients when the instruction names the drink', () => {
     { id: 'caramel-drizzle', quantity: 1, estimatedExtra: 0 },
   ]);
 });
+
+test('source ingredients resolve by request and only quantity above the included count is charged', () => {
+  const defaults = { status: 'available', ingredients: [
+    { group: 'syrups', id: 'pecan', label: 'Pecan Syrup', unit: 'pump', quantity: 4, includedQuantity: 4 },
+    { group: 'toppings', id: 'pecan-crunch', label: 'Pecan Crunch Topping', quantity: 1, includedQuantity: 1 },
+  ] };
+  const state = resolveDrinkIngredients(['3 pumps of pecan syrup', 'add 2 pumps of pecan syrup', 'no pecan crunch topping'], defaults);
+  assert.deepEqual(state.map(({ id, quantity, includedQuantity, estimatedExtra }) => ({ id, quantity, includedQuantity, estimatedExtra })), [
+    { id: 'pecan', quantity: 5, includedQuantity: 4, estimatedExtra: 1 },
+    { id: 'pecan-crunch', quantity: 0, includedQuantity: 1, estimatedExtra: 0 },
+  ]);
+});
+
+test('a source recipe with unknown quantity avoids an absolute additional charge', () => {
+  const defaults = { status: 'available', ingredients: [
+    { group: 'sauces', id: 'chocolate-chai', label: 'Chocolate Chai Sauce', quantity: null, includedQuantity: null },
+  ] };
+  const state = resolveDrinkIngredients(['3 portions of chocolate chai sauce'], defaults);
+  assert.equal(state[0].quantity, 3);
+  assert.equal(state[0].includedQuantity, null);
+  assert.equal(state[0].estimatedExtra, 0);
+});
+
+test('an unavailable source recipe avoids inferring named foam as an included ingredient', () => {
+  const state = resolveDrinkIngredients([], { status: 'unavailable', ingredients: [] }, { productName: 'Chocolate Cream Cold Brew with Chocolate Cream Cold Foam' });
+  assert.deepEqual(state, []);
+});
+
+test('spoken conjunctions inside a source ingredient name do not split the ingredient', () => {
+  const defaults = { status: 'available', ingredients: [
+    { group: 'toppings', id: 'red-green', label: 'Red & Green Sprinkle Topping', quantity: 1, includedQuantity: 1 },
+    { group: 'toppings', id: 'whipped-cream', label: 'Whipped Cream', quantity: 1, includedQuantity: 1 },
+  ] };
+  const state = resolveDrinkIngredients(['no red and green sprinkle topping and no whip'], defaults);
+  assert.ok(state.every(entry => entry.quantity === 0));
+});
+
+test('removing the extra named portion retains the included topping and foam', () => {
+  const defaults = { status: 'available', ingredients: [
+    { group: 'toppings', id: 'caramel-drizzle', label: 'Caramel Drizzle', amount: 'regular', quantity: 1, includedQuantity: 1 },
+    { group: 'coldFoams', id: 'salted-caramel', label: 'Salted Caramel Cream Cold Foam', amount: 'regular', quantity: 1, includedQuantity: 1 },
+  ] };
+  const state = resolveDrinkIngredients([
+    'extra caramel drizzle and extra salted caramel cream cold foam',
+    'remove extra caramel drizzle and remove the extra salted caramel cream cold foam',
+  ], defaults);
+  assert.deepEqual(state.map(({ quantity, estimatedExtra }) => [quantity, estimatedExtra]), [[1, 0], [1, 0]]);
+  assert.equal(resolveDrinkIngredients(['remove caramel drizzle'], defaults)[0].quantity, 0);
+});
+
+test('seasonal cream cold foam can be ordered and removed under its shorter name', () => {
+  const foam = resolveDrinkIngredients(['add sugar cookie cold foam']).find(entry => entry.group === 'coldFoams');
+  assert.match(foam?.label, /sugar cookie cream cold foam/i);
+  assert.equal(foam.estimatedExtra, 1);
+  const defaults = { status: 'available', ingredients: [{ ...foam, includedQuantity: 1 }] };
+  const removed = resolveDrinkIngredients(['no sugar cookie cold foam'], defaults);
+  assert.equal(removed[0].quantity, 0);
+});

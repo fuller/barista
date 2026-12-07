@@ -147,13 +147,13 @@ test('Caramel Snowy Apple Drink shows apple base and a removable caramel accent'
   const baseline = menu(product.name, 'Iced', { identity: product.identity, size: null }, product);
   assert.ok(baseline.supported);
   assert.equal(baseline.capacityOz, 16);
-  assert.equal(baseline.layers[0].label, 'Apple base');
+  assert.match(baseline.layers[0].label, /apple.*base/i);
   assert.ok(baseline.iceVolumeMl > 0);
-  assert.ok(baseline.accents.some(ingredient => ingredient.label === 'Caramel'));
+  assert.ok(baseline.accents.some(ingredient => ingredient.id === 'caramel-drizzle'));
   const removed = menu(product.name, 'Iced', { instructions: ['no caramel', 'no ice'] }, product);
   assert.equal(removed.iceVolumeMl, 0);
-  assert.ok(!removed.accents.some(ingredient => ingredient.label === 'Caramel'));
-  assert.equal(removed.layers[0].label, 'Apple base');
+  assert.ok(!removed.accents.some(ingredient => ingredient.id === 'caramel-drizzle'));
+  assert.match(removed.layers[0].label, /apple.*base/i);
 });
 
 test('captured mocha recipes expose their sauce and whip and respect removals', () => {
@@ -188,4 +188,47 @@ test('known caramel flavor, requested syrup and named cold foam remain separate'
   assert.ok(caramel.accents.some(ingredient => ingredient.id === 'vanilla' && ingredient.quantity === 2));
   const foam = menu('Vanilla Sweet Cream Cold Foam Cold Brew', 'Iced');
   assert.equal(foam.layers.at(-1).label, 'Vanilla sweet cream cold foam');
+});
+
+test('the exact source size supplies milk, flavors, and removable toppings in the cup', () => {
+  const macchiato = (size, instructions = []) => menu('Caramel Macchiato', 'Hot', { identity: '413:Hot', size, instructions });
+  const grande = macchiato('Grande');
+  assert.equal(grande.layers.find(layer => layer.kind === 'milk')?.label, '2% Milk');
+  assert.equal(grande.accents.find(ingredient => ingredient.id === 'vanilla')?.quantity, 3);
+  assert.equal(macchiato('Tall').accents.find(ingredient => ingredient.id === 'vanilla')?.quantity, 2);
+  assert.ok(grande.accents.some(ingredient => ingredient.id === 'caramel-drizzle'));
+  assert.ok(!macchiato('Grande', ['no caramel drizzle']).accents.some(ingredient => ingredient.id === 'caramel-drizzle'));
+});
+
+test('captured specialty defaults show recipe-only foam, toppings and base ingredients', () => {
+  const tiramisu = instructions => menu('Tiramisu Velvet Latte', 'Hot', { identity: '2121215:Hot', instructions });
+  const original = tiramisu([]);
+  assert.equal(original.layers.find(layer => layer.kind === 'coldFoam')?.label, 'Velvet Mascarpone Cold Foam');
+  assert.ok(original.accents.some(ingredient => ingredient.label === 'Cocoa Cookie Dusting'));
+  const edited = tiramisu(['no velvet mascarpone cold foam or cocoa cookie dusting']);
+  assert.ok(!edited.layers.some(layer => layer.kind === 'coldFoam'));
+  assert.ok(!edited.accents.some(ingredient => ingredient.label === 'Cocoa Cookie Dusting'));
+
+  const mocha = menu('Mocha Frappuccino® Blended Beverage', 'Iced', { identity: '426:Iced' });
+  assert.ok(mocha.baseIngredients.includes('Whole Milk'));
+  assert.ok(mocha.baseIngredients.includes('Frappuccino Roast'));
+  const strawberry = menu('Strawberry Açaí Refresher', 'Iced', { identity: '2121342:Iced' });
+  assert.ok(strawberry.baseIngredients.includes('Green Coffee Extract Blend'));
+});
+
+test('ingredient statements show fixed bases without restoring removed customizations', () => {
+  const frappuccino = menu('Mocha Frappuccino® Blended Beverage', 'Iced', { identity: '426:Iced', instructions: ['no whip', 'no mocha sauce'] });
+  assert.ok(frappuccino.baseIngredients.some(label => /coffee frappuccino syrup/i.test(label)));
+  assert.ok(!frappuccino.baseIngredients.some(label => /whip|mocha sauce/i.test(label)));
+
+  const protein = instructions => menu('Iced Vanilla Protein Latte', 'Iced', { identity: '28498:Iced', instructions });
+  assert.ok(protein([]).baseIngredients.some(label => /protein powder/i.test(label)));
+  assert.ok(protein([]).baseIngredients.some(label => /^milk$/i.test(label)));
+  assert.ok(!protein(['no milk']).baseIngredients.some(label => /^milk$/i.test(label)));
+});
+
+test('the captured cold brew creamer appears in the cup and can be removed by name', () => {
+  const coldBrew = instructions => menu('Vanilla Sweet Cream Cold Brew', 'Iced', { identity: '2121859:Iced', instructions });
+  assert.match(coldBrew([]).layers.find(layer => layer.kind === 'milk')?.label, /vanilla sweet cream/i);
+  assert.deepEqual(kinds(coldBrew(['no vanilla sweet cream'])), ['coffee']);
 });

@@ -1,20 +1,22 @@
 import { currentCatalogSnapshot } from '../catalog/service.mjs';
+import { getMenuRecipeIngredients } from '../catalog/menu-recipes.mjs';
 import { INGREDIENTS } from './modifier-definitions.mjs';
 import { countPattern, drinkRequestPhrases, readCount, withoutDrinkTarget } from './drink-requests.mjs';
 
 const portions = { none: 0, light: 1, regular: 1, extra: 2 };
 const groupNames = { syrups: 'syrup', sauces: 'sauce', sweeteners: 'sweetener', inclusions: 'inclusion', toppings: 'topping', coldFoams: 'cold foam' };
-const nameKey = name => name.toLowerCase().replace(/[®™]/g, '').replace(/[-–—]/g, ' ').replace(/\s+/g, ' ').trim();
+const nameKey = name => name.toLowerCase().normalize('NFD').replace(/\p{M}|[®™]/gu, '').replace(/[-–—]/g, ' ').replace(/\band\b/g, '&').replace(/\s+/g, ' ').trim();
 const keyFor = ({ group, id }) => `${group}:${id}`;
 const titleCase = name => name.charAt(0).toUpperCase() + name.slice(1);
 const genericFoam = { group: 'coldFoams', id: 'cold-foam', label: 'Cold foam' };
 const ingredients = new Map();
+const aliasesByIngredient = new Map();
 const aliases = new Map();
 
-function addAlias(alias, ingredient) {
+function addAlias(alias, ingredient, index = aliases) {
   const name = nameKey(alias);
-  const choices = aliases.get(name) ?? [];
-  if (!choices.includes(ingredient)) aliases.set(name, [...choices, ingredient]);
+  const choices = index.get(name) ?? [];
+  if (!choices.some(choice => keyFor(choice) === keyFor(ingredient))) index.set(name, [...choices, ingredient]);
 }
 
 for (const [group, entries] of Object.entries(INGREDIENTS)) {
@@ -43,6 +45,44 @@ for (const product of currentCatalogSnapshot.products) {
 }
 addAlias('whip', ingredients.get('toppings:whipped-cream'));
 addAlias('non-dairy vanilla sweet cream cold foam', ingredients.get('coldFoams:nondairy-vanilla'));
+for (const [alias, choices] of aliases) {
+  for (const choice of choices) {
+    const key = keyFor(choice);
+    const names = aliasesByIngredient.get(key) ?? [];
+    names.push(alias);
+    aliasesByIngredient.set(key, names);
+  }
+}
+
+function addSourceAliases(ingredient, index) {
+  const { group, label } = ingredient;
+  addAlias(label, ingredient, index);
+  const name = nameKey(label);
+  if (group === 'coldFoams') {
+    const shortFoam = name.replace(/ cream cold foam$/, ' cold foam');
+    if (shortFoam !== name) addAlias(shortFoam, ingredient, index);
+    return;
+  }
+  const suffix = group === 'source:creamer' ? 'creamer' : groupNames[group];
+  if (!suffix) return;
+  const shortLabel = name.replace(new RegExp(` ${suffix}s?$`), '');
+  if (shortLabel !== name) addAlias(shortLabel, ingredient, index);
+  if (group === 'toppings' && name.endsWith(' drizzle')) addAlias(name.slice(0, -8), ingredient, index);
+}
+
+const sourceAliases = new Map();
+for (const entry of getMenuRecipeIngredients()) {
+  if (entry.group in groupNames) addSourceAliases(entry, sourceAliases);
+}
+
+function compoundIngredientPatterns(names) {
+  return [...names].filter(name => name.includes(' & ')).map(name => {
+    const escaped = name.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
+    return new RegExp('\\b' + escaped.replace(/ & /g, ' and ') + '\\b', 'gi');
+  });
+}
+
+const sourceCompoundPatterns = compoundIngredientPatterns(sourceAliases.keys());
 
 const foamAliases = [...aliases.entries()]
   .filter(([, choices]) => choices.some(choice => choice.group === 'coldFoams'))
@@ -61,7 +101,7 @@ const swapPattern = /^(?:swap|replace|substitute) (.+?) (for|with) (.+)$/;
 const unitName = unit => unit?.replace(/s$/, '');
 const amountFor = (quantity, requested) => quantity <= 0 ? 'none' : quantity > 1 ? 'extra' : requested === 'light' ? 'light' : 'regular';
 
-function ingredientRequest(phrase) {
+function ingredientRequest(phrase, choicesFor) {
   phrase = phrase.replace(requestPrefix, '')
     .replace(/^(reset|restore) (?:the )?(.+?) to (?:the )?(?:default|regular|normal|standard)$/, '$1 $2');
   const setting = setQuantity.exec(phrase);
@@ -76,7 +116,7 @@ function ingredientRequest(phrase) {
   if (quantity && !Number.isSafeInteger(count)) return null;
 
   const alias = quantity?.[4] ?? phrase;
-  const choices = (aliases.get(nameKey(alias)) ?? []).filter(ingredient =>
+  const choices = choicesFor(alias).filter(ingredient =>
     !quantity?.[3] || (ingredient.unit ?? 'portion') === unitName(quantity[3]).replace('serving', 'portion'));
   if (!action && !level && !quantity && choices.some(ingredient => ingredient.unit && nameKey(ingredient.label) !== nameKey(alias))) return null;
   if (choices.length !== 1) return null;
@@ -85,17 +125,22 @@ function ingredientRequest(phrase) {
 
 function writeIngredient(state, ingredient, quantity, amount, estimatedExtra = 0) {
   const key = keyFor(ingredient);
-  const includedQuantity = state.get(key)?.includedQuantity ?? quantity;
-  const { group, id, label } = ingredient;
-  const entry = { group, id, label, quantity, includedQuantity, estimatedExtra };
-  if (group === 'coldFoams' || group === 'toppings') entry.amount = amountFor(quantity, amount);
+  const existing = state.get(key);
+  const includedQuantity = existing ? existing.includedQuantity : quantity;
+  const { group, id, label, unit } = ingredient;
+  const entry = { ...existing, group, id, label, ...(unit ? { unit } : {}), quantity, includedQuantity, estimatedExtra };
+  if (group === 'coldFoams' || group === 'toppings') {
+    entry.includedAmount = existing?.includedAmount ?? amountFor(includedQuantity, amount);
+    entry.amount = amountFor(quantity, amount);
+  }
   state.set(key, entry);
 }
 
 function applyRequest(state, request, knownRecipe) {
   const { action, count, level, relative, total, substitute } = request;
   const isRemoval = ['remove', 'omit', 'skip', 'without', 'take out', 'no'].includes(action);
-  const reset = ['restore', 'reset'].includes(action) || level === 'no extra';
+  const reset = ['restore', 'reset'].includes(action) || level === 'no extra'
+    || (isRemoval && level === 'extra' && count === undefined);
   const regular = ['regular', 'normal', 'standard'].includes(level);
   const add = !total && ['add', 'include', 'put', 'increase'].includes(action);
   const activeFoam = [...state.values()].find(entry => entry.group === 'coldFoams' && entry.quantity > 0);
@@ -107,7 +152,8 @@ function applyRequest(state, request, knownRecipe) {
   if (!state.has(key)) writeIngredient(state, ingredient, 0);
   const previous = state.get(key);
   const { includedQuantity } = previous;
-  let quantity = previous.quantity;
+  const previousQuantity = previous.quantity ?? 0;
+  let quantity = previousQuantity;
   if (reset) quantity = includedQuantity;
   else if (isRemoval) quantity = count === undefined ? 0 : Math.max(0, quantity - count);
   else if (count !== undefined) {
@@ -121,7 +167,7 @@ function applyRequest(state, request, knownRecipe) {
   else if (add) quantity = ingredient.unit ? quantity + 1 : quantity || 1;
   else quantity ||= 1;
 
-  if (!Number.isSafeInteger(quantity)) return;
+  if (quantity !== null && !Number.isSafeInteger(quantity)) return;
   if (ingredient.group === 'coldFoams' && quantity > 0 && activeFoam && keyFor(activeFoam) !== key) {
     writeIngredient(state, activeFoam, 0);
   }
@@ -129,48 +175,69 @@ function applyRequest(state, request, knownRecipe) {
     || (count !== undefined && !add && !relative && !isRemoval && action !== 'reduce');
   const increment = add || relative || level === 'extra' || level === 'more';
   let estimatedExtra = previous.estimatedExtra;
-  if (knownRecipe || (ingredient.group === 'coldFoams' && includedFoam)) {
+  if (includedQuantity !== null && (knownRecipe || (ingredient.group === 'coldFoams' && includedFoam))) {
     estimatedExtra = Math.max(0, quantity - includedQuantity);
-  } else if (substitute) estimatedExtra = quantity;
+  } else if (substitute) estimatedExtra = quantity ?? 0;
   else if (absolute) estimatedExtra = 0;
-  else if (quantity < previous.quantity) estimatedExtra = Math.max(0, estimatedExtra + quantity - previous.quantity);
-  else if (increment) estimatedExtra += Math.min(count ?? 1, quantity - previous.quantity);
-  writeIngredient(state, ingredient, quantity, level || previous.amount, estimatedExtra);
+  else if (quantity < previousQuantity) estimatedExtra = Math.max(0, estimatedExtra + quantity - previousQuantity);
+  else if (increment) estimatedExtra += Math.min(count ?? 1, quantity - previousQuantity);
+  writeIngredient(state, ingredient, quantity, reset || regular ? previous.includedAmount : level || previous.amount, estimatedExtra);
 }
 
 export function resolveDrinkIngredients(instructions = [], defaults, { productName = '' } = {}) {
   const state = new Map();
-  for (const group of Object.keys(groupNames)) {
-    if (group === 'coldFoams') continue;
-    for (const entry of defaults?.[group] ?? []) {
-      const ingredient = ingredients.get(keyFor({ group, id: entry.id }));
-      if (ingredient) writeIngredient(state, ingredient, entry.quantity ?? portions[entry.amount], entry.amount);
+  const sourced = Array.isArray(defaults?.ingredients);
+  const knownRecipe = sourced ? defaults.status === 'available' : !!defaults;
+  const localAliases = new Map();
+  const choicesFor = alias => {
+    const key = nameKey(alias);
+    return localAliases.get(key) ?? aliases.get(key) ?? sourceAliases.get(key) ?? [];
+  };
+  if (sourced) {
+    for (const entry of defaults.ingredients) {
+      state.set(keyFor(entry), { ...entry, includedAmount: entry.amount, estimatedExtra: 0 });
+      if (entry.group in groupNames || entry.group.startsWith('source:')) {
+        addSourceAliases(entry, localAliases);
+        for (const alias of aliasesByIngredient.get(keyFor(entry)) ?? []) addAlias(alias, entry, localAliases);
+      }
     }
+  } else {
+    for (const group of Object.keys(groupNames)) {
+      if (group === 'coldFoams') continue;
+      for (const entry of defaults?.[group] ?? []) {
+        const ingredient = ingredients.get(keyFor({ group, id: entry.id }));
+        if (ingredient) writeIngredient(state, ingredient, entry.quantity ?? portions[entry.amount], entry.amount);
+      }
+    }
+    const baselineFoam = defaults ? ingredients.get(keyFor({ group: 'coldFoams', id: defaults.coldFoam?.id })) : namedFoam(productName);
+    if (baselineFoam) writeIngredient(state, baselineFoam, defaults ? portions[defaults.coldFoam.amount] : 1, defaults?.coldFoam?.amount);
   }
-  const baselineFoam = defaults ? ingredients.get(keyFor({ group: 'coldFoams', id: defaults.coldFoam?.id })) : namedFoam(productName);
-  if (baselineFoam) writeIngredient(state, baselineFoam, defaults ? portions[defaults.coldFoam.amount] : 1, defaults?.coldFoam?.amount);
+  const parseRequest = phrase => ingredientRequest(phrase, choicesFor);
 
-  for (const phrase of drinkRequestPhrases(instructions)) {
+  const compoundPatterns = [...sourceCompoundPatterns, ...compoundIngredientPatterns(localAliases.keys())];
+  const requests = instructions.map(instruction => compoundPatterns.reduce((text, pattern) =>
+    text.replace(pattern, match => match.replace(/ and /gi, ' & ')), instruction));
+  for (const phrase of drinkRequestPhrases(requests)) {
     const swap = swapPattern.exec(phrase);
     if (swap) {
       const [, before, relation, after] = swap;
       const reversed = phrase.startsWith('substitute ') && relation === 'for';
-      const remove = ingredientRequest(`remove ${reversed ? after : before}`);
-      const replace = ingredientRequest(reversed ? before : after)
-        ?? ingredientRequest(withoutDrinkTarget(reversed ? before : after));
+      const remove = parseRequest(`remove ${reversed ? after : before}`);
+      const replace = parseRequest(reversed ? before : after)
+        ?? parseRequest(withoutDrinkTarget(reversed ? before : after));
       if (remove && replace) {
-        applyRequest(state, remove, !!defaults);
-        applyRequest(state, { ...replace, substitute: true }, !!defaults);
+        applyRequest(state, remove, knownRecipe);
+        applyRequest(state, { ...replace, substitute: true }, knownRecipe);
       }
       continue;
     }
-    const request = ingredientRequest(phrase) ?? ingredientRequest(withoutDrinkTarget(phrase));
-    if (request) applyRequest(state, request, !!defaults);
+    const request = parseRequest(phrase) ?? parseRequest(withoutDrinkTarget(phrase));
+    if (request) applyRequest(state, request, knownRecipe);
     else {
       const removal = /^(?:no|remove|omit|skip|without) (?:the )?(.+)$/.exec(withoutDrinkTarget(phrase));
-      const choices = removal ? aliases.get(nameKey(removal[1])) ?? [] : [];
+      const choices = removal ? choicesFor(removal[1]) : [];
       if (choices.length > 1) {
-        for (const ingredient of choices) applyRequest(state, { ingredient, action: 'remove' }, !!defaults);
+        for (const ingredient of choices) applyRequest(state, { ingredient, action: 'remove' }, knownRecipe);
       }
     }
   }

@@ -47,9 +47,9 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
   const liquidAccents = accents.filter(accent => ['sauces', 'syrups', 'flavor', 'inclusions', 'sweeteners'].includes(accent.group));
   const toppings = accents.filter(accent => accent.group === 'toppings');
   const visualKey = [family, size, iced, ice, whip, ...layers.map(layer => `${layer.kind}:${layer.height}:${layer.label}:${layer.color}`),
-    ...accents.map(accent => `${accent.group}:${accent.id}:${'quantity' in accent ? accent.quantity : ''}`)].join("/");
+    ...composition.baseIngredients, ...accents.map(accent => `${accent.group}:${accent.id}:${'quantity' in accent ? accent.quantity : ''}`)].join("/");
   const key = [...new Set([...layers.map(layer => layer.kind === 'coffee' && family === 'cold-brew' ? 'Cold brew' : layer.label),
-    ...liquidAccents.map(accent => accent.label), ...(iceCount ? ['Ice'] : []), ...(whip ? ['Whip'] : []),
+    ...composition.baseIngredients, ...liquidAccents.map(accent => accent.label), ...(iceCount ? ['Ice'] : []), ...(whip ? ['Whip'] : []),
     ...toppings.map(accent => accent.label)])];
 
   return (
@@ -149,7 +149,7 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
       </svg>
       {!compact&&composition.supported&&<strong className="drink-size-label">{composition.sizeLabel} · {composition.capacityOz} fl oz</strong>}
       {!compact && key.length > 0 && <span className="drink-visual-key">{key.join(' · ')}</span>}
-      {!compact&&composition.supported&&<span className="composition-caption">Illustrative proportions</span>}
+      {!compact&&composition.supported&&<span className="composition-caption">{composition.recipeUnavailable ? 'Recipe details unavailable' : 'Illustrative proportions'}</span>}
     </div>
   );
 });

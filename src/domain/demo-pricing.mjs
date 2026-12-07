@@ -1,6 +1,7 @@
 import directory from '../catalog/data/starbucks-menu-directory.json' with {type:'json'};
 import book from '../catalog/data/demo-price-book.json' with {type:'json'};
 import {quoteOrder,PRICE_BOOK} from './pricing.mjs';
+import {getMenuRecipe} from '../catalog/menu-recipes.mjs';
 import {currentCatalogSnapshot} from '../catalog/service.mjs';
 import {drinkVisualRequests} from './drink-requests.mjs';
 import {resolveDrinkIngredients} from './drink-ingredients.mjs';
@@ -31,13 +32,18 @@ function modifierLines(item,product){
  if(product.productType!=='Beverage'||product.formCode==='Packaged')return [];
  const requests=drinkVisualRequests(item.instructions);
  const size=String(item.size??product.defaultSize?.displayName??'').toLowerCase();
- const recipe=recipes.get(item.identity)?.sizes.find(option=>option.size===size)?.recipe.defaults;
+ const source=getMenuRecipe(item.identity,item.size);
+ const recipe=source?.status==='available'
+  ?source
+  :recipes.get(item.identity)?.sizes.find(option=>option.size===size)?.recipe.defaults??source;
+ const sourceShots=source?.ingredients.find(entry=>entry.group==='shots');
+ const includedShots=recipe?.status==='available'?sourceShots?sourceShots.includedQuantity:0:recipe?.shots;
  const lines=[];
  const append=(label,count,rate)=>{if(Number.isSafeInteger(count)&&count>0&&cents(count*rate))lines.push({label,amountCents:count*rate});};
  const extra=requests.shots?.total!==undefined
-  ?recipe?requests.shots.total-recipe.shots:0:requests.shots?.delta??0;
+  ?includedShots==null?0:requests.shots.total-includedShots:requests.shots?.delta??0;
  append('Extra espresso shots · Demo estimate',extra,PRICE_BOOK.modifiers.extraShot);
- for(const ingredient of resolveDrinkIngredients(item.instructions,recipe,{productName:product.name})){
+ for(const ingredient of resolveDrinkIngredients(item.instructions,recipe??{status:'unavailable',ingredients:[]})){
   const {group,id,label,estimatedExtra}=ingredient;
   const rate=PRICE_BOOK.modifiers.ingredientOverrides[group]?.[id]??PRICE_BOOK.modifiers[group==='coldFoams'?'coldFoam':group];
   if(rate>0)append(`${label} · Demo estimate`,estimatedExtra,rate);

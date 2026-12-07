@@ -105,7 +105,7 @@ test('catalog drink families stage fills and keep static items free of liquid an
     {identity:'2121255:Iced',family:'cold-brew',iced:true,ice:3,layers:['coffee']},
     {identity:'2121912:Iced',family:'cold-brew',iced:true,ice:0,layers:['coffee']},
     {identity:'459:Iced',family:'tea',iced:true,ice:3,layers:['tea']},
-    {identity:'468:Hot',family:'matcha',iced:false,ice:0,layers:['matcha','milk']},
+    {identity:'468:Hot',family:'matcha',iced:false,ice:0,layers:['matcha','milk','foam']},
     {identity:'426:Iced',family:'blended',iced:true,ice:0,layers:['blended'],whip:true},
     {identity:'1033:Single',family:'food',iced:false,ice:0,layers:[]},
     {identity:'24:Whole-Bean',family:'packaged-coffee',iced:false,ice:0,layers:[]},

@@ -14,3 +14,20 @@ Both commands replace the active directory after validation. The first resets it
 A recorded listing does not verify current availability, store inventory, local pricing, ingredient suitability or fulfillment support. Generic customizations remain literal requests. Photographs represent base products and may be loaded remotely from the source asset host.
 
 Starbucks names, descriptions, photographs and other upstream materials are not covered by this project's code license. Public availability does not establish redistribution permission. Review upstream rights before redistributing or hosting those materials; replace them with content you have permission to use where necessary. See [third-party notices](../THIRD_PARTY_NOTICES.md).
+
+## Stored drink recipes
+
+`src/catalog/data/menu-recipes.json` stores source defaults for all 188 prepared drinks and 664 sizes in the bundled directory. The 19 packaged drinks are recorded as noncustomizable. Each product records its source URL, acquisition time and content hash. Size records preserve the actual included quantities, portion codes and source ingredient names. A valid empty modifier list means no included modifiers, as with black coffee; missing data remains distinct. One recipe follows the explicit base-drink and add/remove instructions published in its description and retains that derivation as evidence.
+
+The application imports this versioned snapshot locally. Opening the app or editing an order does not fetch recipe defaults from Starbucks. Browser asset caching reuses the saved data between visits; a new deployment changes the asset fingerprint when recipes change. Live price checks remain separate.
+
+Refresh explicitly from saved public product captures, then commit the validated snapshot:
+
+```sh
+npm run recipes:sync -- /path/to/captures
+npm test
+npm run check
+npm run build
+```
+
+Each capture is a JSON object with `url`, numeric `status`, `fetchedAt`, and `data` containing the public product response. `REQUIRE_RECIPE_CAPTURES=1` requires a response for every beverage identity. The importer writes atomically and records unavailable responses without inventing quantities. Normal builds and deployments use the checked-in snapshot and need no captures or network refresh.
