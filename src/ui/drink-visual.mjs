@@ -9,7 +9,8 @@ const families = [
   ['matcha', /matcha/],
   ['chai', /chai/],
   ['chocolate', /hot chocolate|mocha/],
-  ['tea', /\btea\b|london fog|refresher/],
+  ['refreshment', /refreshers?|snowy apple|(?:pink|dragon|paradise) drink|lemonade|apple juice/],
+  ['tea', /\btea\b|london fog/],
   ['latte', /latte|macchiato/],
   ['espresso', /espresso/],
   ['coffee', /brewed coffee|coffee traveler|pike place|\broast\b/],
@@ -24,6 +25,8 @@ export const drinkPalette = {
   matcha: ['Matcha', '#819451'],
   chocolate: ['Chocolate', '#995a43'],
   blended: ['Blended drink', '#be927a'],
+  refreshment: ['Refresher base', '#db9391'],
+  beverage: ['Drink base', '#c9af86'],
   milk: ['Milk', '#e7bc8d'],
   foam: ['Foam', '#fff0d6'],
   coldFoam: ['Cold foam', '#fff1de'],
@@ -43,7 +46,7 @@ const familyCapacities = {
 export function drinkVisual(item, product) {
   const structured = 'productId' in item;
   const form = String(product?.formCode || item.identity?.split(':').at(-1) || '').toLowerCase();
-  const name = structured ? item.productId : (product?.knownProductId || item.name).toLowerCase();
+  const name = String(structured ? item.productId : product?.name ?? item.name ?? product?.knownProductId ?? '').toLowerCase();
   const productType = product?.productType?.toLowerCase();
   const food = productType === 'food';
   const packaged = productType === 'coffee' || ['whole-bean', 'via'].includes(form);
@@ -77,7 +80,7 @@ export function drinkVisual(item, product) {
   }
   if (family === 'americano' && (!structured || item.water !== 'none')) add('water', 55);
   if (family === 'cold-brew' || family === 'coffee') add('coffee', 72);
-  if (['tea', 'chai', 'matcha', 'chocolate', 'blended'].includes(family)) {
+  if (['tea', 'chai', 'matcha', 'chocolate', 'blended', 'refreshment'].includes(family)) {
     add(family, milk && family !== 'blended' ? 36 : 72);
   }
   if (milk && family !== 'blended') {

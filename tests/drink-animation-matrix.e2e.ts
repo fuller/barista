@@ -109,7 +109,8 @@ test('catalog drink families stage fills and keep static items free of liquid an
     {identity:'426:Iced',family:'blended',iced:true,ice:0,layers:['blended'],whip:true},
     {identity:'1033:Single',family:'food',iced:false,ice:0,layers:[]},
     {identity:'24:Whole-Bean',family:'packaged-coffee',iced:false,ice:0,layers:[]},
-    {identity:'873068639:Iced',family:'beverage',iced:true,ice:3,layers:[]},
+    {identity:'873068639:Iced',family:'refreshment',iced:true,ice:3,layers:['refreshment']},
+    {identity:'34810:Iced',family:'beverage',iced:true,ice:3,layers:['beverage']},
   ];
   await installVoice(browser,()=>matrix.map(({identity})=>({type:'add-menu',identity})));
   await app.open('/');

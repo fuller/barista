@@ -141,3 +141,51 @@ test('halve milk wording preserves ownership, corrections and negation',()=>{
  for(const text of ['halve the milk','halve the oat milk','one latte, halve the milk'])assert.equal(amount(latte([text]),'milk'),baseline*.5);
  for(const text of ["don't halve the milk",'if I say halve the milk','"halve the milk"'])assert.equal(amount(latte([text]),'milk'),baseline);
 });
+
+test('Caramel Snowy Apple Drink shows apple base and a removable caramel accent', () => {
+  const product = { identity: '41392:Iced', name: 'Caramel Snowy Apple Drink', productType: 'Beverage', formCode: 'Iced' };
+  const baseline = menu(product.name, 'Iced', { identity: product.identity, size: null }, product);
+  assert.ok(baseline.supported);
+  assert.equal(baseline.capacityOz, 16);
+  assert.equal(baseline.layers[0].label, 'Apple base');
+  assert.ok(baseline.iceVolumeMl > 0);
+  assert.ok(baseline.accents.some(ingredient => ingredient.label === 'Caramel'));
+  const removed = menu(product.name, 'Iced', { instructions: ['no caramel', 'no ice'] }, product);
+  assert.equal(removed.iceVolumeMl, 0);
+  assert.ok(!removed.accents.some(ingredient => ingredient.label === 'Caramel'));
+  assert.equal(removed.layers[0].label, 'Apple base');
+});
+
+test('captured mocha recipes expose their sauce and whip and respect removals', () => {
+  for (const [identity, name, form, shots] of [
+    ['408:Hot', 'Caffè Mocha', 'Hot', 2],
+    ['426:Iced', 'Mocha Frappuccino® Blended Beverage', 'Iced', 0],
+  ]) {
+    const prepared = instructions => menu(name, form, { identity, instructions });
+    const baseline = prepared([]);
+    assert.equal(baseline.shots, shots);
+    assert.equal(baseline.whip, true);
+    assert.ok(baseline.accents.some(ingredient => ingredient.id === 'mocha'));
+    const removed = prepared(['no mocha sauce', 'no whip']);
+    assert.equal(removed.shots, shots);
+    assert.equal(removed.whip, false);
+    assert.ok(!removed.accents.some(ingredient => ingredient.id === 'mocha'));
+    assert.notEqual(removed.layers.find(layer => layer.kind === 'chocolate' || layer.kind === 'blended').color,
+      baseline.layers.find(layer => layer.kind === 'chocolate' || layer.kind === 'blended').color);
+  }
+});
+
+test('strawberry refresher shows its colored base and removable captured fruit inclusion', () => {
+  const refresher = instructions => menu('Strawberry Açaí Refresher', 'Iced', { identity: '2121342:Iced', instructions });
+  assert.deepEqual(kinds(refresher([])), ['refreshment']);
+  assert.ok(refresher([]).accents.some(ingredient => ingredient.group === 'inclusions' && ingredient.id === 'strawberry'));
+  assert.deepEqual(refresher(['no strawberry inclusions']).accents, []);
+});
+
+test('known caramel flavor, requested syrup and named cold foam remain separate', () => {
+  const caramel = menu('Iced Caramel Macchiato', 'Iced', { instructions: ['2 pumps of vanilla syrup'] });
+  assert.ok(caramel.accents.some(ingredient => ingredient.label === 'Caramel'));
+  assert.ok(caramel.accents.some(ingredient => ingredient.id === 'vanilla' && ingredient.quantity === 2));
+  const foam = menu('Vanilla Sweet Cream Cold Foam Cold Brew', 'Iced');
+  assert.equal(foam.layers.at(-1).label, 'Vanilla sweet cream cold foam');
+});

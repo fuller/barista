@@ -1,6 +1,7 @@
 import { currentCatalogSnapshot } from '../catalog/service.mjs';
 import { drinkPalette, drinkVisual } from './drink-visual.mjs';
 import { drinkVisualRequests } from '../domain/drink-requests.mjs';
+import { drinkAccents, ingredientColor, refreshmentAppearance } from './drink-accents.mjs';
 
 const mlPerOz = 29.5735295625;
 const cupOunces = { short: 8, tall: 12, grande: 16, venti: 20, trenta: 30 };
@@ -45,14 +46,15 @@ function volumeFor(size, iced, family) {
   return cupOunces[size] ?? 16;
 }
 
-function matchingRecipe(item, product, recipeId, size, temperature) {
+function matchingRecipe(item, product, recipeId, name, size, temperature) {
+  const candidate = productsByRecipe.get(`${recipeId}:${temperature}`);
   const catalogProduct = productsByIdentity.get(product?.identity) ?? productsByIdentity.get(item.identity)
-    ?? productsByRecipe.get(`${recipeId}:${temperature}`);
+    ?? (candidate?.name.toLowerCase() === name || product?.knownProductId ? candidate : undefined);
   return catalogProduct?.sizes.find(option => option.size === size)?.recipe.defaults;
 }
 
 function recipeIdFor(family, name) {
-  if (family === 'chocolate' && /mocha/.test(name)) return 'mocha';
+  if (family === 'chocolate' && /^(?:iced )?(?:caffè )?mocha$/.test(name)) return 'mocha';
   if (family === 'tea' && /black tea/.test(name)) return 'black-tea';
   if (espressoFamilies.has(family) || family === 'cold-brew') return family;
   return undefined;
@@ -78,22 +80,25 @@ export function drinkComposition(item, product) {
     : /^(?:iced )?espresso\b/.test(name) && legacy.family === 'latte' ? 'espresso'
     : legacy.family;
   const blended = family === 'blended';
+  const refresher = family === 'refreshment';
+  const genericDrink = family === 'beverage' && ['hot', 'iced'].includes(form);
   const iced = legacy.iced || (!structured && !form && /^(?:iced |.*cold brew)/.test(name));
   const temperature = blended ? 'blended' : iced ? 'iced' : 'hot';
   const drinkSize = normalizeSize(item.size || product?.defaultSize?.displayName || (family === 'espresso' ? 'doppio' : 'grande'));
   const size = normalizeSize(structured && item.cupSize && item.cupSize !== 'standard' ? item.cupSize : drinkSize);
   const sizeLabel = sizeLabels[size] ?? (size.charAt(0).toUpperCase() + size.slice(1));
-  const supported = !['food', 'packaged-coffee', 'packaged-beverage', 'beverage'].includes(family);
+  const supported = genericDrink || !['food', 'packaged-coffee', 'packaged-beverage', 'beverage'].includes(family);
   const capacityOz = supported ? volumeFor(size, iced || blended, family) : 0;
   const capacityMl = capacityOz * mlPerOz;
   const layers = [];
   const result = { supported, family, iced, size, sizeLabel, capacityOz, capacityMl, layers,
-    ice: 'none', iceVolumeMl: 0, iceFraction: 0, whip: false, fillFraction: 0, shots: 0 };
+    accents: [], ice: 'none', iceVolumeMl: 0, iceFraction: 0, whip: false, fillFraction: 0, shots: 0 };
   if (!supported) return result;
 
   const recipeId = product?.knownProductId ?? recipeIdFor(family, name);
-  const recipe = structured ? undefined : matchingRecipe(item, product, recipeId, drinkSize, temperature);
+  const recipe = structured ? undefined : matchingRecipe(item, product, recipeId, name, drinkSize, temperature);
   const requests = structured ? {} : compositionRequests(item.instructions);
+  const specialty = drinkAccents(item, recipe, name);
   const defaultShots = baselineShotCount(recipe, family, name, drinkSize, iced);
   const shotRequest = structured ? item.shots : requests.shots?.total ?? defaultShots + (requests.shots?.delta ?? 0);
   const shotCount = Math.max(0, Math.floor(Number(shotRequest ?? defaultShots) || 0));
@@ -107,7 +112,9 @@ export function drinkComposition(item, product) {
   const iceVolumeMl = Math.min(maxFill, baseIceVolume * (iceScale[ice] ?? 0));
   const hotFoam = !iced && !blended;
   const sweetCream = !structured && sweetCreamColdBrews.has(name.trim());
-  const defaultMilk = sweetCream || (recipe ? recipe.milk !== 'none'
+  const coconutRefresher = refresher && (/(?:pink|dragon|paradise) drink/.test(name)
+    || product?.categories?.some(category => category.pathKey.endsWith('/coconutmilk-refreshers')));
+  const defaultMilk = sweetCream || coconutRefresher || (recipe ? recipe.milk !== 'none'
     : milkFamilies.has(family) || (family === 'tea' && /latte/.test(name)));
   const milk = structured ? item.milk === 'none' ? 'none' : item.milkAmount ?? 'regular'
     : requests.milk ?? (defaultMilk ? 'regular' : 'none');
@@ -118,15 +125,15 @@ export function drinkComposition(item, product) {
   const defaultColdFoam = recipe?.coldFoam?.id && recipe.coldFoam.id !== 'none' ? recipe.coldFoam.amount
     : /\bcold[ -]foam\b/.test(name) && !/\b(?:no|without)\b.*\bcold[ -]foam\b/.test(name) ? 'regular' : 'none';
   const coldFoam = structured ? item.coldFoam?.id !== 'none' ? item.coldFoam?.amount ?? 'none' : 'none'
-    : requests.coldFoam ?? defaultColdFoam;
+    : specialty.coldFoam?.amount ?? (specialty.removedFoam ? 'none' : requests.coldFoam ?? defaultColdFoam);
 
   const coldFoamShare = servingMl * .12;
   const baselineLiquid = Math.max(0, ordinaryFill - defaultShots * shotMl - baseIceVolume
     - defaultFoam - coldFoamShare * amountScale[defaultColdFoam]);
-  const mixedBase = ['tea', 'chai', 'matcha', 'chocolate'].includes(family);
+  const mixedBase = ['tea', 'chai', 'matcha', 'chocolate', 'refreshment'].includes(family);
   const pureMilkBase = milkFamilies.has(family) && !mixedBase;
   const baselineMilk = pureMilkBase ? baselineLiquid * (family === 'shaken-espresso' ? .45 : 1)
-    : defaultMilk && mixedBase ? baselineLiquid * .72 : baselineLiquid * .12;
+    : defaultMilk && mixedBase ? baselineLiquid * (refresher ? .42 : .72) : baselineLiquid * .12;
   const milkVolume = blended ? 0 : baselineMilk * (amountScale[milk] ?? 0);
   const foamVolume = servingMl * foamShare * (amountScale[foam] ?? 0);
   let remaining = maxFill - iceVolumeMl;
@@ -142,14 +149,32 @@ export function drinkComposition(item, product) {
 
   const add = (kind, volumeMl) => {
     if (volumeMl <= 0) return;
-    const [label, fallbackColor] = drinkPalette[kind];
-    layers.push({ kind, label: sweetCream && kind === 'milk' ? 'Sweet cream' : label, color: colors[kind] ?? fallbackColor, volumeMl, fraction: volumeMl / capacityMl });
+    let [label, color] = drinkPalette[kind];
+    color = colors[kind] ?? color;
+    if (kind === 'milk' && sweetCream) label = 'Sweet cream';
+    if (kind === 'milk' && coconutRefresher) label = 'Coconutmilk';
+    if (kind === 'refreshment') [label, color] = refreshmentAppearance(name);
+    if (kind === 'coldFoam' && specialty.coldFoam) {
+      label = specialty.coldFoam.label;
+      color = specialty.coldFoam.id.includes('chocolate') ? '#d0a188'
+        : specialty.coldFoam.id.includes('caramel') ? '#efc89b' : color;
+    }
+    if (kind === 'blended' && (recipe?.productId === 'mocha-frappuccino' || item.productId === 'mocha-frappuccino')) {
+      label = milk === 'none' ? 'Coffee blend' : 'Coffee & milk blend';
+    }
+    if (kind === 'blended' || (kind === 'chocolate' && /mocha/.test(name))) {
+      const mocha = specialty.accents.find(entry => ['mocha', 'white-mocha'].includes(entry.id));
+      if (kind === 'chocolate') label = 'Drink base';
+      color = mocha ? ingredientColor(mocha.id, color) : kind === 'chocolate' ? colors.milk : color;
+    }
+    layers.push({ kind, label, color, volumeMl, fraction: volumeMl / capacityMl });
   };
 
   add('espresso', espresso);
   if (family === 'americano') add('water', take(baselineLiquid * (amountScale[structured ? item.water ?? 'regular' : 'regular'] ?? 0)));
   if (family === 'coffee' || family === 'cold-brew') add('coffee', take(baselineLiquid - (sweetCream ? baselineMilk : 0)));
   if (blended) add('blended', take(baselineLiquid));
+  if (genericDrink) add('beverage', take(baselineLiquid));
   if (mixedBase) add(family, take(baselineLiquid - (defaultMilk ? baselineMilk : 0)));
   add('milk', milkPour);
   add('foam', cap);
@@ -166,7 +191,8 @@ export function drinkComposition(item, product) {
 
   return {
     ...result, ice, iceVolumeMl, iceFraction: iceVolumeMl / capacityMl,
-    whip: structured ? legacy.whip : recipe?.whip ?? legacy.whip,
+    accents: specialty.accents,
+    whip: specialty.whip ? specialty.whip.quantity > 0 : structured ? legacy.whip : recipe?.whip ?? legacy.whip,
     fillFraction: (iceVolumeMl + layers.reduce((sum, layer) => sum + layer.volumeMl, 0)) / capacityMl,
     shots: Math.min(shotCount, Math.ceil(espresso / shotMl)),
   };

@@ -88,3 +88,76 @@ test('unsupported numeric shot requests do not introduce unsafe money or discoun
   const quote=quoteDemoOrder(menu(null,1,[text]));assert.equal(quote.items[0].unitCents,525);assert.equal(quote.totalCents,null);
  }
 });
+
+test('catalog ingredient names and requested portions add distinct per-drink estimates',()=>{
+ const order=menu(null,2,['add two pumps of vanilla syrup to the latte and one pump of white chocolate mocha sauce', 'add two scoops of matcha powder and caramel drizzle','add vanilla sweet cream cold foam and three packets of stevia']);
+ const quote=quoteDemoOrder(order);
+ assert.equal(quote.items[0].unitCents,875);
+ assert.equal(quote.subtotalCents,1750);
+ assert.deepEqual(quote.items[0].lines.slice(1).map(line=>line.amountCents).sort((a,b)=>a-b),[25,40,60,100,125]);
+});
+
+test('ingredient corrections update prior quantities and keep included recipe portions in the base',()=>{
+ const quote=(instructions)=>{
+  const order=applyCommands(createOrder(),[{type:'add-menu',identity:'408:Hot',size:'Grande',instructions}]);
+  return quoteDemoOrder(order).items[0].unitCents-getDemoMenuPrice('408:Hot','Grande');
+ };
+ assert.equal(quote(['four pumps of mocha sauce','whipped cream']),0);
+ assert.equal(quote(['add two pumps of mocha sauce','remove one pump of mocha sauce']),25);
+ assert.equal(quote(['no mocha sauce or whipped cream']),0);
+ assert.equal(quote(['replace mocha sauce with two pumps of caramel sauce','no caramel sauce','regular mocha sauce']),0);
+ assert.equal(quote(['swap mocha sauce for two pumps of caramel sauce']),50);
+ assert.equal(quote(['extra whipped cream','regular whipped cream']),0);
+});
+
+test('removals are scoped to the requested ingredient and quoted or negated text does not add a charge',()=>{
+ const lines=quoteDemoOrder(menu(null,1,[
+  'add vanilla syrup and salted caramel cold foam',
+  'remove the vanilla syrup from the latte',
+  'do not add caramel syrup or cinnamon powder',
+  'say "add two scoops of vanilla bean powder"',
+  'I wonder if I should add cookie crumble topping',
+  'add magic sprinkles',
+ ])).items[0].lines;
+ assert.equal(lines.length,2);
+ assert.equal(lines[1].amountCents,125);
+ assert.match(lines[1].label,/salted caramel/i);
+});
+
+test('a named cold foam correction charges only the final foam',()=>{
+ const lines=quoteDemoOrder(menu(null,1,[
+  'add vanilla sweet cream cold foam', 'replace the vanilla sweet cream cold foam with extra chocolate cold foam',
+ ])).items[0].lines;
+ assert.equal(lines.length,2);
+ assert.equal(lines[1].amountCents,250);
+ assert.match(lines[1].label,/chocolate/i);
+});
+
+test('ordered absolute and relative shot instructions combine against the size recipe',()=>{
+ const quote=quoteDemoOrder(menu('Tall',1,['three shots','add an extra shot to the latte','remove two shots']));
+ assert.equal(quote.items[0].unitCents,getDemoMenuPrice(product,'Tall')+125);
+});
+
+test('unavailable recipe quantities leave absolute and alternative requests unpriced',()=>{
+ const item=directory.products.find(product=>product.name==='Peppermint Mocha'&&product.formCode==='Hot');
+ const order=applyCommands(createOrder(),[{type:'add-menu',identity:item.identity,instructions:[
+  'four pumps of mocha sauce','extra peppermint syrup','add vanilla syrup or hazelnut syrup','add two pumps of caramel sauce','add three extra espresso shots',
+ ]}]);
+ const quote=quoteDemoOrder(order);
+ assert.equal(quote.items[0].unitCents,getDemoMenuPrice(item)+445);
+ assert.match(quote.provenance,/Customizations may change price/);
+});
+
+test('explicit totals override earlier additives even when phrased with add',()=>{
+ const order=applyCommands(createOrder(),[{type:'add-menu',identity:'408:Hot',size:'Grande',instructions:[
+  'add two pumps of mocha sauce','add three pumps of mocha sauce total',
+ ]}]);
+ assert.equal(quoteDemoOrder(order).items[0].unitCents,getDemoMenuPrice('408:Hot','Grande'));
+});
+
+test('espresso shot removals recognize the same nouns as additions',()=>{
+ for(const removal of ['no espresso shots','without espresso shots','without the extra espresso shot','regular espresso shots']){
+  const quote=quoteDemoOrder(menu(null,1,['add one espresso shot',removal]));
+  assert.equal(quote.items[0].unitCents,getDemoMenuPrice(product),removal);
+ }
+});

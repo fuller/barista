@@ -22,6 +22,8 @@ Show the selected size and actual cup capacity in US fluid ounces: Venti is 20 f
 
 [Starbucks Cold Brew size reference](https://www.starbucks.com/menu/product/2121255/iced)
 
+Specialty drinks must show a visible drink base and known ingredient cues. Render syrups and sauces as ribbons, fruit inclusions as colored pieces, toppings as drizzle or sprinkles, and named cold foam as a colored cap. Keep the ingredient legend synchronized with removals and replacements. Prefer captured recipe defaults; where only the product name establishes a flavor, show that cue without claiming an exact recipe or proportion. An unknown prepared beverage still needs a visible base rather than an ice-only cup.
+
 Use one code-authored SVG cup visual. Keep composition and cup geometry as pure models, with motion styles in the drink visual stylesheet. Food and packaged items use their existing illustrations.
 
 [Drink composition](../../src/ui/drink-composition.mjs) · [Drink geometry](../../src/ui/drink-geometry.mjs) · [SVG drink visual](../../src/ui/DrinkVisual.tsx) · [Drink motion](../../src/ui/drink-visual.css)

@@ -3,6 +3,7 @@ import book from '../catalog/data/demo-price-book.json' with {type:'json'};
 import {quoteOrder,PRICE_BOOK} from './pricing.mjs';
 import {currentCatalogSnapshot} from '../catalog/service.mjs';
 import {drinkVisualRequests} from './drink-requests.mjs';
+import {resolveDrinkIngredients} from './drink-ingredients.mjs';
 
 const PROVENANCE='Illustrative demo prices; not verified store prices.';
 const cents=value=>Number.isSafeInteger(value)&&value>=0&&value<=1000000;
@@ -36,10 +37,11 @@ function modifierLines(item,product){
  const extra=requests.shots?.total!==undefined
   ?recipe?requests.shots.total-recipe.shots:0:requests.shots?.delta??0;
  append('Extra espresso shots · Demo estimate',extra,PRICE_BOOK.modifiers.extraShot);
- const portions={none:0,light:1,regular:1,extra:2};
- const included=recipe?.coldFoam?.id&&recipe.coldFoam.id!=='none'?portions[recipe.coldFoam.amount]
-  :/\bcold[ -]foam\b/i.test(product.name)?1:0;
- if(requests.coldFoam)append('Cold foam · Demo estimate',portions[requests.coldFoam]-included,PRICE_BOOK.modifiers.coldFoam);
+ for(const ingredient of resolveDrinkIngredients(item.instructions,recipe,{productName:product.name})){
+  const {group,id,label,estimatedExtra}=ingredient;
+  const rate=PRICE_BOOK.modifiers.ingredientOverrides[group]?.[id]??PRICE_BOOK.modifiers[group==='coldFoams'?'coldFoam':group];
+  if(rate>0)append(`${label} · Demo estimate`,estimatedExtra,rate);
+ }
  return lines;
 }
 function checkCart(order){

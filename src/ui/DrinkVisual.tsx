@@ -43,8 +43,14 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
   const activeParts = parts.filter(layer => layer.height > 0);
   const surfaceTop=activeParts.length?Math.min(...activeParts.map(layer=>layer.top)):114;
   const surfaceRadius=(tall?22:23)+(tall?14:19)*Math.max(0,Math.min(1,(114-surfaceTop)/(tall?90:78)));
-  const visualKey = [family, size, iced, ice, whip, ...layers.map(layer => `${layer.kind}:${layer.height}`)].join("/");
-  const key = [...layers.map(layer => layer.kind==='coffee'&&family==='cold-brew'?'Cold brew':layer.label), ...(iceCount ? ['Ice'] : []), ...(whip ? ['Whip'] : [])];
+  const accents = composition.accents;
+  const liquidAccents = accents.filter(accent => ['sauces', 'syrups', 'flavor', 'inclusions', 'sweeteners'].includes(accent.group));
+  const toppings = accents.filter(accent => accent.group === 'toppings');
+  const visualKey = [family, size, iced, ice, whip, ...layers.map(layer => `${layer.kind}:${layer.height}:${layer.label}:${layer.color}`),
+    ...accents.map(accent => `${accent.group}:${accent.id}:${'quantity' in accent ? accent.quantity : ''}`)].join("/");
+  const key = [...new Set([...layers.map(layer => layer.kind === 'coffee' && family === 'cold-brew' ? 'Cold brew' : layer.label),
+    ...liquidAccents.map(accent => accent.label), ...(iceCount ? ['Ice'] : []), ...(whip ? ['Whip'] : []),
+    ...toppings.map(accent => accent.label)])];
 
   return (
     <div className="drink-visual" data-renderer="svg" data-drink-family={family} data-iced={iced} data-size={size} data-capacity-ml={composition.supported?composition.capacityMl:undefined} data-capacity-oz={composition.supported?composition.capacityOz:undefined} data-visual-key={visualKey} data-compact={compact}>
@@ -95,6 +101,21 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
                   <path className="drink-layer-surface" d="M33 0Q52 -2 74 0T121 0" style={{transform: `translateY(${-layer.displayHeight}px)`}} fill="none" stroke="#fff3da" strokeOpacity=".48" strokeWidth="1.3"/>
                 </g>
               ))}
+              {activeParts.length > 0 && liquidAccents.slice(0, 6).map((accent, index) => {
+                const y = surfaceTop + (114 - surfaceTop) * (.24 + index * .1);
+                const x = 63 + index % 3 * 12;
+                const id = `${accent.group}:${accent.id}`;
+                if (['inclusions', 'sweeteners'].includes(accent.group)) {
+                  const count = 'quantity' in accent ? Math.min(7, Math.max(2, Math.ceil(Number(accent.quantity) * 2))) : 3;
+                  return <g key={id} className="drink-ingredient-accent" data-ingredient={id} fill={accent.color} opacity=".92">
+                    {Array.from({ length: count }, (_, dot) => <rect key={dot} x={x + (dot % 3) * 8 - 7} y={y + dot * 4}
+                      width={dot % 2 ? 3 : 4} height={3} rx="1" transform={`rotate(${dot * 22} ${x} ${y})`} />)}
+                  </g>;
+                }
+                const width = 'quantity' in accent ? Math.min(4, 1 + Number(accent.quantity) * .55) : 2.8;
+                return <path key={id} className="drink-ingredient-accent" data-ingredient={id} d={`M51 ${y}Q62 ${y - 10} 78 ${y - 2}T111 ${y - 4}`}
+                  stroke={accent.color} opacity=".76" strokeWidth={width} strokeLinecap="round" fill="none" />;
+              })}
               {!!iceCount && cubes.slice(0, iceCount).map(([x, y, angle]) => (
                 <g className="drink-visual-layer" key={x + y} transform={`rotate(${angle} ${x + 9} ${y + 9})`}>
                   <rect x={x} y={y} width="18" height="16" rx="4" fill="#e1efdd" fillOpacity=".52" stroke="#fcfff0" strokeOpacity=".82" strokeWidth="1.3" />
@@ -111,6 +132,17 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
               ? 'M52 23Q52 17 63 17Q60 12 73 12Q70 8 85 5Q90 8 83 12Q99 11 97 17Q107 16 108 23Q78 28 52 23Z'
               : 'M43 36Q43 29 58 28Q56 23 69 23Q66 17 84 14Q90 17 83 22Q101 21 99 28Q109 27 112 35Q79 44 43 36Z'}
               fill="#fff0d7" stroke="#a27a5b" strokeWidth="1.3" />}
+            {(whip || activeParts.length > 0) && toppings.slice(0, 5).map((accent, index) => {
+              const y = whip ? (tall ? 20 : 32) : surfaceTop;
+              const x = 58 + index * 8;
+              const id = `${accent.group}:${accent.id}`;
+              return accent.id.includes('drizzle')
+                ? <path key={id} className="drink-ingredient-accent" data-ingredient={id} d={`M${x} ${y}q8 -5 15 -2t16 0`} fill="none"
+                  stroke={accent.color} strokeWidth="2" strokeLinecap="round" />
+                : <g key={id} className="drink-ingredient-accent" data-ingredient={id} fill={accent.color}>
+                  <circle cx={x} cy={y} r="1.8" /><circle cx={x + 8} cy={y - 2} r="1.5" /><circle cx={x + 15} cy={y + 1} r="1.7" />
+                </g>;
+            })}
             {!tall && !whip && <path className="drink-steam" d="M67 28Q62 23 68 18Q73 13 67 8M84 26Q79 22 85 16Q89 11 85 6" fill="none" stroke="#a67958" strokeWidth="1.35" strokeLinecap="round" opacity=".56" />}
           </>
         )}
