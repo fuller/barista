@@ -5,7 +5,7 @@ import {orderingMachine} from '../src/application/ordering-machine.ts';
 import {createOrder} from '../src/domain/order.mjs';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
-function harness(request,{speechSupported=true,clock,silenceMs}={}){let callbacks,serial=0;const calls=[],timers=new Map(),resources={events:[],starts:0,replies:[],disposed:0,stopped:0,spoken:[]};const actor=createActor(orderingMachine,{...(clock?{clock}:{}),input:{order:createOrder(),silenceMs,makeId:()=>`turn-${++serial}`,request:(input,options)=>{calls.push({input,options});return request(input,options);},createVoiceInput:cb=>{callbacks=cb;return {supported:true,start(){resources.events.push("mic.start");resources.starts++;cb.onState(true);},finish(){},stop(){resources.events.push("mic.stop");resources.stopped++;cb.onState(false);},dispose(){resources.disposed++;}};},createVoiceOutput:()=>({supported:speechSupported,speak:(text,done)=>{resources.events.push("tts.start");resources.spoken.push(text);resources.replies.push(done);},stop(){resources.events.push("tts.stop");}}),preparationOptions:{setTimer:(fn)=>{const id=++serial;timers.set(id,fn);return id;},clearTimer:id=>timers.delete(id)}}}).start();actor.send({type:'STORE.CHANGED',storeId:'store-a'});actor.send({type:'CONNECTION.CHANGED',ready:true,available:true,error:''});return {actor,calls,resources,timers,get voice(){return callbacks;},fire(){const [id,fn]=timers.entries().next().value;timers.delete(id);fn();},context:()=>actor.getSnapshot().context};}
+function harness(request,{speechSupported=true,clock,silenceMs,storeId='store-a'}={}){let callbacks,serial=0;const calls=[],timers=new Map(),resources={events:[],starts:0,replies:[],disposed:0,stopped:0,spoken:[]};const actor=createActor(orderingMachine,{...(clock?{clock}:{}),input:{order:createOrder(),silenceMs,makeId:()=>`turn-${++serial}`,request:(input,options)=>{calls.push({input,options});return request(input,options);},createVoiceInput:cb=>{callbacks=cb;return {supported:true,start(){resources.events.push("mic.start");resources.starts++;cb.onState(true);},finish(){},stop(){resources.events.push("mic.stop");resources.stopped++;cb.onState(false);},dispose(){resources.disposed++;}};},createVoiceOutput:()=>({supported:speechSupported,speak:(text,done)=>{resources.events.push("tts.start");resources.spoken.push(text);resources.replies.push(done);},stop(){resources.events.push("tts.stop");}}),preparationOptions:{setTimer:(fn)=>{const id=++serial;timers.set(id,fn);return id;},clearTimer:id=>timers.delete(id)}}}).start();if(storeId)actor.send({type:'STORE.CHANGED',storeId});actor.send({type:'CONNECTION.CHANGED',ready:true,available:true,error:''});return {actor,calls,resources,timers,get voice(){return callbacks;},fire(){const [id,fn]=timers.entries().next().value;timers.delete(id);fn();},context:()=>actor.getSnapshot().context};}
 const response=(input,extra={})=>({turnId:input.turnId,baseRevision:input.baseRevision,commands:[{type:'add',productId:'latte'}],clarification:null,pending:null,source:'test',...extra});
 test('a manual commit clones the current cart history only once',t=>{
  const h=harness(()=>new Promise(()=>{}));
@@ -56,7 +56,87 @@ test('voice error, reset and manual edits clear listening work and reject late c
 test('frame correlation ignores stale and duplicate events; voice timings include prepared request',async()=>{const h=harness(async(input,options)=>{options.onTiming?.('fetchStart');return response(input);});h.actor.send({type:'VOICE.START'});h.voice.onInterimTranscript('latte');h.fire();await flush();h.voice.onTranscript('latte');await flush();const frame=h.context().pendingFrame;assert.ok(frame);h.actor.send({type:'UI.FRAME_PAINTED',turnId:'stale',revision:frame.revision});assert.equal(h.context().localTiming,null);h.actor.send({type:'UI.LAYOUT_COMMITTED',turnId:frame.id,revision:frame.revision});h.actor.send({type:'UI.FRAME_PAINTED',turnId:frame.id,revision:frame.revision});const sample=h.context().localTiming;assert.equal(sample.turnId,frame.id);for(const name of ['preparationStarted','preparationReady','preparationReused','fetchStart','submit','commandsApplied','layoutCommit','nextFrame'])assert.equal(typeof sample.milestones[name],'number',name);h.actor.send({type:'UI.FRAME_PAINTED',turnId:frame.id,revision:frame.revision});assert.equal(h.context().localTiming,sample);assert.equal(h.context().pendingFrame,null);h.actor.stop();});
 test('reply setting is read when response arrives',async()=>{const work=deferred(),h=harness(()=>work.promise);h.actor.send({type:'VOICE.START'});h.voice.onTranscript('latte');h.actor.send({type:'REPLIES.CHANGED',enabled:false});work.resolve(response(h.calls[0].input));await flush();assert.equal(h.resources.spoken.length,0);h.actor.stop();});
 
-test('missing store gates manual additions, text and voice',()=>{const h=harness(()=>new Promise(()=>{}));h.actor.send({type:'STORE.CHANGED',storeId:null});h.actor.send({type:'ORDER.COMMIT',commands:[{type:'add',productId:'latte'}]});h.actor.send({type:'ORDER.SUBMIT',text:'latte'});h.actor.send({type:'VOICE.START'});assert.equal(h.context().order.items.length,0);assert.equal(h.calls.length,0);assert.equal(h.actor.getSnapshot().hasTag('listening'),false);assert.match(h.context().error,/store/i);h.actor.stop();});
+test('manual additions and demo confirmation work before a store is known',t=>{
+ const h=harness(()=>new Promise(()=>{}),{storeId:null});
+ t.after(()=>h.actor.stop());
+ h.actor.send({type:'ORDER.COMMIT',commands:[{type:'confirm'}]});
+ assert.match(h.context().error,/empty order/);
+ h.actor.send({type:'ORDER.COMMIT',commands:[{type:'add',productId:'latte'},{type:'confirm'}]});
+ assert.equal(h.context().order.items.length,1);
+ assert.equal(h.context().order.confirmed,true);
+ assert.equal(h.context().storeId,null);
+});
+test('typed ordering works before a store is known',async t=>{
+ const h=harness(async input=>response(input),{storeId:null});
+ t.after(()=>h.actor.stop());
+ h.actor.send({type:'ORDER.SUBMIT',text:'latte'});
+ await flush();
+ assert.equal(h.context().order.items.length,1);
+ assert.equal(h.context().storeId,null);
+});
+test('voice ordering works before a store is known',async t=>{
+ const h=harness(async input=>response(input),{storeId:null});
+ t.after(()=>h.actor.stop());
+ h.actor.send({type:'CONVERSATION.START'});
+ assert.ok(h.actor.getSnapshot().hasTag('listening'));
+ h.voice.onTranscript('latte');
+ await flush();
+ assert.equal(h.context().order.items.length,1);
+ assert.equal(h.context().storeId,null);
+});
+test('background store resolution preserves the cart and in-flight clarification reply',async t=>{
+ const work=deferred();
+ const pending={revision:1,question:'What size?',originalText:'latte',answers:[],targetIds:[]};
+ const h=harness(input=>h.calls.length===1?Promise.resolve(response(input,{commands:[],clarification:pending.question,pending})):work.promise,{storeId:null});
+ t.after(()=>h.actor.stop());
+ h.actor.send({type:'ORDER.COMMIT',commands:[{type:'add',productId:'latte'}]});
+ h.actor.send({type:'ORDER.SUBMIT',text:'another latte'});
+ await flush();
+ const before=h.context();
+ assert.ok(before.pending);
+ h.actor.send({type:'ORDER.SUBMIT',text:'grande'});
+ h.actor.send({type:'STORE.RESOLVED',storeId:'store-a'});
+ assert.equal(h.context().storeId,'store-a');
+ assert.equal(h.context().order,before.order);
+ assert.equal(h.context().pending,before.pending);
+ assert.equal(h.calls[1].options.signal.aborted,false);
+ work.resolve(response(h.calls[1].input));
+ await flush();
+ assert.equal(h.context().order.items.length,2);
+});
+test('background store resolution preserves in-flight voice preparation',async t=>{
+ const work=deferred(),h=harness(()=>work.promise,{storeId:null});
+ t.after(()=>h.actor.stop());
+ h.actor.send({type:'CONVERSATION.START'});
+ h.voice.onInterimTranscript('latte');
+ h.fire();
+ h.actor.send({type:'STORE.RESOLVED',storeId:'store-a'});
+ assert.equal(h.context().storeId,'store-a');
+ assert.ok(h.actor.getSnapshot().hasTag('listening'));
+ assert.equal(h.calls[0].options.signal.aborted,false);
+ h.voice.onTranscript('latte');
+ work.resolve(response(h.calls[0].input));
+ await flush();
+ assert.equal(h.calls.length,1);
+ assert.equal(h.context().order.items.length,1);
+});
+test('background store resolution requires a nonempty store ID',t=>{
+ const h=harness(()=>new Promise(()=>{}),{storeId:null});
+ t.after(()=>h.actor.stop());
+ h.actor.send({type:'STORE.RESOLVED',storeId:' '});
+ assert.equal(h.context().storeId,null);
+});
+test('late default resolution preserves the explicitly selected store and its quote',t=>{
+ const h=harness(()=>new Promise(()=>{}),{storeId:null});
+ t.after(()=>h.actor.stop());
+ h.actor.send({type:'STORE.CHANGED',storeId:'selected-store'});
+ const quote={revision:0,storeId:'selected-store',expiresAt:Date.now()+60000,totalCents:777};
+ h.actor.send({type:'PRICE.CHANGED',quote});
+ assert.equal(h.context().closeoutQuote,quote);
+ h.actor.send({type:'STORE.RESOLVED',storeId:'default-store'});
+ assert.equal(h.context().storeId,'selected-store');
+ assert.equal(h.context().closeoutQuote,quote);
+});
 test('store change preserves cart, cancels request and ignores late response',async()=>{const work=deferred(),h=harness(()=>work.promise);h.actor.send({type:'ORDER.COMMIT',commands:[{type:'add',productId:'latte'}]});const order=h.context().order;h.actor.send({type:'ORDER.SUBMIT',text:'another'});h.actor.send({type:'STORE.CHANGED',storeId:'store-b'});assert.equal(h.calls[0].options.signal.aborted,true);assert.equal(h.context().order,order);assert.equal(h.context().pending,null);work.resolve(response(h.calls[0].input));await flush();assert.equal(h.context().order,order);h.actor.stop();});
 test('changing store clears clarification and cancels prepared voice without losing cart',async()=>{const h=harness(async input=>response(input,{commands:[],clarification:'What size?',pending:{revision:0,question:'What size?',originalText:'latte',answers:[],targetIds:[]}}));h.actor.send({type:'ORDER.SUBMIT',text:'latte'});await flush();assert.ok(h.context().pending);h.actor.send({type:'STORE.CHANGED',storeId:'store-b'});assert.equal(h.context().pending,null);h.actor.send({type:'VOICE.START'});h.voice.onInterimTranscript('latte');assert.equal(h.timers.size,1);h.actor.send({type:'STORE.CHANGED',storeId:null});assert.equal(h.timers.size,0);assert.equal(h.context().interim,'');assert.equal(h.context().preview,null);assert.equal(h.actor.getSnapshot().hasTag('listening'),false);h.voice.onTranscript('latte');assert.equal(h.calls.length,1);h.actor.stop();});
 for(const exact of [true,false])test(`two preparation attempts preserve final adoption and HTTP budget (${exact})`,async()=>{

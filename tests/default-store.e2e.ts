@@ -56,8 +56,10 @@ test('failed default lookup lets the visitor retry through store search',async({
   return lookups===1?route.fulfill({status:503,json:{error:'offline'}}):route.fulfill({json:{stores:fixtureStores}});
  });
  await app.open('/');
- await expect(screen.getByRole('alert')).toHaveText('Could not load the default store. Search to choose a store.');
- expect(lookups).toBe(1);
+ await expect(screen.getByRole('heading',{name:'Hello.',exact:true})).toBeVisible();
+ await expect.poll(()=>lookups).toBe(1);
+ await expect(screen.getByRole('heading',{name:'Choose your store'})).toHaveCount(0);
+ await screen.getByRole('button',{name:'Change store'}).click();
  await screen.getByRole('button',{name:'Search stores'}).click();
  await screen.getByRole('radio').first().click();
  await screen.getByRole('button',{name:'Use this store'}).click();

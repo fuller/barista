@@ -22,7 +22,8 @@ export function useOrdering(connection:{ready:boolean;available:boolean;error:st
  const actions=useMemo(()=>({
   setCloseoutQuote(quote:CloseoutQuote|null){actor.send({type:'PRICE.CHANGED',quote});},
   changeStore(storeId:string|null){actor.send({type:'STORE.CHANGED',storeId});},
-  confirmDemoOrder(order:Order,storeId:string){
+  resolveStore(storeId:string){actor.send({type:'STORE.RESOLVED',storeId});},
+  confirmDemoOrder(order:Order,storeId:string|null){
    const snapshot=actor.getSnapshot(),current=snapshot.context;
    if(current.order!==order||current.storeId!==storeId||current.pending||snapshot.hasTag('busy'))return null;
    if(current.order.confirmed)return current.order;

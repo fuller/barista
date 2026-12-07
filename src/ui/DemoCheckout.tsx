@@ -13,7 +13,7 @@ import './demo-checkout.css';
 type Props={
  debug?:boolean;
  order:Order;
- store:Store;
+ store:Store|null;
  quote:Quote;
  priceKey:string;
  expiresAt:number|null;
@@ -47,7 +47,7 @@ export function DemoCheckout({debug=false,order,store,quote,priceKey,expiresAt,m
    <DialogTitle>Review demo checkout</DialogTitle>
    <DialogDescription>No charge. No order will be sent to the café.</DialogDescription>
   </div>
-  <p className="demo-checkout-store"><strong>{store.name}</strong><span>{storeAddress(store)}</span></p>
+  <p className="demo-checkout-store"><strong>{store?.name??'Default café'}</strong><span>{store?storeAddress(store):'Demo prices · local store optional'}</span></p>
   <h3>{count} {count===1?'item':'items'}</h3>
   <ul className="demo-checkout-items">
    {order.items.map(item=><li key={item.id}>

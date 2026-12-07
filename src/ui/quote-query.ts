@@ -47,6 +47,6 @@ export function useLiveQuote(order:Order,available:boolean,store:Store|null,cach
  return {
   quote:(verified??demo) as Quote,verifiedQuote:verified as LiveQuote|null,loading:enabled&&query.isFetching,
   refresh,
-  status:verified?(query.isFetching?'Checking live prices…':`Live prices · ${store?.name}`):!store?'Demo prices · choose a store for live prices':!available||!hasItems?'Demo prices':query.isError?(query.error?.message==='Choose your store again to refresh live prices.'?'Demo prices · '+query.error.message:'Demo prices · live pricing unavailable'):query.isFetching?'Demo prices · live quote pending':'Demo prices',
+  status:verified?(query.isFetching?'Checking live prices…':`Live prices · ${store?.name}`):!store?'Demo prices':!available||!hasItems?'Demo prices':query.isError?(query.error?.message==='Choose your store again to refresh live prices.'?'Demo prices · '+query.error.message:'Demo prices · live pricing unavailable'):query.isFetching?'Demo prices · live quote pending':'Demo prices',
  };
 }

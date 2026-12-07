@@ -13,7 +13,7 @@ export async function searchStores(params:URLSearchParams,signal:AbortSignal):Pr
  return data.stores;
 }
 export function storeAddress(store:Store){const lines=store.address.lines.filter(Boolean);return (lines.length?lines:[[store.address.city,store.address.region,store.address.postalCode].filter(Boolean).join(', ')]).join(' · ');}
-export function StorePicker({onConfirm,onCancel,initialError=''}:{onConfirm:(store:Store)=>void;onCancel?:()=>void;initialError?:string}){
+export function StorePicker({onConfirm,onCancel,cancelLabel='Keep current store',initialError=''}:{onConfirm:(store:Store)=>void;onCancel?:()=>void;cancelLabel?:string;initialError?:string}){
  const [query,setQuery]=useState(defaultStoreZip),[stores,setStores]=useState<Store[]>([]),[selected,setSelected]=useState<string|null>(null),[phase,setPhase]=useState<'idle'|'locating'|'searching'>('idle'),[searched,setSearched]=useState(false),[error,setError]=useState(initialError);
  const controller=useRef<AbortController|null>(null),heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{heading.current?.focus();return()=>controller.current?.abort();},[]);
@@ -74,7 +74,7 @@ export function StorePicker({onConfirm,onCancel,initialError=''}:{onConfirm:(sto
     </fieldset>}
    <div className="store-actions">
     <Button disabled={!choice} onClick={()=>{if(choice)onConfirm(choice);}}>Use this store</Button>
-    {onCancel&&<Button onClick={onCancel}>Keep current store</Button>}
+    {onCancel&&<Button onClick={onCancel}>{cancelLabel}</Button>}
    </div>
   </section>
  );

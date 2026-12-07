@@ -29,6 +29,7 @@ type BaristaNotice={kind:'question'|'price';text:string};
 export type OrderingContext={notice:BaristaNotice|null;conversation:boolean;closeoutArmed:boolean;finishAfterFrame:boolean;closeoutQuote:CloseoutQuote|null;reply:string|null;storeId:string|null;order:Order;change:{before:Order;after:Order;diff:ReturnType<typeof diffOrder>}|null;pending:PendingClarification|null;messages:{role:'assistant'|'user';text:string}[];error:string;metrics:DecisionMetrics|null;interim:string;preview:Preview;voiceSupported:boolean;replies:boolean;localTiming:LocalTurnTiming|null;pendingFrame:{id:string;revision:number}|null;connection:{ready:boolean;available:boolean;error:string};voiceRevision:number|null;submission:Submission|null;input:OrderingInput;timing:Timing;runtime:Runtime};
 export type OrderingEvent=
  |{type:'STORE.CHANGED';storeId:string|null}
+ |{type:'STORE.RESOLVED';storeId:string}
  |{type:'CONNECTION.CHANGED';ready:boolean;available:boolean;error:string}
  |{type:'ORDER.SUBMIT';text:string}|{type:'VOICE.FINAL';text:string}
  |{type:'CONVERSATION.START'}|{type:'CONVERSATION.END'}|{type:'REPLY.ENDED'}|{type:'REPLY.ERROR'}|{type:'VOICE.START'}|{type:'VOICE.FINISH'}|{type:'VOICE.INTERIM';text:string}
@@ -39,9 +40,9 @@ export type OrderingEvent=
  |{type:'REQUEST.CANCEL';message?:string}|{type:'CLARIFICATION.CANCEL'}
  |{type:'REPLIES.CHANGED';enabled:boolean}|{type:'ERROR.CHANGED';message:string}
  |{type:'UI.LAYOUT_COMMITTED';turnId:string;revision:number}|{type:'UI.FRAME_PAINTED';turnId:string;revision:number};
-const canListen=(context:OrderingContext)=>Boolean(context.storeId)&&context.connection.ready&&context.connection.available&&context.voiceSupported;
+const canListen=(context:OrderingContext)=>context.connection.ready&&context.connection.available&&context.voiceSupported;
 const errorText=(error:unknown,fallback='Could not reach the order service.')=>error instanceof Error?error.message:fallback;
-function preflight(context:OrderingContext,text:string){if(!text.trim())return '';if(!context.storeId)return 'Choose a store before ordering.';if(!context.connection.ready)return 'Connecting to live ordering…';if(!context.connection.available)return context.connection.error||'Live ordering is unavailable. Configure the server API key, then retry connection.';if(text.trim().length>600)return 'Keep your order to 600 characters or fewer.';return '';}
+function preflight(context:OrderingContext,text:string){if(!text.trim())return '';if(!context.connection.ready)return 'Connecting to live ordering…';if(!context.connection.available)return context.connection.error||'Live ordering is unavailable. Configure the server API key, then retry connection.';if(text.trim().length>600)return 'Keep your order to 600 characters or fewer.';return '';}
 function clearResources(context:OrderingContext,preserveTiming=false){const r=context.runtime;r.preparation?.cancel();r.traces.clear();r.voice?.stop();r.output?.stop();context.submission?.controller.abort();if(!preserveTiming)context.timing.cancel();}
 function acceptOrder(context:OrderingContext,next:Order){return {order:next,change:{before:context.order,after:next,diff:diffOrder(context.order,next)}};}
 const cleared={conversation:false,closeoutArmed:false,finishAfterFrame:false,reply:null,interim:'',preview:null,voiceRevision:null,pendingFrame:null,localTiming:null,submission:null};
@@ -129,15 +130,11 @@ export const orderingMachine=setup({
   prepareCommit:enqueueActions(({context,event,enqueue})=>{
    if(event.type!=='ORDER.COMMIT')return;
    try{
-    if(!context.storeId&&event.commands.some(command=>['add','add-menu','duplicate','confirm'].includes(command.type))){
-     enqueue.assign({error:'Choose a store before ordering.'});
-     return;
-    }
     const next=applyCommands(context.order,event.commands) as Order;
     preparedCommits.set(context.runtime,next);
     enqueue.raise({type:'ORDER.COMMIT.APPLIED',next});
    }catch(error){
-    enqueue.assign({error:context.storeId?errorText(error,'Could not update the order.'):'Choose a store before ordering.'});
+    enqueue.assign({error:errorText(error,'Could not update the order.')});
    }
   }),
   commit:assign(({context,event})=>{
@@ -169,6 +166,10 @@ export const orderingMachine=setup({
  invoke:{id:'resources',src:'resources',input:({context})=>({context})},
  on:{
   'STORE.CHANGED':{target:'.idle',actions:['clear',assign(({event})=>({storeId:event.storeId,notice:null,closeoutQuote:null,pending:null,error:'',metrics:null}))]},
+  'STORE.RESOLVED':{
+   guard:({context,event})=>context.storeId===null&&typeof event.storeId==='string'&&Boolean(event.storeId.trim()),
+   actions:assign(({event})=>({storeId:event.storeId,closeoutQuote:null})),
+  },
   'PRICE.CHANGED':{actions:assign(({context,event})=>{
    const closeoutQuote=event.quote?.revision===context.order.revision&&event.quote.storeId===context.storeId?event.quote:null;
    const notice=context.notice?.kind==='price'?{kind:'price' as const,text:closeoutMessage(context,closeoutQuote)}:context.notice;
