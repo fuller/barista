@@ -10,7 +10,6 @@ import {VoicePreview} from './VoicePreview';
 import {MenuView} from './MenuView';
 import {OrderPanel} from './OrderPanel';
 import {DemoCheckout} from './DemoCheckout';
-import {CafeScene} from './CafeScene';
 import {useLiveQuote} from './quote-query';
 import {expiryTime,pricingAvailable} from './quote-cache.mjs';
 import {useOrdering} from './use-ordering';
@@ -133,7 +132,6 @@ export default function App(){
    <div className="counter-location"><span>{store?store.name:'Default café'}<span className="location-detail"> · {store?[store.address.city,store.address.region].filter(Boolean).join(', '):'Demo prices'}</span></span><Button type="button" onClick={changeStore}>Change store</Button></div>
    {storeError&&<p className="pricing-note" role="status">{storeError}</p>}
    <div className="counter-layout"><section className="counter-conversation" aria-label="Order conversation">
-    <CafeScene state={speaking?'speaking':busy?'preparing':listening?'listening':hasItems?'ready':'idle'}/>
     <div className="counter-greeting"><p className="eyebrow">MAKE YOURSELF AT HOME</p><h1 data-populated={hasItems||conversation||busy||Boolean(pending)||undefined}>{greeting}</h1><p className="greeting-line">{greetingLine}</p></div>
     {debug?<div className="counter-reply" role="log" aria-label="Order messages" aria-live="polite" aria-relevant="additions text">{lastRequest&&<p className="last-request"><span className="sr-only">You said: </span>“{lastRequest}”</p>}{messages.length>1&&lastAnswer&&<p className="barista-answer">{lastAnswer}</p>}</div>:<div className="counter-reply" role="status" aria-label="Barista message">{notice&&!(notice.kind==='question'&&pending)&&<p className="barista-answer">{notice.text}</p>}{!notice&&change&&<span key={change.after.revision} className="sr-only">Order updated.</span>}</div>}
     <div className="counter-voice"><Button type="button" className="talk-button" data-listening={listening||undefined} data-active={conversation||undefined} aria-label={conversation?'End conversation':'Talk to barista'} aria-pressed={conversation} disabled={!conversation&&(!voiceSupported||!liveReady||busy)} onClick={()=>conversation?endConversation():startConversation()}><span className="talk-icon"><Icon kind="mic"/></span><span>{conversation?'End conversation':'Talk to barista'}</span>{conversation&&<span className="conversation-dot" aria-hidden="true"/>}</Button><p className="voice-state" role="status">{voiceState}</p></div>

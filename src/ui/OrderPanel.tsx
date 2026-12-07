@@ -66,7 +66,6 @@ export const OrderPanel=memo(function OrderPanel({debug=false,storeLabel,menuDir
   const animations:Animation[]=[];
   if(keyboardInput.current||window.matchMedia('(prefers-reduced-motion: reduce)').matches){setRemoved([]);return;}
   const animate=(node:Element|null)=>{if(node&&node.getClientRects().length>0)animations.push(node.animate([{opacity:.55,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:180,easing:'cubic-bezier(0.23, 1, 0.32, 1)'}));};
-  for(const id of change.diff.added)animate(root.querySelector('[data-item-id="'+id+'"]'));
   for(const item of change.diff.updated){const card=root.querySelector('[data-item-id="'+item.id+'"]');for(const key of [...item.fields,...item.ingredients])card?.querySelectorAll('[data-change-key="'+key+'"]').forEach(animate);}
   setRemoved([...change.before.items,...(change.before.menuItems??[])].filter(item=>change.diff.removed.includes(item.id)));
   const timer=setTimeout(()=>setRemoved([]),180);return()=>{clearTimeout(timer);animations.forEach(animation=>animation.cancel());};

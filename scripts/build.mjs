@@ -7,31 +7,22 @@ await rm('dist', {recursive: true, force: true});
 await mkdir('dist/client/assets', {recursive: true});
 await mkdir('dist/server', {recursive: true});
 
-const {outputFiles} = await build({
-  entryPoints: ['src/ui/main.tsx'],
-  bundle: true,
-  format: 'esm',
-  target: 'es2022',
-  outfile: 'dist/client/assets/app.js',
-  write: false,
-  minify: true,
-  define: {'process.env.NODE_ENV': '"production"'},
-});
-
-const types = {
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-};
 const assets = {};
-const urls = {};
-for (const file of outputFiles) {
-  const extension = extname(file.path);
-  const fingerprint = createHash('sha256').update(file.contents).digest('hex').slice(0, 16);
-  const url = `/assets/${basename(file.path, extension)}-${fingerprint}${extension}`;
-  urls[extension] = url;
-  assets[url] = {body: file.text, type: types[extension]};
-  await writeFile(`dist/client${url}`, file.contents);
+async function addAsset(name,contents,type,binary=false){
+ const bytes=Buffer.from(contents);
+ const hash=createHash('sha256').update(bytes).digest('hex').slice(0,16);
+ const extension=extname(name),url=`/assets/${basename(name,extension)}-${hash}${extension}`;
+ assets[url]={body:binary?bytes.toString('base64'):bytes.toString('utf8'),type,...(binary?{encoding:'base64'}:{})};
+ await writeFile(`dist/client${url}`,bytes);
+ return url;
 }
+const hot=await addAsset('cup-hot.glb',await readFile('public/assets/drinks/cup-hot.glb'),'model/gltf-binary',true);
+const iced=await addAsset('cup-iced.glb',await readFile('public/assets/drinks/cup-iced.glb'),'model/gltf-binary',true);
+const scene=await build({entryPoints:['src/ui/drink-scene.ts'],bundle:true,format:'esm',target:'es2022',outfile:'drink-scene.js',write:false,minify:true,define:{__DRINK_HOT_URL__:JSON.stringify(hot),__DRINK_ICED_URL__:JSON.stringify(iced)}});
+const sceneUrl=await addAsset('drink-scene.js',scene.outputFiles[0].contents,'text/javascript; charset=utf-8');
+const {outputFiles}=await build({entryPoints:['src/ui/main.tsx'],bundle:true,format:'esm',target:'es2022',outfile:'dist/client/assets/app.js',write:false,minify:true,external:['/assets/*'],define:{'process.env.NODE_ENV':'"production"',__DRINK_SCENE_URL__:JSON.stringify(sceneUrl)}});
+const types={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'},urls={};
+for(const file of outputFiles){const extension=extname(file.path);urls[extension]=await addAsset(basename(file.path),file.contents,types[extension]);}
 
 const template = await readFile('index.html', 'utf8');
 const html = template
@@ -54,7 +45,8 @@ export default {
       return new Response('Method not allowed', {status: 405});
     }
     const asset = assets[path];
-    return new Response(request.method === 'HEAD' ? null : asset.body, {
+    const body=asset.encoding==='base64'?Uint8Array.from(atob(asset.body),char=>char.charCodeAt(0)):asset.body;
+    return new Response(request.method === 'HEAD' ? null : body, {
       headers: {
         'Content-Type': asset.type,
         'Cache-Control': path === '/' ? 'no-cache' : 'public, max-age=31536000, immutable',

@@ -8,6 +8,7 @@ type VoiceWindow = Window & {matrixSay?:(text:string)=>void;matrixDrink?:Element
 const cartVisual = 'aside[aria-label="Your order"] .drink-visual';
 
 async function installVoice(browser:Browser, commands:(turn:Turn)=>Command[]) {
+  await browser.route('**/assets/drink-scene-*.js',route=>route.fulfill({status:503,body:'Three.js unavailable'}));
   await installStoreFixture(browser);
   await browser.addInitScript(()=>{
     const w=window as VoiceWindow;

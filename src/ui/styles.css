@@ -45,7 +45,7 @@ header { height: 96px; display: flex; align-items: center; justify-content: spac
 .counter-location { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 0 24px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; line-height: 1.6; }
 .counter-location button, .counter-alternatives button, .counter-details button, .menu-sheet-top button, .live-connection button { background: transparent; border: 0; padding: 10px 0; min-height: 44px; text-underline-offset: 4px; }
 .counter-location button { text-decoration: underline; flex-shrink: 0; }
-.counter-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(340px,420px); gap: 72px; padding: 56px 0 36px; align-items: start; }
+.counter-layout { display: grid; grid-template-columns: minmax(270px,.75fr) minmax(380px,1.25fr); gap: 48px; padding: 56px 0 36px; align-items: start; }
 .counter-conversation { min-width: 0; text-align: center; padding: 24px 0; }
 .counter-greeting .eyebrow { color: var(--muted); margin: 0 0 24px; }
 h1 { font-size: clamp(56px,6vw,80px); line-height: 1; letter-spacing: -4px; font-weight: 500; margin: 0; }
@@ -218,7 +218,7 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 28px
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 [hidden] { display: none !important; }
 @media (hover:hover) and (pointer:fine) { .talk-button:not(:disabled):hover, .confirm:not(:disabled):hover, .product-bottom button:not(:disabled):hover { background: #285a42; color: var(--surface); } .item-actions button:hover, .order-actions button:hover, summary:hover { text-decoration: underline; text-underline-offset: 4px; } }
-@media (max-width:960px) { .page { padding: 0 28px; } .counter-layout { gap: 36px; grid-template-columns: minmax(0,1fr) minmax(310px,380px); } .greeting-line { font-size: 21px; } .product-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width:960px) { .page { padding: 0 28px; } .counter-layout { gap: 36px; grid-template-columns: minmax(250px,.8fr) minmax(340px,1.2fr); } .greeting-line { font-size: 21px; } .product-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width:720px) { .page { padding: 0 max(20px,env(safe-area-inset-left)) 0 max(20px,env(safe-area-inset-right)); } header { height: 80px; } .brand { font-size: 28px; } .simulation { font-size: 10px; } .counter-location { font-size: 11px; gap: 10px; padding-bottom: 14px; } .location-detail { display: none; } .counter-layout { display: flex; flex-direction: column; gap: 24px; padding: 28px 0; } .counter-conversation, .counter-order { width: 100%; } .counter-conversation { padding: 12px 0 0; } .counter-greeting .eyebrow { font-size: 10px; margin-bottom: 18px; } h1 { font-size: 62px; letter-spacing: -3px; } .greeting-line { font-size: 20px; max-width: 250px; margin-top: 14px; } .counter-voice { margin-top: 26px; } .talk-button { min-height: 70px; font-size: 16px; } .counter-reply { margin-top: 20px; } .counter-reply:empty { margin-top: 0; } .counter-details { margin-top: 18px; } .counter-order { position: static; } .counter-order .empty { min-height: 160px; padding: 26px 18px; } .counter-order .panel-top { min-height: 48px; } .custom-fields input, .custom-fields select, .custom-fields textarea { font-size: 16px; min-height: 44px; } .item-actions button, .order-actions button, summary { min-height: 44px; } .menu-heading { flex-direction: column; align-items: start; gap: 16px; } .menu-search { width: 100%; max-width: 100%; } .menu-heading h2 { font-size: 26px; } .menu-path-filter { width: 100%; } .menu-path-filter select { flex: 1; width: 0; } .product-info { padding: 12px; } .product-info h3 { font-size: 17px; } .product-description { font-size: 11px; } .product-bottom { flex-wrap: wrap; } .product-bottom button { min-width: 72px; padding: 9px 10px; } footer { font-size: 10px; flex-wrap: wrap; padding-bottom: max(28px,env(safe-area-inset-bottom)); } }
 @media (max-width:350px) { .product-grid { grid-template-columns: 1fr; } .simulation { max-width: 110px; text-align: right; } }
 @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } button:not(:disabled):active { transform: none !important; } }
@@ -278,7 +278,6 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 28px
  .shortcut-count { display: inline-grid; place-items: center; min-width: 24px; height: 24px; margin-inline-start: 6px; border-radius: 50%; background: #ffffff20; }
  .mobile-order-shortcut strong { text-align: right; font-variant-numeric: tabular-nums; }
  .mobile-order-shortcut small { display: block; font-size: 11px; font-weight: 400; margin-top: 2px; }
- .counter-conversation .cafe-scene { max-width: 340px; margin-inline: auto; }
 }
 
 .drink-overview .drink-visual { width: 100%; }
@@ -293,3 +292,15 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 28px
 .store-picker .store-card [data-slot="radio-indicator"] { width: 8px; height: 8px; border-radius: 50%; background: #163f32; }
 .store-card:has([data-slot="radio"][data-checked]) { border: 2px solid #173e32; padding: 17px; background: #f0f6f1; }
 .store-card:has(:focus-visible) { outline: 3px solid #a66b28; outline-offset: 4px; }
+
+.counter-order .items { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr)); gap: 0 20px; align-items: start; }
+.counter-order .illustration-note { grid-column: 1 / -1; }
+.counter-order .drink { min-width: 0; animation: drink-arrive 320ms var(--ease-out) both; }
+.counter-order .drink-overview { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.counter-order .drink-overview .drink-visual { width: min(100%,190px); }
+.counter-order .drink-overview-copy { width: 100%; }
+.counter-order .drink-heading { align-items: center; justify-content: center; flex-wrap: wrap; }
+.counter-order .drink-summary { text-align: center; }
+@keyframes drink-arrive { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+[data-input-modality=keyboard] .counter-order .drink { animation: none; }
+@media(prefers-reduced-motion:reduce) { .counter-order .drink { animation: none; } }

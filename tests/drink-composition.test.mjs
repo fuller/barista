@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { drinkComposition } from '../src/ui/drink-composition.mjs';
+
+function menu(name, form = 'Hot', overrides = {}, product = {}) {
+  return drinkComposition({ identity: `123:${form}`, name, size: 'grande', instructions: [], ...overrides }, product);
+}
+
+const amount = (visual, kind) => visual.layers.find(layer => layer.kind === kind)?.volumeMl ?? 0;
+const kinds = visual => visual.layers.map(layer => layer.kind);
+
+test('menu size determines cup volume and sourced default shot count', () => {
+  const hot = menu('Caffè Latte', 'Hot', { size: 'Venti' });
+  const iced = menu('Iced Caffè Latte', 'Iced', { size: 'Venti' });
+  assert.equal(hot.capacityOz, 20);
+  assert.equal(iced.capacityOz, 24);
+  assert.equal(iced.capacityMl, 24 * 29.5735295625);
+  assert.equal(hot.shots, 2);
+  assert.equal(iced.shots, 3);
+  assert.equal(menu('Iced Flat White', 'Iced', { size: 'Venti' }).shots, 4);
+  assert.equal(menu('Caffè Latte', 'Hot', { size: 'Tall' }).shots, 1);
+  assert.equal(menu('Cold Brew', 'Iced', { size: 'Trenta' }).capacityOz, 30);
+});
+
+test('cappuccino has a thicker foam cap and less milk than a latte', () => {
+  const latte = menu('Caffè Latte');
+  const cappuccino = menu('Cappuccino');
+  assert.deepEqual(kinds(latte), ['espresso', 'milk', 'foam']);
+  assert.deepEqual(kinds(cappuccino), ['espresso', 'milk', 'foam']);
+  assert.ok(amount(cappuccino, 'foam') > 2 * amount(latte, 'foam'));
+  assert.ok(amount(cappuccino, 'milk') < amount(latte, 'milk'));
+});
+
+test('half milk and no foam reduce fill independently', () => {
+  const baseline = menu('Caffè Latte');
+  const half = menu('Caffè Latte', 'Hot', { instructions: ['half milk'] });
+  const noFoam = menu('Caffè Latte', 'Hot', { instructions: ['no foam'] });
+  assert.equal(amount(half, 'milk'), amount(baseline, 'milk') * .5);
+  assert.equal(amount(half, 'espresso'), amount(baseline, 'espresso'));
+  assert.ok(half.fillFraction < baseline.fillFraction);
+  assert.equal(amount(noFoam, 'foam'), 0);
+  assert.equal(amount(noFoam, 'milk'), amount(baseline, 'milk'));
+});
+
+test('plain Cold Brew contains coffee and ice, Nitro skips ice, and cold foam is explicit', () => {
+  const plain = menu('Cold Brew', 'Iced');
+  assert.deepEqual(kinds(plain), ['coffee']);
+  assert.ok(plain.iceVolumeMl > 0);
+  assert.equal(menu('Nitro Cold Brew', 'Iced', { instructions: ['extra ice'] }).iceVolumeMl, 0);
+  assert.deepEqual(kinds(menu('Cold Brew with Vanilla Cold Foam', 'Iced')), ['coffee', 'coldFoam']);
+  assert.deepEqual(kinds(menu('Cold Brew', 'Iced', { instructions: ['add extra cold foam'] })), ['coffee', 'coldFoam']);
+  assert.deepEqual(kinds(menu('Cold Brew with Vanilla Cold Foam', 'Iced', { instructions: ['no cold foam'] })), ['coffee']);
+});
+
+test('preserves food and packaged fallbacks and omits synthetic espresso', () => {
+  assert.equal(menu('Coffee Cake', 'Single', {}, { productType: 'Food' }).supported, false);
+  assert.equal(menu('Espresso Roast', 'Whole-Bean', {}, { productType: 'Coffee' }).supported, false);
+  assert.equal(menu('Bottled Milk', 'Packaged', {}, { productType: 'Beverage' }).supported, false);
+  assert.deepEqual(kinds(menu('Dark Roast')), ['coffee']);
+  assert.deepEqual(kinds(menu('Iced Black Tea', 'Iced')), ['tea']);
+  assert.deepEqual(kinds(menu('Iced London Fog Latte', 'Iced')), ['tea', 'milk']);
+});
+
+test('structured values win, and the cup override leaves the ordered portion intact', () => {
+  const drink = {
+    productId: 'latte', temperature: 'iced', size: 'grande', cupSize: 'venti',
+    shots: 0, milk: 'none', milkFoam: 'extra', ice: 'none',
+    coldFoam: { id: 'vanilla', amount: 'light' },
+    instructions: ['extra shots, extra milk, extra ice'],
+  };
+  const visual = drinkComposition(drink);
+  assert.deepEqual(kinds(visual), ['coldFoam']);
+  assert.equal(visual.capacityOz, 24);
+  assert.equal(visual.iceVolumeMl, 0);
+  assert.equal(amount(visual, 'coldFoam'), amount(drinkComposition({ ...drink, cupSize: 'standard' }), 'coldFoam'));
+});
+
+test('corrections replace requests and extra shots stay bounded', () => {
+  const base = menu('Caffè Latte');
+  const corrected = menu('Caffè Latte', 'Hot', { instructions: ['extra shot', 'no foam', 'half milk', 'no extra shot', 'regular foam', 'normal milk'] });
+  assert.deepEqual(corrected, base);
+  assert.ok(amount(menu('Caffè Latte', 'Hot', { instructions: ['extra shot'] }), 'espresso') > amount(base, 'espresso'));
+  const excessive = menu('Caffè Latte', 'Hot', { size: 'Short', instructions: ['999999 extra shots', 'extra foam', 'extra milk'] });
+  assert.ok(excessive.fillFraction <= 1);
+  assert.ok(excessive.shots < 999999);
+});
+
+test('modifier and size combinations fit their cup with finite, unique layers', () => {
+  for (const name of ['Caffè Latte', 'Cappuccino', 'Cold Brew', 'Iced Chai Latte', 'Caffè Americano', 'Nitro Cold Brew']) {
+    for (const size of ['short', 'tall', 'grande', 'venti', 'trenta']) {
+      for (const modifier of ['no', 'light', 'regular', 'extra']) {
+        const visual = menu(name, name === 'Cappuccino' || size === 'short' ? 'Hot' : 'Iced', {
+          size, instructions: [`${modifier} ice, ${modifier} milk, ${modifier} foam, ${modifier} cold foam, 100 shots`],
+        });
+        assert.equal(new Set(kinds(visual)).size, visual.layers.length);
+        for (const layer of visual.layers) {
+          assert.ok(Number.isFinite(layer.volumeMl) && layer.volumeMl > 0);
+        }
+        const total = visual.iceVolumeMl + visual.layers.reduce((sum, layer) => sum + layer.volumeMl, 0);
+        assert.ok(total <= visual.capacityMl + 1e-10);
+        assert.ok(Math.abs(total / visual.capacityMl - visual.fillFraction) < 1e-10);
+      }
+    }
+  }
+});
+
+test('explicit milk requests add milk to cold brew and respect corrections', () => {
+  const coldBrew = instructions => menu('Cold Brew', 'Iced', { instructions });
+  for (const request of ['with oat milk', 'Cold Brew with almondmilk', 'add soy milk', 'with milk', 'regular coconut milk']) {
+    assert.deepEqual(kinds(coldBrew([request])), ['coffee', 'milk'], request);
+  }
+  for (const request of ['don’t add oat milk', 'no oat milk', 'notes: oat milk', '"with oat milk"', 'if I say with oat milk', 'oat milk is nice']) {
+    assert.deepEqual(kinds(coldBrew([request])), ['coffee'], request);
+  }
+  assert.deepEqual(kinds(coldBrew(['with oat milk', 'no milk'])), ['coffee']);
+  assert.equal(amount(coldBrew(['with oat milk', 'light oat milk']), 'milk'), amount(coldBrew(['with oat milk']), 'milk') * .5);
+  const latte = instructions => menu('Caffè Latte', 'Hot', { instructions });
+  assert.equal(amount(latte(['with oat milk']), 'milk'), amount(latte([]), 'milk'));
+  assert.equal(amount(latte(['half as much milk']), 'milk'), amount(latte([]), 'milk') * .5);
+  assert.deepEqual(latte(['milk foam']), latte([]));
+});
+
+test('incidental cold foam language in descriptions cannot add an ingredient', () => {
+  assert.deepEqual(kinds(menu('Cold Brew', 'Iced', {}, { description: 'Served without cold foam.' })), ['coffee']);
+  assert.deepEqual(kinds(menu('Cold Brew', 'Iced', {}, { description: 'Try it with cold foam for an extra treat.' })), ['coffee']);
+});
+
+test('sweet cream cold brew has a cream layer and cold foam variants have only a foam cap', () => {
+  const sweetCream = menu('Vanilla Sweet Cream Cold Brew', 'Iced', { instructions: ['Vanilla Sweet Cream Cold Brew'] });
+  assert.deepEqual(kinds(sweetCream), ['coffee', 'milk']);
+  assert.equal(sweetCream.layers.at(-1).label, 'Sweet cream');
+  assert.ok(amount(sweetCream, 'milk') < amount(sweetCream, 'coffee') * .25);
+  assert.deepEqual(kinds(menu('Vanilla Sweet Cream Cold Brew', 'Iced', { instructions: ['no milk'] })), ['coffee']);
+  assert.deepEqual(kinds(menu('Cold Brew with Nondairy Vanilla Sweet Cream Cold Foam', 'Iced')), ['coffee', 'coldFoam']);
+  assert.deepEqual(kinds(menu('Cold Brew', 'Iced')), ['coffee']);
+});
+
+test('halve milk wording preserves ownership, corrections and negation',()=>{
+ const latte=instructions=>menu('Caffè Latte','Hot',{instructions});
+ const baseline=amount(latte([]),'milk');
+ for(const text of ['halve the milk','halve the oat milk','one latte, halve the milk'])assert.equal(amount(latte([text]),'milk'),baseline*.5);
+ for(const text of ["don't halve the milk",'if I say halve the milk','"halve the milk"'])assert.equal(amount(latte([text]),'milk'),baseline);
+});

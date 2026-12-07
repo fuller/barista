@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {mkdtemp, readFile, rm, symlink} from 'node:fs/promises';
+import {mkdtemp, readFile, readdir, rm, symlink} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
@@ -11,7 +11,7 @@ test('the Worker serves content-fingerprinted browser assets with immutable cach
   const root = fileURLToPath(new URL('../', import.meta.url));
   const cwd = await mkdtemp(join(tmpdir(), 'barista-assets-'));
   t.after(() => rm(cwd, {recursive: true, force: true}));
-  for (const name of ['index.html', 'node_modules', 'package.json', 'src']) {
+  for (const name of ['index.html', 'node_modules', 'package.json', 'src', 'public']) {
     await symlink(join(root, name), join(cwd, name));
   }
   execFileSync(process.execPath, [join(root, 'scripts/build.mjs')], {cwd});
@@ -21,6 +21,24 @@ test('the Worker serves content-fingerprinted browser assets with immutable cach
   assert.equal(page.status, 200);
   assert.equal(page.headers.get('cache-control'), 'no-cache');
   const html = await page.text();
+  const files=await readdir(join(cwd,'dist/client/assets'));
+  const scene=files.find(name=>/^drink-scene-[a-f0-9]{16}\.js$/.test(name));
+  assert.ok(scene);
+  assert.equal(html.includes(scene),false);
+  const sceneResponse=await request('/assets/'+scene);
+  assert.equal(sceneResponse.headers.get('cache-control'),'public, max-age=31536000, immutable');
+  const sceneBody=await sceneResponse.text();
+  const models=files.filter(name=>name.endsWith('.glb'));
+  assert.equal(models.length,2);
+  for(const name of models){
+    assert.ok(sceneBody.includes('/assets/'+name));
+    const response=await request('/assets/'+name);
+    assert.equal(response.headers.get('content-type'),'model/gltf-binary');
+    const bytes=Buffer.from(await response.arrayBuffer());
+    assert.equal(bytes.subarray(0,4).toString(),'glTF');
+    assert.deepEqual(bytes,await readFile(join(cwd,'dist/client/assets',name)));
+    assert.equal((await request('/assets/'+name,'HEAD')).headers.get('cache-control'),'public, max-age=31536000, immutable');
+  }
 
   for (const [pattern, type] of [
     [/src="(\/assets\/app-([a-f0-9]{16})\.js)"/, 'text/javascript; charset=utf-8'],

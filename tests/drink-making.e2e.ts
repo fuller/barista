@@ -2,6 +2,7 @@ import {expect,test} from 'e2e';
 import {chooseStore,installStoreFixture} from './store-fixture';
 
 test('voice corrections animate only the committed drink ingredients',async({app,screen,browser})=>{
+ await browser.route('**/assets/drink-scene-*.js',route=>route.fulfill({status:503,body:'Three.js unavailable'}));
  await installStoreFixture(browser);
  await browser.addInitScript(()=>{
   const w=window as unknown as {makeDrinkSay?:(text:string,final?:boolean)=>void;SpeechRecognition:unknown};
@@ -19,6 +20,7 @@ test('voice corrections animate only the committed drink ingredients',async({app
  const say=async(text:string)=>{await browser.evaluate(text=>{(window as unknown as {makeDrinkSay:(text:string)=>void}).makeDrinkSay(text);return null;},text);await expect.poll(()=>browser.evaluate(()=>document.querySelector('.talk-button')?.hasAttribute('data-listening'))).toBe(true);};
  const layers=()=>browser.evaluate(()=>Object.fromEntries([...document.querySelectorAll('aside [data-layer-height]')].map(n=>[n.getAttribute('data-layer'),Number(n.getAttribute('data-layer-height'))])));
  await screen.getByRole('button',{name:'Talk to barista',exact:true}).click();await say('one latte');
+ expect(await browser.evaluate(()=>document.querySelector('aside .drink-visual')?.getAttribute('data-renderer'))).toBe('svg');
  const baseline=await layers();expect(baseline.espresso).toBeGreaterThan(0);expect(baseline.milk).toBeGreaterThan(0);
  expect(await browser.evaluate(()=>document.querySelectorAll('.drink-visual-fluid').length)).toBeGreaterThan(0);
  expect(await browser.evaluate(()=>document.querySelector('.drink-visual-fluid')&&getComputedStyle(document.querySelector('.drink-visual-fluid')!).animationName)).toBe('drink-fill');
