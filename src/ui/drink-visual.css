@@ -61,4 +61,7 @@
 @keyframes steam-drift { from { opacity: 0; transform: translateY(5px); } 40% { opacity: .6; } to { opacity: .45; transform: translateY(-2px); } }
 @media(prefers-reduced-motion: reduce) { .drink-steam { animation: none; } }
 
-.drink-ingredient-accent { animation: drink-surface 240ms ease-out backwards; }
+.drink-ingredient-accent {
+  animation: drink-surface 240ms ease-out backwards;
+  transition: stroke-width 240ms ease-out;
+}

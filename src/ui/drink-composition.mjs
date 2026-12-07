@@ -104,7 +104,9 @@ export function drinkComposition(item, product) {
   const size = normalizeSize(structured && item.cupSize && item.cupSize !== 'standard' ? item.cupSize : drinkSize);
   const sizeLabel = sizeLabels[size] ?? (size.charAt(0).toUpperCase() + size.slice(1));
   const supported = genericDrink || !['food', 'packaged-coffee', 'packaged-beverage', 'beverage'].includes(family);
-  const capacityOz = supported ? volumeFor(size, iced || blended, family) : 0;
+  const sourceOunces = !Object.hasOwn(cupOunces, drinkSize) && !Object.hasOwn(espressoSizes, drinkSize)
+    ? source?.containerOz ?? source?.servingOz : undefined;
+  const capacityOz = supported ? sourceOunces ?? volumeFor(size, iced || blended, family) : 0;
   const capacityMl = capacityOz * mlPerOz;
   const layers = [];
   const result = { supported, family, iced, size, sizeLabel, capacityOz, capacityMl, layers,
@@ -135,7 +137,7 @@ export function drinkComposition(item, product) {
   const nitro = /\bnitro\b/.test(name);
   const defaultIce = iced && !blended && !nitro ? explicit('ice')?.amount ?? legacyRecipe?.ice ?? 'regular' : 'none';
   const ice = defaultIce === 'none' ? 'none' : (structured ? item.ice : requests.ice) ?? defaultIce;
-  const servingMl = volumeFor(drinkSize, iced || blended, family) * mlPerOz;
+  const servingMl = (sourceOunces ?? volumeFor(drinkSize, iced || blended, family)) * mlPerOz;
   const ordinaryFill = servingMl * .92;
   const maxFill = capacityMl * .98;
   const baseIceVolume = defaultIce === 'none' ? 0 : servingMl * (family === 'espresso' ? .48 : .26);

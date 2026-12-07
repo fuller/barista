@@ -1,6 +1,9 @@
 import {test,expect} from 'e2e';
 import {installStoreFixture} from './store-fixture';
 
+type AccentSample = {sameElement:boolean;before:number;middle:number;end:number};
+type AccentWindow = Window & {accentSample?:AccentSample};
+
 test('saved seasonal defaults render offline and charge only extras on the correct drink',async({app,screen,browser})=>{
  await installStoreFixture(browser);
  await browser.addInitScript(()=>{
@@ -32,12 +35,39 @@ test('saved seasonal defaults render offline and charge only extras on the corre
   {text:'restore sugar cookie cold foam to default on the matcha',prices:['$6.95','$6.95'],pumps:4,foam:true},
  ];
  for(const step of steps){
+  if(step.pumps===5)await browser.evaluate(()=>{
+   const selector='aside [data-ingredient="syrups:peppermint"]';
+   const accent=document.querySelector(selector)!;
+   const width=()=>Number.parseFloat(getComputedStyle(accent).strokeWidth);
+   const before=width();
+   const observer=new MutationObserver(()=>{
+    observer.disconnect();
+    width();
+    const transition=accent.getAnimations().find(animation=>(animation as CSSTransition).transitionProperty==='stroke-width');
+    const duration=Number(transition?.effect?.getComputedTiming().activeDuration);
+    if(transition){
+     transition.pause();
+     transition.currentTime=duration/2;
+    }
+    const middle=width();
+    transition?.finish();
+    (window as AccentWindow).accentSample={sameElement:document.querySelector(selector)===accent,before,middle,end:width()};
+   });
+   observer.observe(accent,{attributes:true,attributeFilter:['stroke-width']});
+   return null;
+  });
   await browser.evaluate(text=>{(window as unknown as {saySaved:(text:string)=>void}).saySaved(text);return null;},step.text);
   await expect.poll(()=>browser.evaluate(()=>Boolean(document.querySelector('.talk-button[data-listening]')))).toBe(true);
   const rows=await browser.evaluate(()=>Array.from(document.querySelectorAll('aside [data-item-id]'),node=>({text:node.textContent??'',key:node.querySelector('.drink-visual')?.getAttribute('data-visual-key')??'',legend:node.querySelector('.drink-visual-key')?.textContent??'',foam:!!node.querySelector('[data-layer="coldFoam"][data-layer-active="true"]')})));
   expect(rows).toHaveLength(2);rows.forEach((row,index)=>expect(row.text).toContain(step.prices[index]));
   expect(rows[0].key).toContain('syrups:peppermint:'+step.pumps);expect(rows[0].legend).toMatch(/chocolate curls/i);
   expect(rows[1].legend).toMatch(/red & green sprinkle/i);expect(rows[1].foam).toBe(step.foam);
+  if(step.pumps===5){
+   const accent=await browser.evaluate(()=>(window as AccentWindow).accentSample??null);
+   expect(accent?.sameElement).toBe(true);
+   expect(accent!.middle).toBeGreaterThan(accent!.before);
+   expect(accent!.middle).toBeLessThan(accent!.end);
+  }
  }
  expect(await browser.evaluate(()=>(window as unknown as {recipeFetches:string[]}).recipeFetches)).toEqual([]);
  await screen.getByRole('button',{name:'End conversation',exact:true}).click();

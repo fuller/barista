@@ -72,3 +72,17 @@ test('separately marks packaged drinks and retains public ingredient labels when
   assert.deepEqual(juice.baseIngredients, ['Orange Juice.']);
   assert.deepEqual(getMenuRecipe('34920:Packaged').baseIngredients, []);
 });
+
+test('preserves explicit fluid ounces and distinguishes container volume from serving size', () => {
+  const traveler = getMenuRecipe('873068655:Hot', 'Traveler');
+  assert.equal(traveler.containerOz, 96);
+  assert.equal(traveler.containerOzEvidence, 'carrier filled with 96 fl oz');
+  assert.equal(traveler.servingOz, 8);
+  assert.equal(getMenuRecipe('413:Hot', 'Grande').servingOz, 16);
+  assert.equal(getMenuRecipe('413:Hot', 'Grande').containerOz, undefined);
+
+  const countOnly = structuredClone(capture);
+  countOnly.data.products[0].sizes[0].nutrition = {servingSize: {displayValue: '24 ct'}};
+  const size = buildMenuRecipeSnapshot(directory, [countOnly]).products[identity].sizes[0];
+  assert.equal(size.servingOz, undefined);
+});

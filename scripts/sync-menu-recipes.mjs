@@ -78,11 +78,22 @@ function recipeIngredient(raw, options) {
   return {...metadata, skuName, sizeCode, sourceQuantity, quantity, includedQuantity: quantity, ...(amount ? {amount} : {})};
 }
 
-function normalizeSize(size, options, packaged) {
+function positiveOunces(value) {
+  const match = typeof value === 'string' && /^\s*(\d+(?:\.\d+)?)\s+fl\s+oz\s*$/i.exec(value);
+  const ounces = match ? Number(match[1]) : 0;
+  return Number.isFinite(ounces) && ounces > 0 ? ounces : undefined;
+}
+
+function normalizeSize(size, options, packaged, description) {
   if (typeof size.sizeCode !== 'string' || !size.sizeCode) throw new Error('Missing source size code');
   const rows = size.recipe?.default;
   if (rows != null && !Array.isArray(rows)) throw new Error(`Invalid default recipe for ${size.sizeCode}`);
   const status = packaged ? 'noncustomizable' : Array.isArray(rows) ? 'available' : 'unavailable';
+  const servingOz = positiveOunces(size.nutrition?.servingSize?.displayValue);
+  const containerVolume = size.sizeCode === 'Traveler' && typeof description === 'string'
+    ? /\bcarrier filled with (\d+(?:\.\d+)? fl oz)\b/i.exec(description)
+    : null;
+  const containerOz = positiveOunces(containerVolume?.[1]);
   const baseIngredients = (size.ingredients ?? []).map(entry => entry.name)
     .filter(name => typeof name === 'string' && name.trim() && name !== 'Not available for this item');
   return {
@@ -94,6 +105,8 @@ function normalizeSize(size, options, packaged) {
     ...(status === 'unavailable' ? {reason: 'missing-default-recipe'} : {}),
     ingredients: (rows ?? []).map(raw => recipeIngredient(raw, options)),
     baseIngredients,
+    ...(servingOz === undefined ? {} : {servingOz}),
+    ...(containerOz === undefined ? {} : {containerOz, containerOzEvidence: containerVolume[0]}),
   };
 }
 
@@ -191,7 +204,7 @@ export function buildMenuRecipeSnapshot(directory, captures) {
     }
     const detailSizes = detail?.product.sizes ?? [];
     const packaged = listing.formCode === 'Packaged';
-    const sizes = detailSizes.map(size => normalizeSize(size, options, packaged));
+    const sizes = detailSizes.map(size => normalizeSize(size, options, packaged, detail?.product.description));
     for (const {sizeCode} of listing.sizes) {
       if (!sizes.some(size => size.sizeCode === sizeCode)) sizes.push(normalizeSize({sizeCode}, options, packaged));
     }

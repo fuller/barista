@@ -58,3 +58,11 @@ test('every prepared drink size has a nonempty, bounded cup preview from saved d
   }
  }
 });
+test('coffee traveler previews use the published full container size rather than one nutrition serving',async()=>{
+ const {drinkComposition}=await import('../src/ui/drink-composition.mjs');
+ for(const identity of ['873068655:Hot','873068657:Hot']){
+  const product=directory.products.find(p=>p.identity===identity);
+  const visual=drinkComposition(orderFor(identity,null).menuItems[0],product);
+  assert.equal(visual.capacityOz,96);assert.equal(visual.sizeLabel,'Traveler');
+ }
+});
