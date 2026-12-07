@@ -1,6 +1,6 @@
 # Data provenance
 
-The bundled menu directory records public Starbucks website JSON. Its 313 product/form identities preserve source IDs, names, available source sizes, category paths and acquisition metadata. Recorded detail fixtures support normalizer regression tests. Acquisition metadata and source references live alongside the snapshots and fixtures.
+The bundled menu directory records public Starbucks website JSON. Its 313 product/form identities preserve source IDs, names, available source sizes, category paths and acquisition metadata. Recorded detail fixtures support normalizer regression tests. Acquisition metadata and source references live alongside the snapshots and fixtures. Caramel Macchiato defaults are captured separately for hot and iced forms, preserving each size’s milk, espresso, vanilla syrup, caramel drizzle and preparation settings. A Grande includes two shots, three vanilla pumps and regular drizzle; hot and iced Venti differ in shot and syrup counts.
 
 ```sh
 # Reset the active directory from recorded fixtures (overwrites the snapshot)

@@ -42,3 +42,20 @@ test('removing part of an additive request reduces its estimate when the base re
   ]);
   assert.equal(state.find(entry => entry.id === 'caramel').estimatedExtra, 1);
 });
+
+test('restores recipe ingredients when the instruction names the drink', () => {
+  const defaults = {
+    syrups: [{ id: 'vanilla', quantity: 3 }],
+    toppings: [{ id: 'caramel-drizzle', amount: 'regular' }],
+  };
+  const state = resolveDrinkIngredients([
+    'no vanilla syrup',
+    'no caramel drizzle',
+    'restore vanilla syrup to default on the macchiato',
+    'reset the caramel drizzle to regular on the macchiato',
+  ], defaults);
+  assert.deepEqual(state.map(({ id, quantity, estimatedExtra }) => ({ id, quantity, estimatedExtra })), [
+    { id: 'vanilla', quantity: 3, estimatedExtra: 0 },
+    { id: 'caramel-drizzle', quantity: 1, estimatedExtra: 0 },
+  ]);
+});

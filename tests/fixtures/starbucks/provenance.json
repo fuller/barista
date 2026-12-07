@@ -22,7 +22,9 @@
     "https://www.starbucks.com/apiproxy/v1/ordering/468/iced",
     "https://www.starbucks.com/apiproxy/v1/ordering/565/hot",
     "https://www.starbucks.com/apiproxy/v1/ordering/565/iced",
-    "https://www.starbucks.com/apiproxy/v1/ordering/2123425/iced"
+    "https://www.starbucks.com/apiproxy/v1/ordering/2123425/iced",
+    "https://www.starbucks.com/apiproxy/v1/ordering/413/hot",
+    "https://www.starbucks.com/apiproxy/v1/ordering/413/iced"
   ],
   "acquisitions": [
     {
@@ -31,6 +33,20 @@
       "status": 200,
       "contentType": "application/json",
       "transport": "Existing fixed-origin StarbucksWebsiteSource; credentials omit; no authentication/cookies/bypass"
+    },
+    {
+      "fetchedAt": "2026-12-07T06:37:33.684Z",
+      "sourceUrl": "https://www.starbucks.com/apiproxy/v1/ordering/413/hot",
+      "status": 200,
+      "contentType": "application/json",
+      "transport": "Public Starbucks website JSON viewed in the browser"
+    },
+    {
+      "fetchedAt": "2026-12-07T06:37:38.844Z",
+      "sourceUrl": "https://www.starbucks.com/apiproxy/v1/ordering/413/iced",
+      "status": 200,
+      "contentType": "application/json",
+      "transport": "Public Starbucks website JSON viewed in the browser"
     }
   ]
 }

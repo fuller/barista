@@ -62,7 +62,8 @@ const unitName = unit => unit?.replace(/s$/, '');
 const amountFor = (quantity, requested) => quantity <= 0 ? 'none' : quantity > 1 ? 'extra' : requested === 'light' ? 'light' : 'regular';
 
 function ingredientRequest(phrase) {
-  phrase = phrase.replace(requestPrefix, '');
+  phrase = phrase.replace(requestPrefix, '')
+    .replace(/^(reset|restore) (?:the )?(.+?) to (?:the )?(?:default|regular|normal|standard)$/, '$1 $2');
   const setting = setQuantity.exec(phrase);
   if (setting) phrase = `set ${setting[2]} ${setting[3]} of ${setting[1]}`;
   const action = actionPattern.exec(phrase)?.[1];
@@ -149,8 +150,7 @@ export function resolveDrinkIngredients(instructions = [], defaults, { productNa
   const baselineFoam = defaults ? ingredients.get(keyFor({ group: 'coldFoams', id: defaults.coldFoam?.id })) : namedFoam(productName);
   if (baselineFoam) writeIngredient(state, baselineFoam, defaults ? portions[defaults.coldFoam.amount] : 1, defaults?.coldFoam?.amount);
 
-  for (const raw of drinkRequestPhrases(instructions)) {
-    const phrase = raw.replace(/^(reset|restore) (?:the )?(.+?) to (?:the )?(?:default|regular|normal|standard)$/, '$1 $2');
+  for (const phrase of drinkRequestPhrases(instructions)) {
     const swap = swapPattern.exec(phrase);
     if (swap) {
       const [, before, relation, after] = swap;
