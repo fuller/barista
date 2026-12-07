@@ -9,7 +9,7 @@ const orderStart = /^(?:(?:i(?:'d| would) like|i(?:'ll| will) have|give me|get m
 const beverageEnd = /\b(?:lattes?|cappuccinos?|macchiatos?|americanos?|espressos?|mochas?|flat whites?|cold brews?|coffees?|teas?|chais?|matchas?|frappuccinos?|refreshers?|hot chocolates?|it|them)$/;
 
 function projectPhrase(requests, phrase) {
-  phrase = phrase.replace(/^(?:remove|omit|skip)(?: the)? (milk|(?:cold |milk |hot )?foam|cold-foam|coldfoam|ice|espresso|(?:extra )?shots?(?: of espresso)?)$/, 'no $1');
+  phrase = phrase.replace(/^(?:remove|omit|skip|without)(?: the)? (milk|(?:cold |milk |hot )?foam|cold-foam|coldfoam|ice|espresso|(?:extra )?shots?(?: of espresso)?)$/, 'no $1');
   if (/^no extra (?:espresso|shots?(?: of espresso)?)$/.test(phrase) || /^(?:regular|standard|normal) shots?$/.test(phrase)) {
     delete requests.shots;
     return;
@@ -36,7 +36,8 @@ function projectPhrase(requests, phrase) {
   if (!amount) return;
   const [, no, level, ingredient] = amount;
   const kind = ingredient.startsWith('cold') ? 'coldFoam' : ingredient.endsWith('foam') ? 'foam' : ingredient;
-  if (['regular', 'normal', 'standard'].includes(level) || (no && level === 'extra')) delete requests[kind];
+  if (!no && kind === 'coldFoam' && ['regular', 'normal', 'standard'].includes(level)) requests[kind] = 'regular';
+  else if (['regular', 'normal', 'standard'].includes(level) || (no && level === 'extra')) delete requests[kind];
   else if (no && !level) requests[kind] = 'none';
   else if (!no && (level === 'extra' || (level === 'more' && ['milk', 'foam'].includes(kind)))) requests[kind] = 'extra';
   else if (!no && (level === 'light' || level === 'less' || (kind === 'milk' && level === 'half'))) requests[kind] = 'light';

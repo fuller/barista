@@ -1,6 +1,6 @@
 # Pricing
 
-The UI shows stored **demo estimates** immediately, then requests verified store prices automatically. The versioned `src/catalog/data/demo-price-book.json` contains illustrative USD amounts for all 313 recorded product identities and 789 size entries. These are not current Starbucks prices. Demo estimates show a subtotal; tax and final total remain unknown. Literal customizations can change the eventual price.
+The UI shows stored **demo estimates** immediately, then requests verified store prices automatically. The versioned `src/catalog/data/demo-price-book.json` contains illustrative USD amounts for all 313 recorded product identities and 789 size entries. These are not current Starbucks prices. Demo estimates show a subtotal; tax and final total remain unknown. Recognized extra espresso shots add $1.25 each above the selected size’s included recipe; added cold foam adds $1.25 per portion. These illustrative rates are shared with structured-cart estimates. Milk and hot-foam reductions carry no charge or discount. Corrections replace previous modifier requests, and charges multiply by item quantity. Other literal customizations may change the eventual price.
 
 `src/domain/demo-pricing.mjs` calculates estimates independently of model output. A complete validated live cart quote replaces the estimate. Partial or failed live quotes retain the whole-cart estimate; the application never mixes demo amounts into a verified total. Demo prices never enter the verified quote cache.
 

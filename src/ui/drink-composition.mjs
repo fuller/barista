@@ -1,6 +1,6 @@
 import { currentCatalogSnapshot } from '../catalog/service.mjs';
 import { drinkPalette, drinkVisual } from './drink-visual.mjs';
-import { drinkVisualRequests } from './drink-visual-requests.mjs';
+import { drinkVisualRequests } from '../domain/drink-requests.mjs';
 
 const mlPerOz = 29.5735295625;
 const cupOunces = { short: 8, tall: 12, grande: 16, venti: 20, trenta: 30 };

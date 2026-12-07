@@ -1,4 +1,4 @@
-import { drinkVisualRequests } from './drink-visual-requests.mjs';
+import { drinkVisualRequests } from '../domain/drink-requests.mjs';
 
 const families = [
   ['blended', /frappuccino|blended/],

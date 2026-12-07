@@ -1,6 +1,8 @@
 import directory from '../catalog/data/starbucks-menu-directory.json' with {type:'json'};
 import book from '../catalog/data/demo-price-book.json' with {type:'json'};
-import {quoteOrder} from './pricing.mjs';
+import {quoteOrder,PRICE_BOOK} from './pricing.mjs';
+import {currentCatalogSnapshot} from '../catalog/service.mjs';
+import {drinkVisualRequests} from './drink-requests.mjs';
 
 const PROVENANCE='Illustrative demo prices; not verified store prices.';
 const cents=value=>Number.isSafeInteger(value)&&value>=0&&value<=1000000;
@@ -23,6 +25,23 @@ export function getDemoMenuPrice(productOrIdentity,size=null){
  if(size===null)return entry.defaultCents;
  return typeof size==='string'&&owns(entry.sizes,size)?entry.sizes[size]:null;
 }
+const recipes=new Map(currentCatalogSnapshot.products.map(product=>[product.identity,product]));
+function modifierLines(item,product){
+ if(product.productType!=='Beverage'||product.formCode==='Packaged')return [];
+ const requests=drinkVisualRequests(item.instructions);
+ const size=String(item.size??product.defaultSize?.displayName??'').toLowerCase();
+ const recipe=recipes.get(item.identity)?.sizes.find(option=>option.size===size)?.recipe.defaults;
+ const lines=[];
+ const append=(label,count,rate)=>{if(Number.isSafeInteger(count)&&count>0&&cents(count*rate))lines.push({label,amountCents:count*rate});};
+ const extra=requests.shots?.total!==undefined
+  ?recipe?requests.shots.total-recipe.shots:0:requests.shots?.delta??0;
+ append('Extra espresso shots · Demo estimate',extra,PRICE_BOOK.modifiers.extraShot);
+ const portions={none:0,light:1,regular:1,extra:2};
+ const included=recipe?.coldFoam?.id&&recipe.coldFoam.id!=='none'?portions[recipe.coldFoam.amount]
+  :/\bcold[ -]foam\b/i.test(product.name)?1:0;
+ if(requests.coldFoam)append('Cold foam · Demo estimate',portions[requests.coldFoam]-included,PRICE_BOOK.modifiers.coldFoam);
+ return lines;
+}
 function checkCart(order){
  if(!order||!Array.isArray(order.items)||!Array.isArray(order.menuItems??[])||order.items.length+(order.menuItems?.length??0)>100||!Number.isSafeInteger(order.revision)||order.revision<0)throw Error('Invalid demo order');
  const ids=new Set();
@@ -41,9 +60,11 @@ export function quoteDemoOrder(order,{directory:menu=directory}={}){
  let customizations=false;
  for(const item of order.menuItems??[]){
   const product=products.get(item.identity);
-  const unitCents=product&&(item.size===null||product.sizes.some(size=>size.sizeCode===item.size))?getDemoMenuPrice(item.identity,item.size):null;
+  const baseCents=product&&(item.size===null||product.sizes.some(size=>size.sizeCode===item.size))?getDemoMenuPrice(item.identity,item.size):null;
   const hasInstructions=item.instructions.length>0;customizations ||= hasInstructions;
-  items.push({itemId:item.id,quantity:item.quantity,unitCents,totalCents:unitCents===null?null:unitCents*item.quantity,lines:unitCents===null?[]:[{label:hasInstructions?'Demo base price · Customizations may change price':'Demo base price',amountCents:unitCents}]});
+  const lines=baseCents===null?[]:[{label:hasInstructions?'Demo base price · Customizations may change price':'Demo base price',amountCents:baseCents},...modifierLines(item,product)];
+  const unitCents=baseCents===null?null:lines.reduce((sum,line)=>sum+line.amountCents,0);
+  items.push({itemId:item.id,quantity:item.quantity,unitCents,totalCents:unitCents===null?null:unitCents*item.quantity,lines});
  }
  const subtotal=items.reduce((sum,item)=>sum+(item.totalCents??0),0);
  if(!Number.isSafeInteger(subtotal))throw Error('Invalid demo subtotal');

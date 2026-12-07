@@ -31,8 +31,8 @@ test('legacy modifier estimates and generic menu prices combine without changing
  const mixed=applyCommands(legacy,[{type:'add-menu',identity:product.identity,size:'Venti',quantity:2}]),quote=quoteDemoOrder(mixed);
  assert.equal(quote.items[0].unitCents,before.items[0].unitCents);assert.equal(quote.subtotalCents,before.subtotalCents+2*getDemoMenuPrice(product,'Venti'));assert.equal(quote.totalCents,null);assert.deepEqual(quoteOrder(legacy),before);
 });
-test('literal instructions retain a base demo estimate with an explicit customization caution',()=>{
- const quote=quoteDemoOrder(menu(null,1,['oat milk and three shots']));assert.equal(quote.items[0].unitCents,getDemoMenuPrice(product));assert.match(quote.provenance,/Customizations may change price/);assert.match(quote.items[0].lines[0].label,/Customizations may change price/);
+test('recognized shot instructions add an estimate while preserving customization caution',()=>{
+ const quote=quoteDemoOrder(menu(null,1,['oat milk and three shots']));assert.equal(quote.items[0].unitCents,getDemoMenuPrice(product)+125);assert.match(quote.provenance,/Customizations may change price/);assert.match(quote.items[0].lines[0].label,/Customizations may change price/);
 });
 test('unknown identities and sizes never inherit an unrelated demo amount',()=>{
  for(const change of [{identity:'unknown:Hot'},{size:'not-a-size'}]){const order=menu();Object.assign(order.menuItems[0],change);const quote=quoteDemoOrder(order);assert.equal(quote.items[0].unitCents,null);assert.equal(quote.subtotalCents,null);assert.equal(quote.totalCents,null);assert.equal(quote.unpricedItemCount,1);}
@@ -53,3 +53,38 @@ test('malformed quantities and duplicate IDs fail rather than displaying mislead
  const order=menu();order.menuItems.push({...order.menuItems[0]});assert.throws(()=>quoteDemoOrder(order));assert.throws(()=>quoteDemoOrder({}));
 });
 test('empty demo cart has a zero estimated subtotal and no fabricated tax or total',()=>{const quote=quoteDemoOrder(createOrder());assert.equal(quote.subtotalCents,0);assert.equal(quote.taxCents,null);assert.equal(quote.totalCents,null);assert.equal(quote.estimated,true);});
+
+test('voice latte corrections price the resolved extra shot without charging for less milk or no foam',()=>{
+ let order=menu(null,1,['one latte']);
+ for(const [instruction,expected] of [['add an extra shot',650],['halve the milk',650],['remove the foam',650],['remove the extra shot',525]]){
+  order=applyCommands(order,[{type:'update-menu',itemId:order.menuItems[0].id,changes:{instructions:[...order.menuItems[0].instructions,instruction]}}]);
+  const quote=quoteDemoOrder(order);
+  assert.equal(quote.items[0].unitCents,expected,instruction);
+  assert.equal(quote.subtotalCents,expected);
+  assert.equal(quote.items[0].lines.reduce((sum,line)=>sum+line.amountCents,0),expected);
+  assert.equal(quote.estimated,true);assert.equal(quote.totalCents,null);
+ }
+});
+test('absolute shot counts use each size recipe and apply the surcharge per drink',()=>{
+ for(const [identity,size,total,expectedExtra] of [['407:Hot','Tall',3,2],['407:Hot','Grande',3,1],['407:Iced','Venti',3,0]]){
+  const order=applyCommands(createOrder(),[{type:'add-menu',identity,size,quantity:2,instructions:[`${total} shots`]}]);
+  const quote=quoteDemoOrder(order),unit=getDemoMenuPrice(identity,size)+expectedExtra*125;
+  assert.equal(quote.items[0].unitCents,unit);assert.equal(quote.subtotalCents,unit*2);
+ }
+});
+test('extra shots and added cold foam use demo modifier rates and corrections replace earlier requests',()=>{
+ for(const [instructions,surcharge] of [[['two extra shots'],250],[['9 extra shots'],1125],[['add cold foam'],125],[['add cold foam','remove cold foam'],0],[['two extra shots','three shots'],125],[['add an extra shot','normal shots'],0],[['do not add an extra shot'],0],[['say "add an extra shot"'],0],[['extra foam','half milk'],0],[['add an extra shot','without the extra shot'],0],[['add cold foam','without cold foam'],0],[['extra cold foam','regular cold foam'],125]]){
+  assert.equal(quoteDemoOrder(menu(null,1,instructions)).items[0].unitCents,525+surcharge,JSON.stringify(instructions));
+ }
+});
+test('food and packaged items keep their base estimate for unresolved drink-only requests',()=>{
+ for(const product of directory.products.filter(product=>product.productType!=='Beverage'||product.formCode==='Packaged')){
+  const order=applyCommands(createOrder(),[{type:'add-menu',identity:product.identity,instructions:['add an extra shot','add cold foam']}]);
+  const quote=quoteDemoOrder(order);assert.equal(quote.items[0].unitCents,getDemoMenuPrice(product));assert.match(quote.provenance,/Customizations may change price/);
+ }
+});
+test('unsupported numeric shot requests do not introduce unsafe money or discounts',()=>{
+ for(const text of ['999999999999999999999 extra shots','no shots','one shot','extra shots']){
+  const quote=quoteDemoOrder(menu(null,1,[text]));assert.equal(quote.items[0].unitCents,525);assert.equal(quote.totalCents,null);
+ }
+});

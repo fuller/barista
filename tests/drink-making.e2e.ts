@@ -31,6 +31,7 @@ test('voice edits update the SVG cup in place and cold brew shows coffee and ice
   const espresso=node.querySelector('[data-layer=espresso] .drink-visual-fluid')!;
   return {
    attached:node===latteVisual,
+   price:node.closest('[data-item-id]')?.textContent??'',
    svg:node.querySelector('svg') instanceof SVGSVGElement,
    size:node.querySelector('.drink-size-label')?.textContent,
    capacity:Number(node.getAttribute('data-capacity-ml')),
@@ -49,6 +50,7 @@ test('voice edits update the SVG cup in place and cold brew shows coffee and ice
  });
  const baseline=await latte();
  expect(baseline.svg).toBe(true);
+ expect(baseline.price).toContain('$5.25');
  expect(baseline.size).toBe('Grande · 16 fl oz');
  expect(baseline.capacity).toBeCloseTo(473.176,2);
  expect(baseline.layers.espresso).toBeGreaterThan(0);
@@ -58,13 +60,16 @@ test('voice edits update the SVG cup in place and cold brew shows coffee and ice
  await say('add an extra shot');
  const extraShot=await latte();
  expect(extraShot.key).not.toBe(baseline.key);
+ expect(extraShot.price).toContain('$6.50');
  expect(extraShot.layers.espresso).toBeGreaterThan(baseline.layers.espresso);
  await say('halve the milk');
  const halfMilk=await latte();
+ expect(halfMilk.price).toContain('$6.50');
  expect(halfMilk.layers.milk).toBeCloseTo(extraShot.layers.milk/2,3);
  expect(halfMilk.layers.espresso).toBeCloseTo(extraShot.layers.espresso,3);
  await say('remove the foam');
  const noFoam=await latte();
+ expect(noFoam.price).toContain('$6.50');
  expect(noFoam.layers.foam).toBe(0);
  expect(noFoam.layers.milk).toBeCloseTo(halfMilk.layers.milk,3);
  await say('make it venti');
