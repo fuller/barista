@@ -1,6 +1,7 @@
 import type {Browser} from '@e2e-dev/web';
 import {expect,test,type Screen} from 'e2e';
 import type {Command,MenuLine} from '../src/contracts';
+import {drinkComposition} from '../src/ui/drink-composition.mjs';
 import {chooseStore,installStoreFixture} from './store-fixture';
 
 type Turn = {text:string;turnId:string;baseRevision:number;order:{menuItems?:MenuLine[]}};
@@ -8,7 +9,6 @@ type VoiceWindow = Window & {matrixSay?:(text:string)=>void;matrixDrink?:Element
 const cartVisual = 'aside[aria-label="Your order"] .drink-visual';
 
 async function installVoice(browser:Browser, commands:(turn:Turn)=>Command[]) {
-  await browser.route('**/assets/drink-scene-*.js',route=>route.fulfill({status:503,body:'Three.js unavailable'}));
   await installStoreFixture(browser);
   await browser.addInitScript(()=>{
     const w=window as VoiceWindow;
@@ -44,7 +44,7 @@ function readCart(browser:Browser,selector=cartVisual) {
       return {kind:layer.getAttribute('data-layer')!,target:Number(layer.getAttribute('data-layer-height')),scale:matrix.d,bottom:new DOMMatrixReadOnly(getComputedStyle(layer).transform).f,opacity:Number(getComputedStyle(layer).opacity),animationNames:fluid.getAnimations().map(a=>(a as CSSAnimation).animationName??(a as CSSTransition).transitionProperty)};
     });
     return {
-      family:node.getAttribute('data-drink-family'),iced:node.getAttribute('data-iced')==='true',size:node.getAttribute('data-size'),
+      family:node.getAttribute('data-drink-family'),iced:node.getAttribute('data-iced')==='true',size:node.getAttribute('data-size'),capacity:Number(node.getAttribute('data-capacity-ml')),
       cupScale:new DOMMatrixReadOnly(getComputedStyle(node.querySelector('svg')!).transform).d,
       layers,ice:node.querySelectorAll('g[transform^="rotate"] rect').length,whip:node.querySelector('[data-layer="whip"]')!==null,
       pours:Array.from(node.querySelectorAll('[data-pour-ingredient]')).filter(pour=>pour.getAnimations().some(a=>a.playState==='running'||a.playState==='paused')).map(pour=>pour.getAttribute('data-pour-ingredient')),
@@ -86,6 +86,7 @@ function expectSafe(visual:Visual) {
   for(const {target,scale,bottom,opacity} of visual.layers){
     for(const number of [target,scale,bottom,opacity])expect(Number.isFinite(number)).toBe(true);
     expect(target).toBeGreaterThanOrEqual(0);
+    expect(target).toBeLessThanOrEqual(visual.capacity);
     expect(scale).toBeGreaterThanOrEqual(0);
     expect(scale).toBeLessThanOrEqual(85);
     expect(bottom).toBeLessThanOrEqual(114);
@@ -149,6 +150,7 @@ test('catalog drink families stage fills and keep static items free of liquid an
 test('committed corrections pour, drain, restore and preserve the drink during shape and size changes',async({app,screen,browser})=>{
   const edits:Record<string,Extract<Command,{type:'update-menu'}>['changes']>={
     'extra foam':{instructions:['extra foam']},
+    'add an extra shot':{instructions:['extra foam','add an extra shot']},
     'make it venti':{size:'Venti'},
     'half the milk':{instructions:['extra foam','half the milk']},
     'remove the foam':{instructions:['no foam','half the milk']},
@@ -177,6 +179,9 @@ test('committed corrections pour, drain, restore and preserve the drink during s
   expect(layer(pour,'espresso').scale).toBeCloseTo(layer(baseline,'espresso').scale,4);
   expect(layer(pour,'milk').scale).toBeCloseTo(layer(baseline,'milk').scale,4);
   await browser.evaluate(selector=>{const w=window as VoiceWindow;w.matrixAnimations=document.querySelector(selector)!.querySelector('[data-pour-ingredient="foam"]')!.getAnimations();return null;},cartVisual);
+  await say(browser,'add an extra shot');
+  expect(await browser.evaluate(selector=>document.querySelector(selector)!.querySelector('[data-pour-ingredient="foam"]')!.getAnimations().includes((window as VoiceWindow).matrixAnimations![0]),cartVisual)).toBe(true);
+  await seek(browser,'finish');
   await say(browser,'make it venti');
   await seek(browser,'middle');
   const [resizing]=await readCart(browser);
@@ -184,7 +189,6 @@ test('committed corrections pour, drain, restore and preserve the drink during s
   expect(resizing.size).toBe('venti');
   expect(resizing.cupScale).toBeGreaterThan(1);
   expect(resizing.cupScale).toBeLessThan(1.06);
-  expect(await browser.evaluate(selector=>document.querySelector(selector)!.querySelector('[data-pour-ingredient="foam"]')!.getAnimations().includes((window as VoiceWindow).matrixAnimations![0]),cartVisual)).toBe(true);
   await seek(browser,'finish');
   const [full]=await readCart(browser);
   expect(full.cupScale).toBeCloseTo(1.06,4);
@@ -220,19 +224,22 @@ test('committed corrections pour, drain, restore and preserve the drink during s
   expect(iced.iced).toBe(true);
   expect(iced.ice).toBe(5);
   expect(layer(iced,'foam').target).toBe(0);
-  expect(layer(iced,'coldFoam').target).toBe(15);
+  expect(iced.capacity).toBeCloseTo(709.765,2);
+  expect(layer(iced,'coldFoam').target).toBeCloseTo(iced.capacity*.12,3);
   await seek(browser,'finish');
   await say(browser,'light ice');
   const [light]=await readCart(browser);
   expect(light.ice).toBe(1);
-  expect(layer(light,'coldFoam').target).toBe(24);
-  expect(light.pours).toEqual(['coldFoam']);
+  expect(layer(light,'coldFoam').target).toBeCloseTo(layer(iced,'coldFoam').target*1.45,3);
+  expect(layer(light,'milk').target).toBeGreaterThan(layer(iced,'milk').target);
+  expect(light.pours).toEqual(['milk','coldFoam']);
   await browser.emulateMedia({reducedMotion:'reduce'});
   const reduced=await browser.evaluate(selector=>{
     const visual=document.querySelector(selector)!;
     return {visiblePour:getComputedStyle(visual.querySelector('.drink-pours')!).display!=='none',cssMotion:Array.from(visual.querySelectorAll('*')).some(node=>getComputedStyle(node).animationName!=='none'||getComputedStyle(node).transitionDuration!=='0s')};
   },cartVisual);
   expect(reduced).toEqual({visiblePour:false,cssMotion:false});
+  await seek(browser,'finish');
   await say(browser,'no ice or cold foam');
   const [plain]=await readCart(browser);
   expect(plain.ice).toBe(0);
@@ -243,15 +250,22 @@ test('committed corrections pour, drain, restore and preserve the drink during s
 
 test('seeded rapid corrections settle to the committed order and removal cleans up animations',async({app,screen,browser})=>{
   const options=[
-    {kind:'espresso',notes:['no espresso','one shot','two shots','three shots'],heights:[0,18,24,30]},
-    {kind:'milk',notes:['no milk','half milk','regular milk','extra milk'],heights:[0,20,48,62]},
-    {kind:'coldFoam',notes:['no cold foam','light cold foam','cold foam','extra cold foam'],heights:[0,8,15,24]},
-    {kind:'ice',notes:['no ice','light ice','regular ice','extra ice'],heights:[0,1,3,5]},
+    ['no espresso','one shot','two shots','three shots'],
+    ['no milk','half milk','regular milk','extra milk'],
+    ['no cold foam','light cold foam','cold foam','extra cold foam'],
+    ['no ice','light ice','regular ice','extra ice'],
   ];
   let seed=0x5a163f8d;
   const next=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed>>>16;};
   const expected=[2,2,0,2];
   const iterations=28;
+  const recipe=(instructions:string[])=>drinkComposition({identity:'407:Iced',name:'Iced Caffè Latte',size:'Grande',instructions});
+  const expectRecipe=(visual:Visual,instructions:string[])=>{
+    const composition=recipe(instructions);
+    expect(active(visual)).toEqual(Object.fromEntries(composition.layers.map(layer=>[layer.kind,layer.volumeMl])));
+    expect(visual.ice).toBe({none:0,light:1,regular:3,extra:5}[composition.ice as 'none'|'light'|'regular'|'extra']);
+  };
+  const expectedInstructions=()=>options.map((notes,index)=>notes[expected[index]]);
   await installVoice(browser,turn=>{
     const item=turn.order.menuItems?.[0];
     if(!item)return [{type:'add-menu',identity:'407:Iced'}];
@@ -266,19 +280,17 @@ test('seeded rapid corrections settle to the committed order and removal cleans 
     const ingredient=index%options.length;
     const option=(expected[ingredient]+1+next()%3)%4;
     expected[ingredient]=option;
-    await say(browser,options[ingredient].notes[option]);
+    await say(browser,options[ingredient][option]);
     const [frame]=await readCart(browser);
     expect(frame.attached).toBe(true);
-    if(ingredient===3)expect(frame.ice).toBe(options[ingredient].heights[option]);
-    else expect(layer(frame,options[ingredient].kind).target).toBe(options[ingredient].heights[option]);
+    expectRecipe(frame,expectedInstructions());
     expectSafe(frame);
   }
   await seek(browser,'finish');
   const settled=await readCart(browser);
   expect(settled).toHaveLength(1);
   const [final]=settled;
-  expect(active(final)).toEqual(Object.fromEntries(options.slice(0,3).map(({kind,heights},i)=>[kind,heights[expected[i]]]).filter(([,height])=>height!==0)));
-  expect(final.ice).toBe(options[3].heights[expected[3]]);
+  expectRecipe(final,expectedInstructions());
   expect(final.pours).toEqual([]);
 
   await say(browser,'no cold foam');
@@ -299,8 +311,8 @@ test('seeded rapid corrections settle to the committed order and removal cleans 
   await cart.getByRole('button',{name:'Undo',exact:true}).click();
   const [restored]=await readCart(browser);
   expect(restored.attached).toBe(false);
-  expect(active(restored)).toEqual({...active(final),coldFoam:24});
-  expect(restored.ice).toBe(final.ice);
+  expected[2]=3;
+  expectRecipe(restored,expectedInstructions());
   await seek(browser,'finish');
   expect(await browser.evaluate(selector=>document.querySelector(selector)!.getAnimations({subtree:true}).filter(a=>a.playState==='running'||a.playState==='paused').length,cartVisual)).toBe(0);
 });

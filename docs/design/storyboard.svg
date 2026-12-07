@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 646" role="img" aria-labelledby="title description">
   <title id="title">Barista drink storyboard</title>
-  <desc id="description">Five panels show a quiet welcome and microphone control, the listening status, a latte arriving with espresso, milk and foam, a larger cup with less milk and visible headroom after a spoken edit, and the demo checkout.</desc>
+  <desc id="description">Five code-authored SVG panels show welcome, listening, a playful warm cup pouring espresso, milk and foam, a corrected cup with visible headroom, and demo checkout. The cups have no faces.</desc>
   <defs>
     <style>
       text { font-family: system-ui, sans-serif; fill: #163f32; }
@@ -43,7 +43,7 @@
   </g>
   <g id="arrival" transform="translate(806 80)">
     <use href="#top-card"/>
-    <text x="22" y="35" class="label">Latte arrives</text>
+    <text x="22" y="35" class="label">Drink pours in</text>
     <g transform="translate(33 63)">
       <use href="#cup" fill="#f4efe4"/>
       <g clip-path="url(#cup-interior)">

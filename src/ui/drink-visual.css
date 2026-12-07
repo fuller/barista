@@ -46,7 +46,7 @@
 .drink-visual-fluid { transform-origin: 0 0; transition: transform 480ms cubic-bezier(.22,1,.36,1); animation: drink-fill 620ms cubic-bezier(.22,1,.36,1) backwards; }
 .drink-layer-surface { transition: transform 480ms cubic-bezier(.22,1,.36,1); }
 .drink-pour { opacity: 0; transform-origin: 75px 2px; animation: drink-pour 560ms ease-in-out backwards; }
-.drink-top-surface { animation: drink-surface 300ms ease backwards; }
+.drink-top-surface { transition: transform 480ms cubic-bezier(.22,1,.36,1); animation: drink-surface 300ms ease backwards; }
 @keyframes drink-fill { from { transform: scaleY(0); } }
 @keyframes drink-pour { 0% { opacity: 0; transform: scaleY(0); } 22%,65% { opacity: .85; transform: scaleY(1); } 100% { opacity: 0; transform: scaleY(1); } }
 @keyframes drink-surface { from { opacity: 0; } }
@@ -55,15 +55,8 @@
  .drink-pours { display: none; }
 }
 .drink-visual-layer[data-layer-active="false"] .drink-visual-fluid { animation: none; }
-.drink-three-canvas { display: none; width: 100%; height: auto; aspect-ratio: 288 / 320; }
-.drink-visual[data-renderer="three"] .drink-three-canvas { display: block; }
-.drink-visual[data-renderer="three"] .drink-illustration { display: none; }
-.drink-illustration { width: 100%; }
-.drink-size-label { font-size: 12px; line-height: 1.4; color: #163f32; text-align: center; }
+.drink-size-label { font-size: 12px; line-height: 1.4; color: #163f32; text-align: center; margin-top: 6px; }
 .composition-caption { font-size: 10px; line-height: 1.4; color: #566950; }
-.drink-composition { display: grid; gap: 3px; width: 100%; margin-top: 5px; }
-.composition-layer { display: flex; gap: 5px; align-items: center; font-size: 10px; line-height: 1.4; color: #566950; }
-.composition-layer b { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
-.composition-swatch { width: 7px; height: 7px; border-radius: 50%; flex: none; border: 1px solid #775e4530; }
-.ice-swatch { background: #d4e5e7; }
-.drink-overview:has(.drink-three-canvas) { grid-template-columns: minmax(90px,130px) minmax(0,1fr); }
+.drink-steam { animation: steam-drift 900ms ease-out both; }
+@keyframes steam-drift { from { opacity: 0; transform: translateY(5px); } 40% { opacity: .6; } to { opacity: .45; transform: translateY(-2px); } }
+@media(prefers-reduced-motion: reduce) { .drink-steam { animation: none; } }
