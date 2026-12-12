@@ -15,3 +15,13 @@ test('HTTP error and abort during decode never become a successful prepared resu
  await assert.rejects(()=>requestTurn(input(),{fetchImpl:async()=>Response.json({error:'Unavailable'},{status:503})}),/Unavailable/);
  const controller=new AbortController();await assert.rejects(()=>requestTurn(input(),{signal:controller.signal,fetchImpl:async()=>({ok:true,json:async()=>{controller.abort();return data();}})}),{name:'AbortError'});
 });
+test('oversized UTF-8 carts fail before dispatch and retain the full local order',async()=>{
+ const {applyCommands}=await import('../src/domain/order.mjs');
+ const line={type:'add-menu',identity:'407:Hot',instructions:['茶'.repeat(550)]};
+ const order=applyCommands(createOrder(),Array(40).fill(line));
+ const before=structuredClone(order);
+ let calls=0;
+ await assert.rejects(requestTurn({order,text:'add one latte',turnId:'large'},{fetchImpl:async()=>{calls++;return Response.json({});}}),/too large.*edit.*cart/i);
+ assert.equal(calls,0);
+ assert.deepEqual(order,before);
+});

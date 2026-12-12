@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {storeServices} from '../src/server/stores-api.mjs';
+import {handleApi} from '../src/server/api.mjs';
 import {createStarbucksStores,createStoreSelection} from '../src/adapters/starbucks-stores.mjs';
 const secret='test-secret-'.repeat(4);
 const raw={id:'8527800',storeNumber:'85278-313836',name:'104 Jay St',address:{lines:['104 Jay St','Brooklyn, NY 11201'],city:'Brooklyn',countrySubdivisionCode:'NY',postalCode:'11201',countryCode:'US'},coordinates:{latitude:40.70205,longitude:-73.98686}};
@@ -49,6 +50,50 @@ test('coordinate searches round locations, isolate text cache and preserve zero'
 test('coordinate HTTP loader receives normalized coordinates and caches separately',async()=>{let calls=0;const source=createStarbucksStores({selection:createStoreSelection({secret}),fetchImpl:async()=>assert.fail('no alternate transport'),loadStores:async query=>{calls++;assert.deepEqual(query,{latitude:40.7021,longitude:-73.9869});return [{store:raw}];}});await source.search({latitude:40.702051,longitude:-73.986861});await source.search({latitude:40.702051,longitude:-73.986861});assert.equal(calls,1);});
 test('public lookup rejects ambiguous, malformed and duplicate query parameters',async()=>{const {handleStoresApi}=await import('../src/server/stores-api.mjs');for(const query of ['','lat=0','lng=0','lat=&lng=0','lat=91&lng=0','lat=0&lng=181','lat=NaN&lng=0','lat=Infinity&lng=0','lat='+'0'.repeat(33)+'&lng=0','lat=0&lng=0&lat=1','q=11201&lat=0&lng=0','q=11201&q=11202','lat=0&lng=0&other=1'])assert.equal((await handleStoresApi(new Request('https://barista.example/api/stores?'+query),{})).status,400,query);});
 test('public lookup accepts coordinate zero and forwards only the fixed locations URL',async()=>{const {handleStoresApi}=await import('../src/server/stores-api.mjs');const original=globalThis.fetch;globalThis.fetch=async url=>{assert.equal(new URL(url).searchParams.get('lat'),'0');assert.equal(new URL(url).searchParams.get('lng'),'0');return Response.json([{store:raw}]);};try{assert.equal((await handleStoresApi(new Request('https://barista.example/api/stores?lat=0&lng=0'),{})).status,200);}finally{globalThis.fetch=original;}});
+
+const manualSearch=(body,headers={},suffix='')=>new Request('https://barista.example/api/stores'+suffix,{
+ method:'POST',body,headers:{'Content-Type':'application/json',Origin:'https://barista.example','CF-Connecting-IP':'192.0.2.1',...headers},
+});
+test('manual store search accepts text and coordinates through POST under the same store admission and cache',async()=>{
+ const original=globalThis.fetch,queries=[],admissions=[];
+ const env={STARBUCKS_PRICING_URL:'http://127.0.0.1:4174',PRICING_SERVICE_TOKEN:secret,TURN_RATE_LIMITER:{limit:async({key})=>{admissions.push(key);return {success:true};}}};
+ globalThis.fetch=async(url,options)=>{
+  assert.equal(url,'http://127.0.0.1:4174/stores');
+  queries.push(JSON.parse(options.body).query);
+  return Response.json([{store:raw}]);
+ };
+ try{
+  for(const query of ['Brooklyn',{latitude:40.702051,longitude:-73.986861},{latitude:0,longitude:0}]){
+   const result=await handleApi(manualSearch(JSON.stringify({query})),env);
+   assert.equal(result.status,200);
+   assert.equal(result.headers.get('Cache-Control'),'no-store');
+   assert.equal(result.headers.get('Set-Cookie'),null);
+   assert.equal((await result.json()).stores[0].storeId,raw.id);
+  }
+  const legacy=await handleApi(new Request('https://barista.example/api/stores?q=Brooklyn',{headers:{'CF-Connecting-IP':'192.0.2.1'}}),env);
+  assert.equal(legacy.status,200);
+  assert.deepEqual(queries,['Brooklyn',{latitude:40.7021,longitude:-73.9869},{latitude:0,longitude:0}]);
+  assert.deepEqual(admissions,Array(4).fill('stores:192.0.2.1'));
+ }finally{globalThis.fetch=original;}
+});
+test('manual POST rejects cross-origin requests, oversize bodies and ambiguous inputs before searching',async()=>{
+ const original=globalThis.fetch;
+ globalThis.fetch=async()=>assert.fail('invalid store request must not reach upstream');
+ const json=JSON.stringify({query:'Brooklyn'});
+ try{
+  for(const [request,status] of [
+   [manualSearch(json,{Origin:'https://foreign.example'}),403],
+   [manualSearch(json,{'Sec-Fetch-Site':'cross-site'}),403],
+   [manualSearch(json,{'Content-Type':'application/jsonp'}),415],
+   [manualSearch(JSON.stringify({query:'☕'.repeat(400)})),413],
+   [manualSearch(json,{},'?q=Brooklyn'),400],
+   [manualSearch('{'),400],
+   [manualSearch(JSON.stringify({query:'Brooklyn',other:true})),400],
+   [manualSearch(JSON.stringify({query:{latitude:'0',longitude:0}})),400],
+   [manualSearch(JSON.stringify({query:{latitude:91,longitude:0}})),400],
+  ])assert.equal((await handleApi(request,{})).status,status);
+ }finally{globalThis.fetch=original;}
+});
 
 test('store selection signatures use the configured pricing service token',async()=>{
  const configured=storeServices({STARBUCKS_PRICING_URL:'https://pricing.example',PRICING_SERVICE_TOKEN:secret});

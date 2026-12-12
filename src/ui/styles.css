@@ -269,6 +269,7 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 28px
 
 #your-order { scroll-margin-top: 20px; }
 .saved-requests { grid-column: 1 / -1; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.saved-requests button { margin-inline-start: 8px; min-height: 36px; text-decoration: underline; }
 .saved-requests ul { margin: 6px 0 0; padding-inline-start: 18px; }
 .mobile-order-shortcut { display: none; }
 @media(max-width:720px) {

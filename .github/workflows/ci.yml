@@ -19,7 +19,7 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
-      - run: npm run eval:menu
+      - run: npm run eval:menu -- --validate-all
       - run: npm run release:check
   browser:
     runs-on: ubuntu-latest

@@ -13,6 +13,7 @@ import {DemoCheckout} from './DemoCheckout';
 import {useLiveQuote} from './quote-query';
 import {expiryTime,pricingAvailable} from './quote-cache.mjs';
 import {useOrdering} from './use-ordering';
+import {MenuDirectoryVersionError} from './menu-directory-cache.mjs';
 import {useCatalog,useMenuDirectory} from './catalog-query';
 import {defaultCatalogService} from '../catalog/service.mjs';
 import {formatMoney} from '../domain/pricing.mjs';
@@ -23,7 +24,7 @@ function MenuSheet({children,onClose}:{children:React.ReactNode;onClose:()=>void
  return <section id="browse-menu" className="menu-sheet" role="region" aria-label="Browse menu" onKeyDown={event=>{if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();onClose();}}}><div className="menu-sheet-top"><span>Something for every kind of day.</span><Button ref={closeButton} type="button" onClick={onClose} aria-label="Close menu">Close <span aria-hidden="true">×</span></Button></div>{children}</section>;
 }
 type ReviewedOrder={order:Order;storeId:string|null};
-type DemoReceipt=ReviewedOrder&{priceKey:string};
+type DemoReceipt=ReviewedOrder&{quote:Quote};
 const checkoutPriceKey=(quote:Quote)=>JSON.stringify([quote.estimated,quote.subtotalCents,quote.taxCents,quote.totalCents,quote.provenance]);
 
 export default function App(){
@@ -62,7 +63,7 @@ export default function App(){
   defaultStoreRequest.current=controller;
   const start=window.setTimeout(async()=>{
    try{
-    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(8000)]);
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(50000)]);
     const [first]=await searchStores(new URLSearchParams({q:defaultStoreZip}),signal);
     if(signal.aborted)throw signal.reason;
     if(!first?.storeId||!first.selectionToken)throw new Error('No default store');
@@ -92,7 +93,9 @@ export default function App(){
  const menuSelectRef=useRef(selectProduct);menuSelectRef.current=selectProduct;
  const stableMenuSelect=useCallback((identity:string,size:string|null)=>menuSelectRef.current(identity,size),[]);
  const menuView=useMemo(()=><MenuView menuDirectory={menuDirectory.data} onSelect={stableMenuSelect}/>,[menuDirectory.data,stableMenuSelect]);
- const pricing=useLiveQuote(order,configReady&&config.pricingAvailable,activeStore,config.cacheScope),quote=pricing.quote;
+ const demoPaid=demoReceipt?.order===order&&demoReceipt.storeId===activeStoreId;
+ const pricing=useLiveQuote(order,!demoPaid&&configReady&&config.pricingAvailable,activeStore,config.cacheScope);
+ const quote=demoPaid?demoReceipt.quote:pricing.quote;
  const {setCloseoutQuote}=workflow;
  const verifiedQuote=pricing.verifiedQuote;
  useLayoutEffect(()=>{
@@ -102,7 +105,6 @@ export default function App(){
  const hasItems=order.items.length+(order.menuItems?.length??0)>0;
  const priceKey=checkoutPriceKey(quote);
  const checkoutOpen=hasItems&&!busy&&!pending&&checkout?.order===order&&checkout.storeId===activeStoreId;
- const demoPaid=demoReceipt?.order===order&&demoReceipt.storeId===activeStoreId&&demoReceipt.priceKey===priceKey;
  useLayoutEffect(()=>{
   if(checkout&&!checkoutOpen)setCheckout(null);
   if(demoReceipt&&!demoPaid&&!choosingStore)setDemoReceipt(null);
@@ -116,7 +118,7 @@ export default function App(){
   if(!checkoutOpen||!checkout||demoPaid||quote.subtotalCents===null||!quote.estimated&&(quote.totalCents===null||!verifiedQuote||expiryTime(verifiedQuote.expiresAt)<=Date.now()))return false;
   const confirmed=workflow.confirmDemoOrder(checkout.order,checkout.storeId);
   if(!confirmed)return false;
-  setDemoReceipt({order:confirmed,storeId:checkout.storeId,priceKey});
+  setDemoReceipt({order:confirmed,storeId:checkout.storeId,quote});
   setCheckout(null);
   return true;
  }
@@ -126,7 +128,7 @@ export default function App(){
  const lastUserIndex=messages.reduce((index,message,current)=>message.role==='user'?current:index,-1);
  const lastRequest=lastUserIndex>=0?messages[lastUserIndex].text:undefined;
  const lastAnswer=messages.slice(lastUserIndex+1).filter(message=>message.role==='assistant').at(-1)?.text;
- const voiceState=speaking?'Your barista is speaking…':busy?'Getting that ready…':listening?'Listening. What can I get you?':conversation?'Just a moment…':voiceSupported?'One tap. Order naturally, then keep the conversation going.':'Voice isn’t available in this browser. You can type your order.';
+ const voiceState=speaking?'Your barista is speaking…':busy?'Getting that ready…':listening?'Listening. What can I get you?':conversation?'Just a moment…':voiceSupported?'Your browser transcribes speech. OpenRouter receives order text, including partial phrases, and cart details.':'Voice isn’t available in this browser. You can type your order.';
  return <div className="page"><header><a className="brand" href="/" aria-label="barista home">barista<span className="brand-dot">.</span></a><span className="simulation">A little practice café</span></header><main>
   {choosingStore?<StorePicker onConfirm={confirmStore} onCancel={()=>{if(store)confirmStore(store);else setChoosingStore(false);}} cancelLabel={store?'Keep current store':'Keep ordering'} initialError={storeError}/>:<>
    <div className="counter-location"><span>{store?store.name:'Default café'}<span className="location-detail"> · {store?[store.address.city,store.address.region].filter(Boolean).join(', '):'Demo prices'}</span></span><Button type="button" onClick={changeStore}>Change store</Button></div>
@@ -134,19 +136,28 @@ export default function App(){
    <div className="counter-layout"><section className="counter-conversation" aria-label="Order conversation">
     <div className="counter-greeting"><p className="eyebrow">MAKE YOURSELF AT HOME</p><h1 data-populated={hasItems||conversation||busy||Boolean(pending)||undefined}>{greeting}</h1><p className="greeting-line">{greetingLine}</p></div>
     {debug?<div className="counter-reply" role="log" aria-label="Order messages" aria-live="polite" aria-relevant="additions text">{lastRequest&&<p className="last-request"><span className="sr-only">You said: </span>“{lastRequest}”</p>}{messages.length>1&&lastAnswer&&<p className="barista-answer">{lastAnswer}</p>}</div>:<div className="counter-reply" role="status" aria-label="Barista message">{notice&&!(notice.kind==='question'&&pending)&&<p className="barista-answer">{notice.text}</p>}{!notice&&change&&<span key={change.after.revision} className="sr-only">Order updated.</span>}</div>}
-    <div className="counter-voice"><Button type="button" className="talk-button" data-listening={listening||undefined} data-active={conversation||undefined} aria-label={conversation?'End conversation':'Talk to barista'} aria-pressed={conversation} disabled={!conversation&&(!voiceSupported||!liveReady||busy)} onClick={()=>conversation?endConversation():startConversation()}><span className="talk-icon"><Icon kind="mic"/></span><span>{conversation?'End conversation':'Talk to barista'}</span>{conversation&&<span className="conversation-dot" aria-hidden="true"/>}</Button><p className="voice-state" role="status">{voiceState}</p></div>
+    <div className="counter-voice"><Button type="button" className="talk-button" data-listening={listening||undefined} data-active={conversation||undefined} aria-label={conversation?'End conversation':'Talk to barista'} aria-describedby="voice-status" aria-pressed={conversation} disabled={!conversation&&(!voiceSupported||!liveReady||busy)} onClick={()=>conversation?endConversation():startConversation()}><span className="talk-icon"><Icon kind="mic"/></span><span>{conversation?'End conversation':'Talk to barista'}</span>{conversation&&<span className="conversation-dot" aria-hidden="true"/>}</Button><p id="voice-status" className="voice-state" role="status">{voiceState}</p></div>
     {debug&&<VoicePreview transcript={interim} preparing={preparing} preview={preview}/>}
     {pending&&<div className="clarification"><p>{pending.question}</p><Button type="button" onClick={cancelQuestion}>Cancel question</Button></div>}
     {busy&&<Button className="cancel-request" type="button" onClick={()=>{cancel();setError('Request cancelled. Your cart is unchanged.');}}>Cancel request</Button>}
     {error&&<p className="error" role="alert">{error}</p>}
+    {error&&lastRequest&&!lastAnswer&&!text&&!busy&&<Button type="button" onClick={()=>{
+     if(conversation)endConversation();
+     setText(lastRequest);
+     setError('');
+     setTyping(true);
+     textInput.current?.focus();
+    }}>Edit last request</Button>}
     {(!configReady||connectionError)&&<div className="live-connection">{!configReady?<p role="status">Connecting to your barista…</p>:<><p className="error" role="alert">{connectionError}</p><Button type="button" onClick={()=>{cancel();setConfig(current=>({...current,liveAvailable:false}));setConfigReady(false);setError('');setConnectionAttempt(attempt=>attempt+1);}}>Retry connection</Button></>}</div>}
     <div className="counter-alternatives"><Button type="button" aria-expanded={typing} aria-controls="typed-order" onClick={toggleTyping}>{typing?'Hide typing':'Type instead'}</Button><span aria-hidden="true">·</span><Button type="button" ref={menuTrigger} aria-controls="browse-menu" aria-expanded={menuOpen} onClick={openMenu}>Browse menu</Button></div>
     {typing&&<form id="typed-order" className="typed-order" onSubmit={event=>{event.preventDefault();submit(text);}}><Field className="typed-order-field"><FieldLabel className="sr-only">Tell us your order</FieldLabel><Input ref={textInput} id="order-input" enterKeyHint="send" maxLength={600} value={text} onFocus={()=>{if(conversation)endConversation();}} onValueChange={(value,details)=>{if(value.length>600){details.cancel();return;}if(conversation)endConversation();setText(value);}} placeholder="An iced latte with oat milk…" autoComplete="off"/></Field><Button type="submit" disabled={!text.trim()||!liveReady||busy} aria-label="Send order"><Icon kind="arrow"/></Button></form>}
     <details className="counter-details"><summary>Conversation settings & details</summary><label className="spoken-replies"><Checkbox checked={replies} onCheckedChange={checked=>setReplies(checked===true)}><CheckboxIndicator/></Checkbox> Spoken replies</label><label className="spoken-replies"><Checkbox checked={debug} onCheckedChange={checked=>setDebug(checked===true)}><CheckboxIndicator/></Checkbox> Debug mode</label>{debug&&<><div className="conversation-history">{messages.map((message,index)=><p key={index}><strong>{message.role==='assistant'?'barista':'You'}</strong> {message.text}</p>)}</div>{localTiming&&<details className="diagnostics" aria-label="Local voice timing"><summary>Local voice timing</summary><p>Milliseconds from microphone click to the next animation callback.</p><pre>{JSON.stringify(localTiming)}</pre></details>}{metrics&&<details className="diagnostics"><summary>Turn diagnostics</summary><p>{metrics.totalRequests} requests · {Math.round(metrics.totalMs)} ms</p></details>}<p>Menu version {order.catalogVersion}</p></>}<Button type="button" onClick={startNewOrder}>Start new order</Button></details>
-   </section><div className="counter-order"><OrderPanel debug={debug} storeLabel={store?storeAddress(store):'Default café'} menuDirectory={menuDirectory.data} order={order} quote={quote} pricingStatus={pricing.status} pricingLoading={pricing.loading} onRefreshPrices={pricing.refresh} change={change} commit={commit} update={update} demoPaid={demoPaid} checkoutDisabled={busy||Boolean(pending)} onCheckout={openCheckout}/></div></div>
+   </section><div className="counter-order"><OrderPanel debug={debug} storeLabel={store?storeAddress(store):'Default café'} menuDirectory={menuDirectory.data} order={order} quote={quote} pricingStatus={demoPaid?'Price at demo checkout':pricing.status} pricingLoading={pricing.loading} onRefreshPrices={pricing.refresh} change={change} commit={commit} update={update} demoPaid={demoPaid} checkoutDisabled={busy||Boolean(pending)} onCheckout={openCheckout}/></div></div>
    {hasItems&&!demoPaid&&<a className="mobile-order-shortcut" href="#your-order" aria-label={'View your order, '+itemCount+' '+(itemCount===1?'item':'items')}><span>View order <span className="shortcut-count">{itemCount}</span></span><strong>{quote.subtotalCents===null?'Review':formatMoney(quote.estimated?quote.subtotalCents:quote.totalCents??quote.subtotalCents)}{quote.subtotalCents!==null&&<small>{quote.estimated?'estimated · before tax':'total'}</small>}</strong><Icon kind="arrow"/></a>}
    {checkoutOpen&&<DemoCheckout debug={debug} order={order} store={activeStore} quote={quote} priceKey={priceKey} expiresAt={verifiedQuote?expiryTime(verifiedQuote.expiresAt):null} menuDirectory={menuDirectory.data} onClose={()=>setCheckout(null)} onPayment={simulatePayment}/>}
-   {menuOpen&&<MenuSheet onClose={closeMenu}>{menuView}<div className="catalog-note"><p>Product photos show menu items. Demo menu prices; live store quotes when available.</p>{(menuDirectory.isError||catalog.isError)&&<p>Refresh failed. Showing the last good menu.</p>}<Button type="button" disabled={menuDirectory.isFetching||catalog.isFetching} onClick={()=>{void menuDirectory.refetch();void catalog.refetch();}}>Refresh menu</Button></div></MenuSheet>}
+   {menuOpen&&<MenuSheet onClose={closeMenu}>{menuView}<div className="catalog-note"><p>Product photos show menu items. Demo menu prices; live store quotes when available.</p>{menuDirectory.error instanceof MenuDirectoryVersionError
+    ?<p role="status">A newer menu is available. Finish this order before reloading to switch menus.</p>
+    :(menuDirectory.isError||catalog.isError)&&<p>Refresh failed. Showing the last good menu.</p>}<Button type="button" disabled={menuDirectory.isFetching||catalog.isFetching} onClick={()=>{void menuDirectory.refetch();void catalog.refetch();}}>Refresh menu</Button></div></MenuSheet>}
   </>}
   <footer><span>A practice order, made your way.</span><span>No payment or café order placed.</span></footer>
  </main></div>;

@@ -27,6 +27,37 @@ test('plain exact name and limited wrapper grammar resolve',async()=>{for(const 
 test('explicit quantity matches exactly',async()=>{assert.equal((await resolveOrderQuote(menu(['two grande lattes'],'Grande',2),options)).items[0].quantity,2);assert.equal((await resolveOrderQuote(menu(['two grande lattes']),options)).items.length,0)});
 test('never ignore customizations, unknown history, other products or sizes',async()=>{for(const text of ['grande latte with oat milk','grande latte no foam','grande latte extra hot','grande latte and a cookie','venti latte','grande mocha','make it regular','grande latte 2 shots']){const q=await resolveOrderQuote(menu([text]),options);assert.equal(q.items.length,0,text);assert.equal(q.unpriced[0].reason,'unsupported_instructions')}});
 test('all instructions must independently match configuration',async()=>assert.equal((await resolveOrderQuote(menu(['grande latte','with vanilla']),options)).items.length,0));
+test('manual edits and duplicates price a validated plain order using current fields',async()=>{
+ const original=menu(['one grande latte']);
+ const resized=applyCommands(original,[{type:'update-menu',itemId:'menu-1',changes:{size:'Venti',quantity:2}}]);
+ const duplicate=applyCommands(resized,[{type:'duplicate',itemId:'menu-1',changes:{size:'Tall',quantity:3}}]);
+ const manual=applyCommands(createOrder(),[
+  {type:'add-menu',identity:product.identity,size:'Venti',quantity:2},
+  {type:'add-menu',identity:product.identity,size:'Tall',quantity:3},
+ ]);
+ const expected={items:[{itemId:'menu-1',sku:'121966',quantity:2,modifiers:[]},{itemId:'menu-2',sku:'41',quantity:3,modifiers:[]}],unpriced:[]};
+ assert.deepEqual(await resolveOrderQuote(duplicate,options),expected);
+ assert.deepEqual(await resolveOrderQuote(manual,options),expected);
+ assert.deepEqual(await resolveOrderQuote(applyCommands(duplicate,[{type:'undo'}]),options),{items:[expected.items[0]],unpriced:[]});
+ assert.deepEqual(await resolveOrderQuote(applyCommands(resized,[{type:'undo'}]),options),{items:[{itemId:'menu-1',sku:'42',quantity:1,modifiers:[]}],unpriced:[]});
+});
+test('edits cannot convert old mismatched text or a customization into a plain drink',async()=>{
+ for(const instructions of [['two venti lattes'],['one grande latte with an extra shot'],['one grande latte','with oat milk']]){
+  const original=menu(instructions);
+  const resized=applyCommands(original,[{type:'update-menu',itemId:'menu-1',changes:{size:'Venti',quantity:2}}]);
+  assert.deepEqual(resized.menuItems[0].instructions,instructions);
+  for(const order of [resized,applyCommands(resized,[{type:'duplicate',itemId:'menu-1'}])]){
+   const {items,unpriced}=await resolveOrderQuote(order,options);
+   assert.deepEqual(items,[]);
+   assert.deepEqual(unpriced,order.menuItems.map(({id})=>({itemId:id,reason:'unsupported_instructions'})));
+  }
+ }
+});
+test('an old plain request cannot prove a different product',async()=>{
+ const original=menu(['one grande latte']);
+ const replaced=applyCommands(original,[{type:'update-menu',itemId:'menu-1',changes:{identity:'406:Hot'}}]);
+ assert.deepEqual(await resolveOrderQuote(replaced,options),{items:[],unpriced:[{itemId:'menu-1',reason:'unsupported_instructions'}]});
+});
 test('detail identity and size must match and SKU valid',async()=>{for(const raw of [{products:[{...detail.products[0],formCode:'Iced'}]},{products:[{...detail.products[0],sizes:[]}]},{products:[{...detail.products[0],sizes:[{sizeCode:'Grande',sku:'bad'}]}]}])assert.equal((await resolveOrderQuote(menu([],'Tall'),{...options,resolveProduct:async()=>raw})).items.length,0)});
 test('detail failures mark line unavailable',async()=>assert.equal((await resolveOrderQuote(menu([],'Tall'),{...options,resolveProduct:async()=>{throw Error('secret')}})).unpriced[0].reason,'product_unavailable'));
 test('legacy defaults resolve catalog SKU but modifications remain unavailable',async()=>{for(const changes of [{},{shots:3}]){const o=applyCommands(createOrder(catalog.version),[{type:'add',productId:'latte',changes}]);const q=await resolveOrderQuote(o,options);assert.equal(q.items.length,Object.keys(changes).length?0:1)}});

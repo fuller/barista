@@ -2,15 +2,55 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {quoteKey,acceptQuote,unknownQuote} from '../src/ui/quote-cache.mjs';
 import {pricingAvailable} from '../src/ui/quote-cache.mjs';
+import {createOrder,applyCommands} from '../src/domain/order.mjs';
+import {createQuoteApi} from '../src/server/quote-api.mjs';
 test('configured pricing is enabled only from explicit public availability',()=>{assert.equal(pricingAvailable({pricing:{available:true}}),true);for(const value of [{},{pricing:{}},{pricing:{available:false}},{pricing:{available:'true'}}])assert.equal(pricingAvailable(value),false);});
 const order={revision:2,catalogVersion:'v1',items:[],menuItems:[{id:'menu-1',quantity:1,size:'grande',instructions:[]}]};
 const store={storeId:'store-a',sourceStoreNumber:'85278-313836',selectionToken:'token-a'};
 const quote={storeId:'store-a',revision:2,source:'starbucks',storeNumber:'85278-313836',expiresAt:Date.now()+60000,items:[{itemId:'menu-1',quantity:1,unitCents:500,totalCents:500,lines:[{label:'Drink',amountCents:500}]}],subtotalCents:500,taxCents:44,totalCents:544};
 test('cache reuses semantic carts while partitioning catalog, configuration and caller scope',()=>{assert.deepEqual(quoteKey(order,store,'scope-a'),quoteKey({...order,revision:3,history:[{anything:true}],nextId:99,confirmed:true,menuItems:[{...order.menuItems[0],id:'menu-99'}]},store,'scope-a'));for(const next of [{...order,catalogVersion:'v2'},{...order,menuItems:[{...order.menuItems[0],instructions:['extra hot']}]}])assert.notDeepEqual(quoteKey(order,store,'scope-a'),quoteKey(next,store,'scope-a'));assert.notDeepEqual(quoteKey(order,store,'scope-a'),quoteKey(order,store,'scope-b'));});
+test('manual and originally plain text orders share a quote key after edits',()=>{
+ const manual=applyCommands(createOrder(),[{type:'add-menu',identity:'407:Hot',size:'Venti',quantity:2}]);
+ const parsed=applyCommands(createOrder(),[{type:'add-menu',identity:'407:Hot',size:'Grande',instructions:['one grande latte']}]);
+ const manualDefault=applyCommands(createOrder(),[{type:'add-menu',identity:'407:Hot'}]);
+ const edited=applyCommands(parsed,[{type:'update-menu',itemId:'menu-1',changes:{size:'Venti',quantity:2}}]);
+ const unknown=applyCommands(parsed,[{type:'update-menu',itemId:'menu-1',changes:{size:'Venti',quantity:2,instructions:['one grande latte','extra hot']}}]);
+ assert.deepEqual(quoteKey(manual,store),quoteKey(edited,store));
+ assert.deepEqual(quoteKey(manualDefault,store),quoteKey(parsed,store));
+ assert.notDeepEqual(quoteKey(manual,store),quoteKey(unknown,store));
+});
 test('correlation rejects stale, foreign and expired results',()=>{assert.ok(acceptQuote(order,quote,store));for(const next of [{...quote,revision:1},{...quote,items:[{...quote.items[0],itemId:'other'}]},{...quote,expiresAt:'2000-01-01'},{...quote,storeNumber:'other'}])assert.equal(acceptQuote(order,next,store),null);});
 test('partial quote keeps supplied line but hides totals',()=>{const next={...order,menuItems:[...order.menuItems,{id:'menu-2',quantity:1}]};const result=acceptQuote(next,quote,store);assert.equal(result.subtotalCents,null);assert.equal(result.totalCents,null);assert.equal(result.items[0].totalCents,500);assert.equal(result.unpricedItemCount,1);});
 test('unknown prices never contain sample amounts',()=>{const result=unknownQuote(order);assert.equal(result.items[0].totalCents,null);assert.equal(result.totalCents,null);});
-test('request forwards cancellation and rejects unavailable pricing',async()=>{const {requestQuote}=await import('../src/ui/quote-cache.mjs');const original=globalThis.fetch;const controller=new AbortController();let calls=0;globalThis.fetch=async(url,options)=>{calls++;assert.equal(url,'/api/quote');assert.equal(options.signal,controller.signal);assert.deepEqual(JSON.parse(options.body),{order,storeId:store.storeId,selectionToken:store.selectionToken});return {ok:false};};try{await assert.rejects(requestQuote(order,store,controller.signal),/Live pricing unavailable/);assert.equal(calls,1);}finally{globalThis.fetch=original;}});
+test('request forwards cancellation and rejects unavailable pricing',async()=>{const {requestQuote}=await import('../src/ui/quote-cache.mjs');const original=globalThis.fetch;const controller=new AbortController();let calls=0;globalThis.fetch=async(url,options)=>{calls++;assert.equal(url,'/api/quote');assert.equal(options.signal,controller.signal);assert.deepEqual(JSON.parse(options.body),{order:{...order,history:[]},storeId:store.storeId,selectionToken:store.selectionToken});return {ok:false};};try{await assert.rejects(requestQuote(order,store,controller.signal),/Live pricing unavailable/);assert.equal(calls,1);}finally{globalThis.fetch=original;}});
+
+test('quote requests pass the body cap after 69 edits and omit every deleted note',async()=>{
+ const {requestQuote}=await import('../src/ui/quote-cache.mjs');
+ const base=applyCommands(createOrder(),[{type:'add-menu',identity:'407:Hot'}]);
+ const secret='deleted request ☕'.repeat(26);
+ let edited=base;
+ for(let index=0;index<34;index++)edited=applyCommands(edited,[{type:'add-menu',identity:'407:Hot',instructions:[secret]}]);
+ for(let index=35;index>1;index--)edited=applyCommands(edited,[{type:'remove',itemId:`menu-${index}`}]);
+ assert.equal(edited.history.length,69);
+ assert.ok(new TextEncoder().encode(JSON.stringify(edited)).byteLength>65536);
+ const compact={...edited,history:[]},bodies=[];
+ const handler=createQuoteApi({verifyStore:async()=>store,resolveOrder:async received=>{
+  assert.deepEqual(received,compact);
+  return {items:[{itemId:'menu-1',sku:'42',quantity:1,modifiers:[]}],unpriced:[]};
+ },service:{quote:async()=>({...quote,estimated:false,currency:'USD'})}});
+ const original=globalThis.fetch;
+ try{
+  globalThis.fetch=async(url,options)=>{
+   bodies.push(options.body);
+   return handler(new Request(new URL(url,'https://barista.example'),options));
+  };
+  assert.equal((await requestQuote(edited,store)).totalCents,544);
+  assert.equal((await requestQuote(compact,store)).totalCents,544);
+  assert.equal(bodies[0],bodies[1]);
+  assert.doesNotMatch(bodies[0],/deleted request/);
+  assert.equal(edited.history.length,69);
+ }finally{globalThis.fetch=original;}
+});
 
 test('explicit unknown rows preserve partial amounts and suppress totals',()=>{const next={...order,menuItems:[...order.menuItems,{id:'menu-2',quantity:1}]};const result=acceptQuote(next,{...quote,subtotalCents:null,taxCents:null,totalCents:null,items:[...quote.items,{itemId:'menu-2',quantity:1,unitCents:null,totalCents:null,lines:[]}]},store);assert.equal(result.subtotalCents,null);assert.equal(result.unpricedItemCount,1);assert.equal(result.pricedSubtotalCents,500);});
 test('invalid item and aggregate arithmetic is rejected',()=>{for(const value of [{...quote,items:[{...quote.items[0],totalCents:501}]},{...quote,subtotalCents:501},{...quote,totalCents:545},{...quote,items:[{...quote.items[0],lines:[{label:'bad',amountCents:499}]}]}])assert.equal(acceptQuote(order,value,store),null);});

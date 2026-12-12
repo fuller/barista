@@ -1,10 +1,10 @@
 import {expect,test} from 'e2e';
-import {chooseStore,fixtureStores,installStoreFixture} from './store-fixture';
+import {chooseStore,fixtureStores,installStoreFixture,storeLookupRoute,storeSearchQuery} from './store-fixture';
 
 for(const width of [1440,390])test(`store location input accepts keyboard ZIP and city searches at ${width}px`,async({app,screen,browser})=>{
  await browser.setViewport({width,height:900});
  const queries:string[]=[];
- await browser.route('**/api/stores?*',route=>{queries.push(new URL(route.request.url).searchParams.get('q')??'');return route.fulfill({json:{stores:fixtureStores}});});
+ await browser.route(storeLookupRoute,route=>{if(route.request.method==='POST')queries.push(String(storeSearchQuery(route.request)));return route.fulfill({json:{stores:fixtureStores}});});
  await app.open('/');await chooseStore(screen,{browse:false,typing:false});await screen.getByRole('button',{name:'Change store'}).click();const input=screen.getByLabel('ZIP code or city');
  await expect(input).toBeVisible();
  const geometry=await input.boundingBox();
@@ -21,8 +21,8 @@ for(const width of [1440,390])test(`store location input accepts keyboard ZIP an
 
 test('search errors and empty results recover; latest city search wins',async({app,screen,browser})=>{
  let release:()=>void=()=>{};const held=new Promise<void>(resolve=>{release=resolve;});
- await browser.route('**/api/stores?*',async route=>{
-  const q=new URL(route.request.url).searchParams.get('q');
+ await browser.route(storeLookupRoute,async route=>{
+  const q=storeSearchQuery(route.request);
   if(q==='fail')return route.fulfill({status:503,json:{error:'offline'}});
   if(q==='empty')return route.fulfill({json:{stores:[]}});
   if(q==='old'){await held;try{await route.fulfill({json:{stores:[fixtureStores[0]]}});}catch{}return;}

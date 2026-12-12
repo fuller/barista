@@ -1,6 +1,82 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveDrinkIngredients } from '../src/domain/drink-ingredients.mjs';
+import * as drinkIngredients from '../src/domain/drink-ingredients.mjs';
+import { drinkComposition } from '../src/ui/drink-composition.mjs';
+
+const { resolveDrinkIngredients } = drinkIngredients;
+const macchiato = { id: 'item-1', identity: '413:Hot', name: 'Caramel Macchiato', size: 'Grande', instructions: [] };
+const matcha = { id: 'item-2', identity: '468:Hot', name: 'Matcha Latte', size: 'Grande', instructions: [] };
+const withInstruction = (item, instruction) => ({ ...item, instructions: [...item.instructions, instruction] });
+
+test('bounded quantity grammar respects flavor, unit, operation, and recipe independently per line', () => {
+  const defaults = { status: 'available', ingredients: [
+    { group: 'inclusions', id: 'matcha', label: 'Matcha Powder', unit: 'scoop', quantity: 3, includedQuantity: 3 },
+  ] };
+  for (const instruction of ['add two matcha powder scoops', 'add two scoops of matcha powder']) {
+    const state = resolveDrinkIngredients([instruction, 'remove one matcha powder scoop'], defaults);
+    assert.equal(state[0].quantity, 4, instruction);
+    assert.equal(state[0].estimatedExtra, 1, instruction);
+  }
+  for (const instruction of ['two stevia packets', 'two packets of stevia']) {
+    const state = resolveDrinkIngredients([instruction]);
+    assert.equal(state.find(entry => entry.id === 'stevia')?.quantity, 2, instruction);
+  }
+  for (const instruction of ['two matcha powder pumps', "don't add two matcha powder scoops", 'extra matcha or vanilla']) {
+    assert.deepEqual(resolveDrinkIngredients([instruction], defaults).map(entry => entry.quantity), [3], instruction);
+  }
+  const swapped = resolveDrinkIngredients(['swap matcha powder for two vanilla bean powder scoops'], defaults);
+  assert.deepEqual(swapped.map(entry => [entry.id, entry.quantity]), [['matcha', 0], ['vanilla-bean', 2]]);
+});
+
+test('modifier outcomes distinguish applied, already satisfied, and unresolved on two prepared drinks', () => {
+  for (const [item, ingredient, unit, change] of [
+    [macchiato, 'vanilla', 'pump', 'add two extra vanilla pumps'],
+    [matcha, 'matcha powder', 'scoop', 'add two matcha powder scoops'],
+  ]) {
+    const changed = withInstruction(item, change);
+    const applied = drinkIngredients.resolveDrinkModifierChange(item, changed);
+    assert.equal(applied.status, 'applied');
+    assert.deepEqual(applied.changes.map(entry => [entry.unit, entry.previousQuantity, entry.quantity, entry.includedQuantity, entry.estimatedExtra]), [[unit, 3, 5, 3, 2]]);
+    const removed = withInstruction(changed, `no ${ingredient}`);
+    const removal = drinkIngredients.resolveDrinkModifierChange(changed, removed);
+    assert.equal(removal.status, 'applied');
+    assert.deepEqual(removal.changes.map(entry => [entry.previousQuantity, entry.quantity, entry.estimatedExtra]), [[5, 0, 0]]);
+    assert.equal(drinkIngredients.resolveDrinkModifierChange(removed, withInstruction(removed, `no ${ingredient}`)).status, 'already-satisfied');
+    assert.equal(drinkIngredients.resolveDrinkModifierChange(removed, withInstruction(removed, `remove the extra ${ingredient}`)).status, 'already-satisfied');
+    assert.deepEqual(drinkIngredients.resolveDrinkModifierChange(item, withInstruction(item, `don't ${change}`)).changes, []);
+    const mixed = drinkIngredients.resolveDrinkModifierChange(item, withInstruction(item, `${change} and add magic sprinkles`));
+    assert.equal(mixed.status, 'unresolved');
+    assert.match(mixed.unresolved.join(' '), /magic sprinkles/);
+    assert.equal(mixed.changes[0]?.quantity, 5);
+  }
+  const alreadyThree = withInstruction(macchiato, 'make that three pumps of vanilla syrup');
+  assert.equal(drinkIngredients.resolveDrinkModifierChange(macchiato, alreadyThree).status, 'already-satisfied');
+});
+
+test('modifier feedback handles milk and avoids claiming unsupported or packaged changes', () => {
+  const milk = withInstruction(macchiato, 'make it oat milk');
+  assert.equal(drinkComposition(milk).layers.find(layer => layer.kind === 'milk')?.label, 'Oatmilk');
+  assert.equal(drinkIngredients.resolveDrinkModifierChange(macchiato, milk).status, 'applied');
+  assert.equal(drinkIngredients.resolveDrinkModifierChange(milk, withInstruction(milk, 'use oat milk')).status, 'already-satisfied');
+  assert.equal(drinkIngredients.resolveDrinkModifierChange(macchiato, withInstruction(macchiato, 'extra ice')).status, 'unresolved');
+  const juice = { id: 'item-3', identity: '34920:Packaged', size: null, instructions: [] };
+  const outcome = drinkIngredients.resolveDrinkModifierChange(juice, withInstruction(juice, 'add vanilla syrup'));
+  assert.equal(outcome.status, 'unresolved');
+  assert.deepEqual(outcome.changes, []);
+  const unavailable = { ...macchiato, size: 'Unknown' };
+  assert.equal(drinkIngredients.resolveDrinkModifierChange(unavailable, withInstruction(unavailable, 'no vanilla syrup')).status, 'unresolved');
+});
+
+test('short vanilla cold foam is accepted only when the selected recipe disambiguates it', () => {
+  const instruction = 'add extra vanilla cold foam';
+  const ambiguous = drinkIngredients.resolveDrinkModifierChange(macchiato, withInstruction(macchiato, instruction));
+  assert.equal(ambiguous.status, 'unresolved');
+  assert.deepEqual(ambiguous.changes, []);
+  const pecan = { id: 'item-4', identity: '40869:Iced', name: 'Iced Pecan Crunch Latte', size: 'Grande', instructions: [] };
+  const selected = drinkIngredients.resolveDrinkModifierChange(pecan, withInstruction(pecan, instruction));
+  assert.equal(selected.status, 'applied');
+  assert.deepEqual(selected.changes.map(entry => [entry.id, entry.previousQuantity, entry.quantity]), [['vanilla-sweet-cream', 1, 2]]);
+});
 
 test('a scoped negated list suppresses every ingredient it names', () => {
   for (const instruction of [

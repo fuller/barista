@@ -16,7 +16,7 @@ export interface Drink {
   decaf: boolean; ice: 'none' | 'light' | 'regular' | 'extra'; whip: boolean;
   quantity: number; explicit: string[];
 }
-export interface MenuLine { id:`menu-${number}`; identity:string; name:string; size:string|null; quantity:number; instructions:string[]; }
+export interface MenuLine { id:`menu-${number}`; identity:string; name:string; size:string|null; quantity:number; instructions:string[]; instructionOrigins?:Array<{identity:string;size:string|null;quantity:number}>; }
 export type MenuChanges = Partial<Pick<MenuLine,'identity'|'size'|'quantity'|'instructions'>>;
 export interface Order { catalogVersion?:string; revision: number; items: Drink[]; menuItems?:MenuLine[]; confirmed: boolean; history: Array<{items: Drink[]; menuItems?:MenuLine[]; confirmed: boolean}>; nextId: number; }
 export type Changes = Partial<Omit<Drink, 'id' | 'explicit'>>;
@@ -33,6 +33,7 @@ export interface AdapterTurnInput extends TurnInput { clarificationContext?:{ su
 export interface DecisionAdapter { interpretTurn(input:AdapterTurnInput,context?:{signal?:AbortSignal}):Promise<Interpretation>; }
 
 export interface PendingClarification {
+  kind?: 'menu-target';
   originalText: string; question: string; revision: number;
   answers: string[]; targetIds: string[];
 }

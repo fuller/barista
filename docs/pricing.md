@@ -26,7 +26,9 @@ The private service accepts only rebuilt quote configurations, not arbitrary URL
 
 Server quotes are isolated by caller, store, fulfillment, SKU, quantity and modifiers. Pending requests coalesce with at most 32 active subscribers per configuration. Cancelled subscribers detach immediately; the last cancellation aborts the shared producer. Expiry never exceeds upstream lifetime or five minutes. Cancellation does not cancel another subscriber's shared work. A cleared session cannot be repopulated by late work.
 
-TanStack Query and a tab-scoped `sessionStorage` cache retain complete verified cart quotes: at most 32 entries and 512 KiB. Keys include caller namespace, source menu version, store and exact ordered configurations. Revision/history changes or new line IDs may reuse the same cart quote only after validation and row remapping. Corrupt, expired or mismatched records are discarded. Demo estimates are calculated locally and never persisted as verified quotes.
+Quote requests send current lines with empty undo history. A line can retain the original product, size and count for each request after edits. The server checks that each sentence names the same product and fully matches that original shape. Only then can the current count and size be quoted as plain. Unknown modifiers remain unverified.
+
+Only complete quotes without menu request text persist in the tab cache, up to 32 entries and 512 KiB. Older cache records are cleared on startup. Custom text and incomplete results stay in memory. The UI explains when a partial quote leaves the entire cart on estimated pricing. Keys include caller namespace, source menu version, store and exact ordered configurations. Revision/history changes or new line IDs may reuse the same cart quote only after validation and row remapping. Corrupt, expired or mismatched records are discarded. Demo estimates are calculated locally and never persisted as verified quotes.
 
 **Refresh prices** bypasses both cache layers. A failed refresh never extends old expiry. Product-detail reads deduplicate identities and use at most four concurrent requests. Cart commits do not wait for pricing.
 

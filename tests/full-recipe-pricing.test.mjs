@@ -4,9 +4,32 @@ import directory from '../src/catalog/data/starbucks-menu-directory.json' with {
 import {menuRecipeSnapshot,getMenuRecipe} from '../src/catalog/menu-recipes.mjs';
 import {createOrder,applyCommands} from '../src/domain/order.mjs';
 import {getDemoMenuPrice,quoteDemoOrder} from '../src/domain/demo-pricing.mjs';
+import {drinkComposition} from '../src/ui/drink-composition.mjs';
 
 const rates={syrups:20,sauces:25,inclusions:50,toppings:60,coldFoams:125};
 const orderFor=(identity,size,instructions=[])=>applyCommands(createOrder(),[{type:'add-menu',identity,size,instructions}]);
+
+test('either pump word order makes the same cup and per-drink estimate through reversal and resize',()=>{
+ const identity='413:Hot';
+ const product=directory.products.find(product=>product.identity===identity);
+ const expected=(size,instructions,quantity,unitCents)=>{
+  const order=orderFor(identity,size,instructions);
+  const cup=drinkComposition(order.menuItems[0],product);
+  const quote=quoteDemoOrder(order);
+  assert.equal(cup.accents.find(entry=>entry.id==='vanilla')?.quantity??0,quantity,JSON.stringify(instructions));
+  assert.equal(quote.items[0].unitCents,unitCents,JSON.stringify(instructions));
+  assert.equal(quote.subtotalCents,unitCents);
+ };
+ expected('Grande',[],3,575);
+ for(const add of ['add two extra vanilla pumps','add two extra pumps of vanilla syrup']){
+  expected('Grande',[add],5,615);
+  expected('Grande',[add,'take out one vanilla pump'],4,595);
+  expected('Grande',[add,'remove the extra vanilla'],3,575);
+  expected('Grande',[add,'no vanilla'],0,575);
+  expected('Grande',[add,'no vanilla','restore vanilla to default'],3,575);
+  expected('Tall',[add],4,565);
+ }
+});
 test('every saved prepared size has source defaults and starts at its stored base estimate',()=>{
  assert.equal(menuRecipeSnapshot.directoryVersion,directory.version);
  let sizes=0;
@@ -45,8 +68,7 @@ test('included paid ingredients across the full menu charge only above their sou
  }
  assert.ok(checks>300);
 });
-test('every prepared drink size has a nonempty, bounded cup preview from saved defaults',async()=>{
- const {drinkComposition}=await import('../src/ui/drink-composition.mjs');
+test('every prepared drink size has a nonempty, bounded cup preview from saved defaults',()=>{
  for(const product of directory.products.filter(p=>p.productType==='Beverage'&&p.formCode!=='Packaged')){
   for(const size of product.sizes){
    const item=orderFor(product.identity,size.sizeCode).menuItems[0],visual=drinkComposition(item,product);
@@ -58,11 +80,27 @@ test('every prepared drink size has a nonempty, bounded cup preview from saved d
   }
  }
 });
-test('coffee traveler previews use the published full container size rather than one nutrition serving',async()=>{
- const {drinkComposition}=await import('../src/ui/drink-composition.mjs');
+test('coffee traveler previews use the published full container size rather than one nutrition serving',()=>{
  for(const identity of ['873068655:Hot','873068657:Hot']){
   const product=directory.products.find(p=>p.identity===identity);
   const visual=drinkComposition(orderFor(identity,null).menuItems[0],product);
   assert.equal(visual.capacityOz,96);assert.equal(visual.sizeLabel,'Traveler');
  }
+});
+
+test('changing milk type after halving milk preserves amount, extra shot, foam removal and price',()=>{
+ const product=directory.products.find(p=>p.identity==='407:Hot');
+ const notes=['one latte','add an extra shot','halve the milk','remove the foam'];
+ function inspect(instructions){
+  const order=orderFor(product.identity,'Grande',instructions);
+  const cup=drinkComposition(order.menuItems[0],product);
+  assert.equal(quoteDemoOrder(order).subtotalCents,650);
+  assert.ok(!cup.layers.some(layer=>layer.kind==='foam'));
+  return cup.layers.find(layer=>layer.kind==='milk');
+ }
+ const before=inspect(notes);
+ const changed=inspect([...notes,'make it oat milk']);
+ assert.equal(changed.label,'Oatmilk');
+ assert.equal(changed.volumeMl,before.volumeMl);
+ assert.equal(inspect([...notes,'make it regular oat milk']).volumeMl,before.volumeMl*2);
 });

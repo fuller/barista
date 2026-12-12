@@ -1,3 +1,4 @@
+import {readLimitedJson} from '../limited-json.mjs';
 import {validateOrder} from '../domain/order.mjs';
 import {createStarbucksPricingSource,pricingServiceConfigured,pricingServiceConfiguration} from '../adapters/starbucks-pricing-source.mjs';
 import {createStarbucksQuoteService} from '../application/starbucks-quote-service.mjs';
@@ -11,10 +12,8 @@ export {initializeQuoteSession} from './pricing-session.mjs';
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const handlers=new WeakMap();
 async function readInput(request){
- const reader=request.body?.getReader();if(!reader)throw Error();let size=0;const chunks=[];
- for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>65536){await reader.cancel();throw Object.assign(Error(),{status:413});}chunks.push(value);}
- const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
- const body=JSON.parse(new TextDecoder().decode(bytes));if(!body||Object.keys(body).sort().join(',')!=='order,selectionToken,storeId')throw Error();validateOrder(body.order);return body;
+ const body=await readLimitedJson(request);
+ if(!body||Object.keys(body).sort().join(',')!=='order,selectionToken,storeId')throw Error();validateOrder(body.order);return body;
 }
 export function createQuoteApi({resolveOrder,service,verifyStore=async()=>{throw Error();},now=Date.now,onFailure=event=>console.warn(event)}={}){
  let resolving=0;

@@ -9,6 +9,7 @@ for(const width of [1440,390])test(`voice counter starts quiet with inline order
  });
  await app.open('/');await chooseStore(screen,{browse:false,typing:false});
  await expect(screen.getByRole('heading',{name:'Hello.',exact:true})).toBeVisible();
+ await expect(screen.getByText(/browser transcribes.*OpenRouter.*partial/i)).toBeVisible();
  await expect(screen.getByRole('button',{name:'Talk to barista',exact:true})).toBeVisible();
  await expect(screen.getByRole('region',{name:'Full menu',exact:true})).toHaveCount(0);
  await expect(screen.getByLabel('Tell us your order',{exact:true})).toHaveCount(0);

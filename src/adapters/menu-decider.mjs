@@ -8,6 +8,7 @@ import { readDecisionChoice } from './decision-choice.mjs';
 import { DEFAULT_MODEL, DEFAULT_MENU_PROFILE } from './config.mjs';
 import { clarification } from './clarification.mjs';
 import { applyCommands } from '../domain/order.mjs';
+import { canAppendMenuRequest, eligibleMenuTargetIds, MENU_TARGET_QUESTION, REPEAT_MENU_CHANGE } from '../domain/menu-target.mjs';
 import {tryMenuAddBatch} from './menu-add-batch.mjs';
 const menu = validateMenuDirectory(directory), products = new Map(menu.products.map(p => [p.identity, p]));
 export function buildMenuIdentityGroups(rows) {
@@ -29,6 +30,8 @@ const beverageSchedulingHint = buildBeverageSchedulingHint(menu.products, identi
 const choice = (instructions, criteria) => ({ type: 'choice', instructions, criteria });
 const criteria = values => Object.fromEntries(values.map(v => [String(v), String(v)]));
 const record = v => v && typeof v === 'object' && !Array.isArray(v);
+const noteUpdate = values => values.action === 'update' && values.targetScope === 'item' && ['replacementRequested', 'sizeRequested', 'quantityRequested'].every(field => values[field] === 'absent');
+const fullRequestHistory = 'An item has 20 saved requests. Edit that item to remove a request, then repeat the full change.';
 export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchImpl = fetch, threshold = .85, margin = .15, clock = () => performance.now(), questionProfile = DEFAULT_MENU_PROFILE, cache = null, scheduling = 'sequential', addBatchConcurrency = 1, addBatchSize = 4 } = {}) {
     if (!['lean-v8', 'lean-v9', 'lean-v10'].includes(questionProfile))
         throw new Error('Invalid menu question profile');
@@ -46,7 +49,7 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
         throw new Error('Invalid decision cache');
     const cupSizeGuidance = questionProfile === 'lean-v10' ? ' ' + CUP_SIZE_GUIDANCE : '';
     function read(answer, q) { return readDecisionChoice(answer, q, { threshold, margin }); }
-    return { async interpretTurn({ text, order, activeItemId, pending, clarificationContext }, { signal } = {}) {
+    return { async interpretTurn({ text, order, activeItemId, pending, clarificationContext, targetClarificationId }, { signal } = {}) {
             signal = signal ? AbortSignal.any([signal, AbortSignal.timeout(60000)]) : AbortSignal.timeout(60000);
             const started = clock(), metrics = { extractionRequests: 0, decisionRequests: 0, totalRequests: 0, clauseCount: 0, ...(cache ? { cacheHits: 0 } : {}), strategy: 'sequential', extractionMs: 0, decisionMs: 0, totalMs: 0 };
             const admissions = [];
@@ -70,6 +73,8 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
                 return { ...result, source: 'decider', metrics: { ...metrics, totalMs: Math.max(0, clock() - started) } };
             };
             const retry = (message, stage, reason, field) => finish(clarification(message, { mode: 'retry', stage, reason, ...(field ? { field } : {}) }));
+            const retryTarget = () => retry(REPEAT_MENU_CHANGE, 'decision', 'ambiguous_target', 'target');
+            const retryFullHistory = () => retry(fullRequestHistory, 'compile', 'field_unrepresented');
             const transport=createDecisionTransport({apiKey,model,questionProfile,cache,fetchImpl,threshold,margin,clock,menuVersion:menu.version,metrics,admissions});
             const {post}=transport;
             const resolveSize = async (selectedProducts, source, optional = false) => {
@@ -130,7 +135,9 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
                 if (extracted.failure)
                     return await retry(extracted.failure.message, 'extraction', extracted.failure.reason);
                 metrics.clauseCount = extracted.clauses.length;
-                if(questionProfile==='lean-v10'&&!pending&&!clarificationContext&&order.items.length+(order.menuItems?.length??0)===0){
+                if (targetClarificationId && (extracted.clauses.length !== 1 || !eligibleMenuTargetIds(order).includes(targetClarificationId)))
+                    return await retryTarget();
+                if(questionProfile==='lean-v10'&&!pending&&!clarificationContext&&!targetClarificationId&&order.items.length+(order.menuItems?.length??0)===0){
                     const batch=await tryMenuAddBatch({clauses:extracted.clauses,groups:identityGroups,post,signal,threshold,margin,requests:transport.attemptsUsed,addBatchConcurrency,addBatchSize,beverageSchedulingHint});
                     if(batch){applyCommands(order,batch);metrics.strategy=extracted.clauses.length===1?'single':'batch';return await finish({commands:batch,clarification:null});}
                 }
@@ -194,6 +201,10 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
                         questions.target.instructions += ' ' + bareModifier + ' Choose the ID in state.implicitModifierTargetId.';
                         questions.targetScope.instructions += ' ' + bareModifier + ' Choose item scope.';
                     }
+                    if (targetClarificationId) {
+                        state.confirmedTargetId = targetClarificationId;
+                        questions.target.instructions += ' The customer confirmed state.confirmedTargetId in a separate turn. Use that ID for an unspecified item; if this original edit explicitly names a different existing item, select its ID instead.';
+                    }
                     const singleAddEligible = ['lean-v9', 'lean-v10'].includes(questionProfile) && extracted.clauses.length === 1 && !/\b(?:short|tall|grande|venti|trenta|trenti|ounces?|oz|pounds?|lbs?|grams?|kilograms?|kg)\b/i.test(clause.text) && beverageSchedulingHint({ text: clause.text, clauseIndex, initiallyEmpty: order.items.length + (order.menuItems?.length ?? 0) === 0, draftEmpty: all.length === 0, requests: transport.attemptsUsed, remainingClauses: 1 }) !== null;
                     if (singleAddEligible)
                         questions.singleAddQuantity = choice('Optional ADD shortcut: is the final LINE-COPY outcome confidently one copy? single covers all noun-only additions, articles a/an and explicit final absolute one. Package pounds/ounces/12-count contents, ingredient amounts/pumps, ordinal positions and cart totals do not count item copies. Explicit self-correction uses the final count. detail for every non-ADD action, other numeric counts, relative counts such as one more, one of each, conflicting or unresolved copy instructions. Never guess; uncertainty uses detail.', { single: 'ADD with confidently one final line copy, whether implicit default, article a/an or explicit final one.', detail: 'Non-ADD, or ADD requiring selected-product quantity detail because copies are other than one, relative, conflicting or unresolved.' });
@@ -216,6 +227,11 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
                     const values = Object.fromEntries(Object.entries(questions).map(([k, q]) => [k, read(response.answers[k], q)]));
                     if (values.coverage !== 'complete' || !values.action || values.action === 'unclear')
                         return await retry('Please say one item or change at a time.', 'decision', 'decision_low_confidence');
+                    if (targetClarificationId) {
+                        if (!noteUpdate(values) || (values.target && values.target !== 'none' && values.target !== targetClarificationId))
+                            return await retryTarget();
+                        values.target = targetClarificationId;
+                    }
                     const action = values.action;
                     const sizeMode = values.sizeRequested === 'requested' ? true : questionProfile === 'lean-v10' && [null, 'uncertain'].includes(values.sizeRequested) ? 'optional' : false;
                     if (questionProfile === 'lean-v10' && ['update', 'duplicate'].includes(action) && [null, 'uncertain'].includes(values.quantityRequested)) values.quantityRequested = 'requested';
@@ -227,18 +243,18 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
                         values.quantity = '1';
                     }
                     if (['update', 'duplicate'].includes(action) && [null, 'uncertain'].includes(values.quantityRequested))
-                        return await retry('Please clarify the item quantity.', 'decision', 'decision_low_confidence', 'quantity');
+                        return await retry('Please repeat the full request and specify the item quantity.', 'decision', 'decision_low_confidence', 'quantity');
                     if (['remove', 'undo', 'clear', 'confirm'].includes(action) && ['sizeRequested', 'quantityRequested', 'replacementRequested'].some(field => values[field] === 'requested'))
                         return await retry('Please separate the item change from the remove, clear, undo or confirmation request.', 'compile', 'conflicting_instructions');
                     if (['update', 'duplicate'].includes(action) && [null, 'uncertain'].includes(values.replacementRequested))
-                        return await retry('Please clarify whether the base item should change.', 'decision', 'decision_low_confidence', 'identity');
+                        return await retry('Please repeat the full request and say whether the base item should change.', 'decision', 'decision_low_confidence', 'identity');
                     const replacing = ['update', 'duplicate'].includes(action) && values.replacementRequested === 'requested';
                     if (action === 'update' && ['all_cart', 'added_this_turn'].includes(values.targetScope) && replacing)
-                        return await retry('Please replace one base item at a time.', 'decision', 'ambiguous_target', 'target');
+                        return await retry('Please repeat the full request for one base item replacement at a time.', 'decision', 'ambiguous_target', 'target');
                     if (action === 'add' || replacing) {
                         const group = identityGroups.find(g => g.id === values.productGroup);
                         if (!group)
-                            return await retry('Which exact menu item would you like?', 'decision', 'field_unrepresented', 'identity');
+                            return await retry('Please repeat the full request with the exact menu item name.', 'decision', 'field_unrepresented', 'identity');
                         const packet = buildMenuIdentityPacket({ group, text: clause.text, questionProfile }), identityQuestion = packet.questions.identity;
                         let identityResponse;
                         if (pendingIdentity && pendingIdentity.group.id === group.id) {
@@ -257,7 +273,7 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
                         if (identityResponse?.truncated !== undefined && typeof identityResponse.truncated !== 'boolean')
                             throw new Error('Invalid decision truncation');
                         if (identityResponse?.truncated === true)
-                            return await retry('Please repeat the item name.', 'decision', 'input_truncated');
+                            return await retry('Please repeat the full request with the exact menu item name.', 'decision', 'input_truncated');
                         if (!record(identityResponse?.answers) || Object.keys(identityResponse.answers).length !== 1 || !Object.hasOwn(identityResponse.answers, 'identity'))
                             throw new Error('Invalid decision identity answer');
                         values.identity = read(identityResponse.answers.identity, identityQuestion);
@@ -265,16 +281,18 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
                     await discardIdentity();
                     if (action === 'update' && values.targetScope !== 'item') {
                         if (!['all_cart', 'added_this_turn'].includes(values.targetScope))
-                            return await retry('Which items should receive this change?', 'decision', 'ambiguous_target', 'target');
+                            return await retryTarget();
                         const ids = targetScopeIds[values.targetScope];
                         if (!ids.length || ids.some(id => !draft.menuItems?.some(p => p.id === id)))
-                            return await retry('Please identify the menu items to change.', 'decision', 'ambiguous_target', 'target');
+                            return await retryTarget();
+                        if (ids.some(id => !canAppendMenuRequest(draft.menuItems.find(item => item.id === id))))
+                            return await retryFullHistory();
                         if ((action === 'add' || values.quantityRequested === 'requested')) {
                             Object.assign(values, await resolveDetails(ids.map(id => products.get(draft.menuItems.find(p => p.id === id).identity)), clause.text, action, ids.map(id => draft.menuItems.find(p => p.id === id)), sizeMode));
                             selectedDetailsResolved = true;
                         }
                         if (values.quantityFailure)
-                            return await retry('Please specify an absolute copy count for each targeted item.', 'compile', values.quantityFailure, 'quantity');
+                            return await retry('Please repeat the full request with an absolute copy count for each targeted item.', 'compile', values.quantityFailure, 'quantity');
                         if ((action !== 'add' && values.quantityRequested === 'absent') && !selectedDetailsResolved && sizeMode) {
                             values.size = await resolveSize(ids.map(id => products.get(draft.menuItems.find(p => p.id === id).identity)), clause.text, sizeMode === 'optional');
                             if (sizeMode === 'optional') values.sizeRequested = values.size === null ? 'uncertain' : values.size === 'unchanged' ? 'absent' : 'requested';
@@ -285,13 +303,13 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
                             for (const field of ['size', 'quantity']) {
                                 const gate = values[field + 'Requested'];
                                 if (gate === null || gate === 'uncertain')
-                                    return await retry(`Please clarify the item ${field}.`, 'decision', 'decision_low_confidence', field);
+                                    return await retry(`Please repeat the full request and specify the item ${field}.`, 'decision', 'decision_low_confidence', field);
                                 if (gate === 'requested') {
                                     const value = values[field];
                                     if (value === null || value === 'unchanged')
-                                        return await retry(`Please clarify the item ${field}.`, 'decision', 'decision_low_confidence', field);
+                                        return await retry(`Please repeat the full request and specify the item ${field}.`, 'decision', 'decision_low_confidence', field);
                                     if (field === 'size' && !product.sizes.some(s => s.sizeCode === value))
-                                        return await retry('That size is not listed for every targeted item.', 'catalog', 'unsupported_catalog_choice', 'size');
+                                        return await retry('That size is not listed for every targeted item. Please repeat the full change with a listed size.', 'catalog', 'unsupported_catalog_choice', 'size');
                                     changes[field] = field === 'quantity' ? Number(value) : value;
                                 }
                             }
@@ -305,24 +323,35 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
                         command = { type: action };
                     else {
                         const target = all.find(p => p.id === values.target);
-                        if (action !== 'add' && !target)
-                            return await retry('Which item should I change? You can say its name or position.', 'decision', 'ambiguous_target', 'target');
+                        if (action !== 'add' && !target) {
+                            const targetIds = extracted.clauses.length === 1 && noteUpdate(values) ? eligibleMenuTargetIds(order) : [];
+                            if (targetIds.length >= 2) {
+                                const question = MENU_TARGET_QUESTION;
+                                return await finish({
+                                    ...clarification(question, { mode: 'slot', policy: 'slots-v1', stage: 'decision', reason: 'ambiguous_target', field: 'target' }),
+                                    pending: { kind: 'menu-target', originalText: clause.text, question, revision: order.revision, answers: [], targetIds }
+                                });
+                            }
+                            return await retryTarget();
+                        }
                         if (action === 'remove')
                             command = { type: 'remove', itemId: target.id };
                         else {
                             if (action !== 'add' && !draft.menuItems?.some(p => p.id === target.id))
                                 return await retry('Please use the item controls to change this earlier drink, or add a new menu item.', 'decision', 'field_unrepresented');
+                            if (action !== 'add' && !canAppendMenuRequest(target))
+                                return await retryFullHistory();
                             if (action === 'add' && values.target !== 'none')
-                                return await retry('Please clarify whether this is a new item or an existing item change.', 'decision', 'ambiguous_target', 'target');
+                                return await retry('Please repeat the full request and say whether to add a new item or change an existing item.', 'decision', 'ambiguous_target', 'target');
                             const product = action === 'add' || replacing ? products.get(values.identity) : products.get(target.identity);
                             if (!product)
-                                return await retry('Which exact menu item would you like?', 'decision', 'field_unrepresented', 'identity');
+                                return await retry('Please repeat the full request with the exact menu item name.', 'decision', 'field_unrepresented', 'identity');
                             if (!singleAdd && (action === 'add' || values.quantityRequested === 'requested')) {
                                 Object.assign(values, await resolveDetails([product], clause.text, action, action === 'add' ? [] : [target], sizeMode));
                                 selectedDetailsResolved = true;
                             }
                             if (values.quantityFailure)
-                                return await retry('Please specify an absolute copy count for each targeted item.', 'compile', values.quantityFailure, 'quantity');
+                                return await retry('Please repeat the full request with an absolute copy count for each targeted item.', 'compile', values.quantityFailure, 'quantity');
                             if ((singleAdd || action !== 'add' && values.quantityRequested === 'absent') && !selectedDetailsResolved && sizeMode) {
                                 values.size = await resolveSize([product], clause.text, sizeMode === 'optional');
                                 if (sizeMode === 'optional') values.sizeRequested = values.size === null ? 'uncertain' : values.size === 'unchanged' ? 'absent' : 'requested';
@@ -331,13 +360,13 @@ export function createMenuDeciderAdapter({ apiKey, model = DEFAULT_MODEL, fetchI
                             for (const field of ['size', 'quantity']) {
                                 const gate = values[field + 'Requested'];
                                 if (gate === null || gate === 'uncertain')
-                                    return await retry(`Please clarify the item ${field}.`, 'decision', 'decision_low_confidence', field);
+                                    return await retry(`Please repeat the full request and specify the item ${field}.`, 'decision', 'decision_low_confidence', field);
                                 if (gate === 'requested') {
                                     const value = values[field];
                                     if (value === null || value === 'unchanged')
-                                        return await retry(`Please clarify the item ${field}.`, 'decision', 'decision_low_confidence', field);
+                                        return await retry(`Please repeat the full request and specify the item ${field}.`, 'decision', 'decision_low_confidence', field);
                                     if (field === 'size' && !product.sizes.some(s => s.sizeCode === value))
-                                        return await retry('That size is not listed for this item. Please choose a listed size.', 'catalog', 'unsupported_catalog_choice', 'size');
+                                        return await retry('That size is not listed for this item. Please repeat the full change with a listed size.', 'catalog', 'unsupported_catalog_choice', 'size');
                                     edits[field] = field === 'quantity' ? Number(value) : value;
                                 }
                             }

@@ -4,9 +4,12 @@ import {Field,FieldLabel} from '@ui-sdk/react/field';
 import {Input} from '@ui-sdk/react/input';
 import {Radio,RadioGroup,RadioIndicator} from '@ui-sdk/react/radio';
 export type Store={storeId:string;source:'starbucks';sourceStoreNumber:string;name:string;address:{lines:string[];city:string;region:string;postalCode:string;countryCode:string};coordinates:{latitude:number;longitude:number};selectionToken:string};
+type StoreQuery=string|{latitude:number;longitude:number};
 export const defaultStoreZip='11201';
-export async function searchStores(params:URLSearchParams,signal:AbortSignal):Promise<Store[]>{
- const response=await fetch('/api/stores?'+params,{signal});
+export async function searchStores(query:URLSearchParams|StoreQuery,signal:AbortSignal):Promise<Store[]>{
+ const response=query instanceof URLSearchParams?await fetch('/api/stores?'+query,{signal}):await fetch('/api/stores',{
+  method:'POST',mode:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({query}),signal,
+ });
  if(!response.ok)throw new Error('Store search is unavailable. Try again.');
  const data=await response.json();
  if(!Array.isArray(data.stores))throw new Error('Store search is unavailable. Try again.');
@@ -21,10 +24,10 @@ export function StorePicker({onConfirm,onCancel,cancelLabel='Keep current store'
   controller.current?.abort();const current=new AbortController();controller.current=current;
   setPhase(phase);setError('');setStores([]);setSelected(null);setSearched(false);return current;
  }
- async function search(params=new URLSearchParams({q:query.trim()}),current=beginSearch('searching')){
+ async function search(request:StoreQuery=query.trim(),current=beginSearch('searching')){
   if(current.signal.aborted)return;setPhase('searching');
   try{
-   const results=await searchStores(params,current.signal);
+   const results=await searchStores(request,current.signal);
    if(current.signal.aborted)return;setStores(results);setSearched(true);
   }catch(reason){if(!current.signal.aborted)setError(reason instanceof Error?reason.message:'Store search is unavailable. Try again.');}
   finally{if(!current.signal.aborted)setPhase('idle');}
@@ -36,8 +39,8 @@ export function StorePicker({onConfirm,onCancel,cancelLabel='Keep current store'
   try{
    navigator.geolocation.getCurrentPosition(position=>{
     if(current.signal.aborted)return;
-    const lat=Number(position.coords.latitude.toFixed(4)),lng=Number(position.coords.longitude.toFixed(4));
-    void search(new URLSearchParams({lat:String(lat),lng:String(lng)}),current);
+    const latitude=Number(position.coords.latitude.toFixed(4)),longitude=Number(position.coords.longitude.toFixed(4));
+    void search({latitude,longitude},current);
    },reason=>fail(reason.code===1?'Location permission was denied.':reason.code===3?'Location request timed out.':'Could not find your location.'),{enableHighAccuracy:false,timeout:10000,maximumAge:60000});
   }catch{fail('Could not find your location.');}
  }
@@ -46,6 +49,7 @@ export function StorePicker({onConfirm,onCancel,cancelLabel='Keep current store'
   <section className="store-picker panel" aria-labelledby="store-picker-title">
    <h1 id="store-picker-title" ref={heading} tabIndex={-1}>Choose your store</h1>
    <p>Find a café for live prices. Your cart stays with you when you change stores.</p>
+   <p>Store search shares your ZIP code, city, or location with Starbucks.</p>
    <Field render={<form onSubmit={event=>{event.preventDefault();if(query.trim())void search();}}/>}>
     <FieldLabel render={<label htmlFor="store-search"/>}>ZIP code or city</FieldLabel>
     <div className="store-search">

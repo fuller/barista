@@ -2,7 +2,7 @@ import {enableDebugMode} from './debug-fixture';
 import {chooseStore} from './store-fixture';
 import {expect,test} from 'e2e';
 import directory from '../src/catalog/data/starbucks-menu-directory.json' with {type:'json'};
-import type {CatalogSnapshot} from '../src/catalog/contracts';
+import original from '../src/catalog/data/starbucks.snapshot.json' with {type:'json'};
 import type {Browser} from '@e2e-dev/web';
 import {quoteOrder} from '../src/domain/pricing.mjs';
 
@@ -25,8 +25,8 @@ test('a pristine typed order uses the same current Flat White recipe as the menu
 });
 
 test('recipe refresh preserves active cart and native full-menu items',async({app,screen,browser})=>{
- const response=browser.waitForResponse('**/api/catalog');await app.open('/');await chooseStore(screen);
- const original=await(await response).json<CatalogSnapshot>(),refreshed=structuredClone(original);refreshed.version+='-ui-refresh';
+ await app.open('/');await chooseStore(screen);
+ const refreshed=structuredClone(original);refreshed.version+='-ui-refresh';
  await screen.getByRole('button',{name:'Add Caffè Latte'}).click();
  const order=screen.getByRole('complementary',{name:'Your order'});
  const revision=await browser.evaluate(()=>document.querySelector('aside.cart')!.getAttribute('data-commit-revision'));
@@ -47,8 +47,8 @@ test('recipe refresh preserves active cart and native full-menu items',async({ap
 });
 
 test('an invalid refreshed recipe retains the old menu and current cart',async({app,screen,browser})=>{
- const response=browser.waitForResponse('**/api/catalog');await app.open('/');await chooseStore(screen);
- const original=await(await response).json<CatalogSnapshot>(),invalid=structuredClone(original);invalid.version+='-ui-invalid';invalid.products[0].sizes[0].recipe.defaults.shots='many';
+ await app.open('/');await chooseStore(screen);
+ const invalid=structuredClone(original);invalid.version+='-ui-invalid';invalid.products[0].sizes[0].recipe.defaults.shots='many';
  await screen.getByRole('button',{name:'Add Caffè Latte'}).click();
  await browser.route('**/api/catalog',route=>route.fulfill({json:invalid}));
  await screen.getByRole('button',{name:'Refresh menu',exact:true}).click();

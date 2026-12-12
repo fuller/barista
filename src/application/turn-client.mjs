@@ -1,8 +1,10 @@
+import {MAX_CART_BYTES} from '../limited-json.mjs';
 import {buildTurnRequest} from './turn-request.mjs';
 
 export async function requestTurn(input,{signal,fetchImpl=fetch,onTiming=()=>{}}={}){
  signal?.throwIfAborted();
  const request=buildTurnRequest(input),body=JSON.stringify(request);
+ if(new TextEncoder().encode(body).byteLength>MAX_CART_BYTES)throw new Error('This order is too large to send. Edit or remove items in your cart, then try again.');
  onTiming('fetchStart');
  const response=await fetchImpl('/api/turn',{method:'POST',headers:{'Content-Type':'application/json'},signal,body});
  signal?.throwIfAborted();onTiming('fetchHeaders');

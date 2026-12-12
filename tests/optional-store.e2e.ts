@@ -1,6 +1,6 @@
 import type {Browser} from '@e2e-dev/web';
 import {expect,test,type Screen} from 'e2e';
-import {fixtureStores} from './store-fixture';
+import {fixtureStores,storeLookupRoute} from './store-fixture';
 
 function gate(){
  let release=()=>{};
@@ -80,7 +80,7 @@ test('manual and typed orders work while the default store and a turn are pendin
 test('after both store searches fail, the picker can return to demo checkout',async({app,screen,browser})=>{
  await configureDemo(browser);
  let searches=0;
- await browser.route('**/api/stores?*',route=>{
+ await browser.route(storeLookupRoute,route=>{
   searches++;
   return route.fulfill({status:503,json:{error:'offline'}});
  });

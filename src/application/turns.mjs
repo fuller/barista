@@ -1,14 +1,35 @@
 import {clarification} from '../adapters/clarification.mjs';
+import {eligibleMenuTargetIds,MENU_TARGET_QUESTION,readMenuTargetReply,REPEAT_MENU_CHANGE} from '../domain/menu-target.mjs';
 
-export async function interpretInput(input,adapter,context={}){
- const {order,pending,text}=input;
- if(pending){
-  if(/^cancel$/i.test(text.trim()))return {...clarification('Cancelled. What would you like next?',{mode:'retry',stage:'conversation',reason:'field_unrepresented'}),pending:null,source:'application'};
-  if(pending.revision!==order.revision||pending.targetIds.some(id=>![...order.items,...(order.menuItems??[])].some(i=>i.id===id)))throw Object.assign(new Error('The order changed. Please repeat your request.'),{status:409});
+const stale=()=>Object.assign(new Error('The order changed. Please repeat your request.'),{status:409});
+
+export async function interpretInput(input,adapter,context={}, {replayLegacySlots=true}={}){
+ const {order,text}=input;
+ let {pending}=input;
+ if(pending&&/^cancel[.!?]?$/i.test(text.trim()))return {...clarification('Cancelled. What would you like next?',{mode:'retry',stage:'conversation',reason:'field_unrepresented'}),pending:null,source:'application'};
+ if(pending&&pending.revision!==order.revision)throw stale();
+ if(pending?.kind==='menu-target'){
+  const eligibleIds=eligibleMenuTargetIds(order);
+  if(eligibleIds.length<2||eligibleIds.length!==pending.targetIds.length||eligibleIds.some((id,index)=>id!==pending.targetIds[index]))throw stale();
+  const targetId=readMenuTargetReply(text,order,eligibleIds);
+  if(targetId===null){
+   return {...clarification(MENU_TARGET_QUESTION,{mode:'slot',policy:'slots-v1',stage:'conversation',reason:'ambiguous_target',field:'target'}),pending:{...pending,question:MENU_TARGET_QUESTION},source:'application'};
+  }
+  if(targetId){
+   const result=await adapter.interpretTurn({...input,text:pending.originalText,activeItemId:undefined,pending:null,targetClarificationId:targetId},context);
+   const [command]=result.commands;
+   if(result.commands.length!==1||command.type!=='update-menu'||command.itemId!==targetId||result.clarification){
+    return {...result,...clarification(REPEAT_MENU_CHANGE,{mode:'retry',stage:result.diagnostics?.stage??'conversation',reason:result.diagnostics?.reason??'field_unrepresented',field:result.diagnostics?.field}),pending:null};
+   }
+   return {...result,pending:null};
+  }
+  pending=null;
+ }else if(pending&&pending.targetIds.some(id=>![...order.items,...(order.menuItems??[])].some(i=>i.id===id))){
+  throw stale();
  }
  const isNew=/^(add |remove |delete |undo\b|clear\b|start over\b|confirm\b)/i.test(text.trim());
  let effectiveText=text;let clarificationContext;
- if(pending&&!isNew){
+ if(replayLegacySlots&&pending&&!isNew){
   const original=pending.originalText;
   const replacesPumpAmount=/half (?:(?:the )?flavou?r|sweet|(?:the )?pumps?)|less sweet|sweeter/i.test(original)&&/\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)\s+(?:syrup )?pumps?\b/i.test(text);
   if(replacesPumpAmount){
@@ -16,7 +37,7 @@ export async function interpretInput(input,adapter,context={}){
    effectiveText=`${original} ${pending.answers.join(' ')} Correction to the syrup pump request: ${text}. This answer replaces the earlier syrup amount; preserve the original drink and target.`;
   }else effectiveText=`${original} ${pending.answers.join(' ')} ${text}`;
  }
- const interpretation=await adapter.interpretTurn({...input,text:effectiveText,clarificationContext},context);
- const nextPending=interpretation.clarification&&interpretation.clarificationMode!=='retry'?{originalText:pending&&!isNew?pending.originalText:text,question:interpretation.clarification,revision:order.revision,answers:pending&&!isNew?[...pending.answers,text]:[],targetIds:pending&&!isNew?pending.targetIds:[...order.items,...(order.menuItems??[])].map(i=>i.id)}:null;
+ const interpretation=await adapter.interpretTurn({...input,pending,text:effectiveText,clarificationContext},context);
+ const nextPending=interpretation.pending??(replayLegacySlots&&interpretation.clarification&&interpretation.clarificationMode!=='retry'?{originalText:pending&&!isNew?pending.originalText:text,question:interpretation.clarification,revision:order.revision,answers:pending&&!isNew?[...pending.answers,text]:[],targetIds:pending&&!isNew?pending.targetIds:[...order.items,...(order.menuItems??[])].map(i=>i.id)}:null);
  return {...interpretation,pending:nextPending};
 }

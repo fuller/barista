@@ -1,11 +1,37 @@
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {mkdtemp, readFile, rm, symlink} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, rm, symlink, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import directory from '../src/catalog/data/starbucks-menu-directory.json' with {type:'json'};
+import recipes from '../src/catalog/data/menu-recipes.json' with {type:'json'};
+import book from '../src/catalog/data/demo-price-book.json' with {type:'json'};
+
+for (const mismatch of ['menu-recipes.json', 'demo-price-book.json']) {
+  test(`build rejects ${mismatch} from another menu version before removing dist`, async (t) => {
+    const script = fileURLToPath(new URL('../scripts/build.mjs', import.meta.url));
+    const cwd = await mkdtemp(join(tmpdir(), 'barista-menu-version-'));
+    t.after(() => rm(cwd, {recursive: true, force: true}));
+    await mkdir(join(cwd, 'src/catalog/data'), {recursive: true});
+    await mkdir(join(cwd, 'dist'));
+    await writeFile(join(cwd, 'dist/prior.txt'), 'Prior build');
+    const data = {
+      'starbucks-menu-directory.json': directory,
+      'menu-recipes.json': mismatch === 'menu-recipes.json' ? {...recipes, directoryVersion: 'old-menu'} : recipes,
+      'demo-price-book.json': mismatch === 'demo-price-book.json' ? {...book, menuVersion: 'old-menu'} : book,
+    };
+    for (const [filename, contents] of Object.entries(data)) {
+      await writeFile(join(cwd, 'src/catalog/data', filename), JSON.stringify(contents));
+    }
+    const result = spawnSync(process.execPath, [script], {cwd, encoding: 'utf8'});
+    assert.equal(result.status, 1);
+    assert.equal(await readFile(join(cwd, 'dist/prior.txt'), 'utf8'), 'Prior build');
+    assert.ok(result.stderr.includes(`${mismatch} must match directory version ${directory.version}`), result.stderr);
+  });
+}
 
 test('the Worker serves content-fingerprinted browser assets with immutable caching', async (t) => {
   const root = fileURLToPath(new URL('../', import.meta.url));

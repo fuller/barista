@@ -14,7 +14,7 @@ type CloseoutControls={
  spoken:Array<{text:string;mic:boolean}>;
 };
 
-test('voice reads the corrected live total after five quiet seconds and leaves the cart open',async({app,screen,browser})=>{
+async function installVoice(browser:import('@e2e-dev/web').Browser){
  await installStoreFixture(browser);
  await browser.addInitScript(()=>{
   const w=window as Window&{closeout:CloseoutControls};
@@ -59,6 +59,10 @@ test('voice reads the corrected live total after five quiet seconds and leaves t
    cancel(){utterance=null;},
   },configurable:true});
  });
+}
+
+test('voice reads the corrected live total after five quiet seconds and leaves the cart open',async({app,screen,browser})=>{
+ await installVoice(browser);
  await browser.route('**/api/config',route=>route.fulfill({json:{liveAvailable:true,pricing:{available:true,cacheScope:'voice-closeout'}}}));
  let turns=0;
  await browser.route('**/api/turn',route=>{
@@ -111,4 +115,97 @@ test('voice reads the corrected live total after five quiet seconds and leaves t
  expect(await state()).toMatchObject({mic:false,starts:3,timer:false});
  await expect(cart.getByRole('heading',{name:'Caffè Latte',exact:true})).toBeVisible();
  await expect(cart.getByRole('button',{name:'Review order',exact:true})).toBeVisible();
+});
+
+test('voice edits only the macchiato, restores included vanilla, reads the estimate and finishes checkout',async({app,screen,browser})=>{
+ await installVoice(browser);
+ const requests:string[]=[];
+ await browser.route('**/api/turn',route=>{
+  const {turnId,baseRevision,order,text}=JSON.parse(route.request.postData!);
+  requests.push(text);
+  const target=order.menuItems?.[0];
+  const commands=target
+   ?[{type:'update-menu',itemId:target.id,changes:{instructions:[...target.instructions,text]}}]
+   :[{type:'add-menu',identity:'413:Hot',size:'Grande'},{type:'add-menu',identity:'407:Hot',size:'Grande'}];
+  return route.fulfill({json:{turnId,baseRevision,commands,pending:null,clarification:null}});
+ });
+ await app.open('/');
+ const cart=screen.getByRole('complementary',{name:'Your order'});
+ const state=()=>browser.evaluate(()=>{
+  const {mic,spoken,expectSilenceTimer}=(window as Window&{closeout:CloseoutControls}).closeout;
+  return {mic,spoken,timer:expectSilenceTimer()};
+ });
+ const complete=()=>browser.evaluate(()=>{(window as Window&{closeout:CloseoutControls}).closeout.completeReply();return null;});
+ await screen.getByRole('button',{name:'Talk to barista'}).click();
+ const steps=[
+  ['one grande caramel macchiato and a latte',3,'$5.75','$11.00'],
+  ['add two extra vanilla pumps to the macchiato',5,'$6.15','$11.40'],
+  ['remove the extra vanilla from the macchiato',3,'$5.75','$11.00'],
+ ] as const;
+ for(const [index,[text,pumps,price,total]] of steps.entries()){
+  await browser.evaluate(value=>{(window as Window&{closeout:CloseoutControls}).closeout.final(value);return null;},text);
+  await expect.poll(async()=>(await state()).spoken.length).toBe(index+1);
+  const reply=(await state()).spoken[index];
+  expect(reply.mic).toBe(false);
+  if(index)expect(reply.text).toContain(pumps+' pumps');
+  const lines=await browser.evaluate(()=>Array.from(document.querySelectorAll('aside [data-item-id]'),row=>({
+   id:row.getAttribute('data-item-id'),key:row.querySelector('.drink-visual')?.getAttribute('data-visual-key'),
+   price:row.querySelector('[data-item-price]')?.textContent
+  })));
+  expect(lines.map(line=>[line.id,line.price])).toEqual([['menu-1',price],['menu-2','$5.25']]);
+  expect(lines[0].key).toContain('syrups:vanilla:'+pumps);
+  expect(lines[1].key).not.toContain('syrups:vanilla');
+  await expect(cart.getByText(total,{exact:true})).toBeVisible();
+  await complete();
+  await expect.poll(async()=>(await state()).timer).toBe(true);
+  expect((await state()).mic).toBe(true);
+ }
+ await browser.evaluate(()=>{(window as Window&{closeout:CloseoutControls}).closeout.elapseSilence();return null;});
+ await expect.poll(async()=>(await state()).spoken.at(-1)).toEqual({text:'Your estimated subtotal is $11.00 before tax. Your demo checkout is ready.',mic:false});
+ await complete();
+ await expect(screen.getByRole('button',{name:'Talk to barista'})).toBeVisible();
+ await cart.getByRole('button',{name:'Review order'}).click();
+ await expect(screen.getByRole('dialog').getByText('$11.00',{exact:true})).toBeVisible();
+ await screen.getByRole('button',{name:'Simulate payment'}).click();
+ await expect(cart.getByText('Simulated receipt only. No payment taken or café order placed.')).toBeVisible();
+ expect((await state()).mic).toBe(false);
+ expect(requests).toEqual(steps.map(([text])=>text));
+});
+
+test('spoken clarification carries the original oat milk edit to only the second cup',async({app,screen,browser})=>{
+ await installVoice(browser);
+ const turns:string[]=[];
+ const question='Which item should I change? You can say its name or position.';
+ await browser.route('**/api/turn',route=>{
+  const {turnId,baseRevision,order,text,pending}=JSON.parse(route.request.postData!);
+  turns.push(text);
+  const reply={turnId,baseRevision,commands:[],pending:null,clarification:null};
+  if(turns.length===1)return route.fulfill({json:{...reply,commands:[
+   {type:'add-menu',identity:'413:Hot'},{type:'add-menu',identity:'407:Hot'}
+  ]}});
+  if(turns.length===2)return route.fulfill({json:{...reply,clarification:question,pending:{
+   kind:'menu-target',originalText:text,question,answers:[],revision:baseRevision,targetIds:order.menuItems.map((item:MenuLine)=>item.id)
+  }}});
+  expect(pending).toEqual({kind:'menu-target',originalText:'make it oat milk',question,answers:[],revision:1,targetIds:['menu-1','menu-2']});
+  return route.fulfill({json:{...reply,commands:[{type:'update-menu',itemId:pending.targetIds[1],changes:{instructions:[pending.originalText]}}]}});
+ });
+ await app.open('/');
+ await screen.getByRole('button',{name:'Talk to barista'}).click();
+ const lines=()=>browser.evaluate(()=>Array.from(document.querySelectorAll('aside .drink-visual-key'),node=>node.textContent));
+ const phrases=['one macchiato and a latte','make it oat milk','the second one'];
+ for(const [index,text] of phrases.entries()){
+  await expect.poll(()=>browser.evaluate(()=>(window as Window&{closeout:CloseoutControls}).closeout.mic)).toBe(true);
+  await browser.evaluate(value=>{(window as Window&{closeout:CloseoutControls}).closeout.final(value);return null;},text);
+  await expect.poll(()=>browser.evaluate(()=>(window as Window&{closeout:CloseoutControls}).closeout.spoken.length)).toBe(index+1);
+  const spoken=await browser.evaluate(()=>(window as Window&{closeout:CloseoutControls}).closeout.spoken.at(-1)!);
+  expect(spoken.mic).toBe(false);
+  if(index===1)expect(spoken.text).toBe(question);
+  if(index===2)expect(spoken.text).toMatch(/latte.*oatmilk/i);
+  const cups=await lines();
+  expect(cups[0]).toContain('2% Milk');
+  expect(cups[1]).toContain(index===2?'Oatmilk':'2% Milk');
+  await browser.evaluate(()=>{(window as Window&{closeout:CloseoutControls}).closeout.completeReply();return null;});
+ }
+ expect(turns).toEqual(phrases);
+ await screen.getByRole('button',{name:'End conversation'}).click();
 });

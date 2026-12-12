@@ -6,6 +6,7 @@ import type {MenuDirectory} from '../catalog/menu-directory-contracts';
 import directory from '../catalog/data/starbucks-menu-directory.json' with {type:'json'};
 import {CATALOG} from '../domain/catalog.mjs';
 import {formatMoney} from '../domain/pricing.mjs';
+import {activeModifierLabels} from '../application/modifier-feedback.mjs';
 import {Components} from './Customizer';
 import {storeAddress,type Store} from './StorePicker';
 import './demo-checkout.css';
@@ -61,6 +62,7 @@ export function DemoCheckout({debug=false,order,store,quote,priceKey,expiresAt,m
     return <li key={item.id}>
      <p><strong>{item.name}</strong><span>Qty {item.quantity}</span></p>
      {size&&<p>{size}</p>}
+     {activeModifierLabels(item).map((label:string,index:number)=><p key={index}>{label}</p>)}
      {item.instructions.length>0&&(debug?<ul className="demo-checkout-requests">{item.instructions.map((instruction,index)=><li key={index}>{instruction}</li>)}</ul>:<details><summary>Custom requests</summary><ul className="demo-checkout-requests">{item.instructions.map((instruction,index)=><li key={index}>{instruction}</li>)}</ul></details>)}
     </li>;
    })}

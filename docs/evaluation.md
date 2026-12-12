@@ -19,6 +19,7 @@ The holdout has been inspected and must not be described as blind. These small c
 
 ```sh
 npm run eval:menu
+npm run eval:menu -- --validate-all
 npm run eval:menu -- --live --profile lean-v10 --split dev --max-requests 160 --output work/new-dev.json
 npm run eval:menu -- --live --profile lean-v10 --corpus evals/menu-single-copy-regression.json --max-requests 160 --output work/new-target.json
 npm run eval:menu -- --live --profile lean-v10 --corpus evals/menu-cart-context-regression.json --max-requests 160 --output work/new-cart.json
@@ -29,11 +30,11 @@ npm run benchmark:menu -- --live --profile lean-v10 --control-profile lean-v9 --
 node scripts/compare-menu-evals.mjs baseline.json candidate.json
 ```
 
-Default evaluation validates the selected corpus without inference. Live evaluation reads `OPENROUTER_API_KEY` from the environment or repository `.env`; `DECISION_MODEL` or `--model` selects the model. Live runs can incur charges. Use unique output files under ignored `work/`. Existing report files are never overwritten. Do not run concurrent provider benchmarks. Restart the server before calling a browser observation cold. Missing usage remains unknown, not zero.
+Default evaluation validates the selected corpus without inference. CI uses `--validate-all` to validate all 93 cases across the eight corpora without inference. Live evaluation reads `OPENROUTER_API_KEY` from the environment or repository `.env`; `DECISION_MODEL` or `--model` selects the model. Live runs can incur charges. Use unique output files under ignored `work/`. Existing report files are never overwritten. Do not run concurrent provider benchmarks. Restart the server before calling a browser observation cold. Missing usage remains unknown, not zero.
 
 Evaluation defaults to 160 physical requests and concurrency 3; `--max-requests` accepts 0–5000 and `--concurrency` accepts 1–3. Latency benchmarks allow 1–250 requests total across conditions, capped at 150 for `--split holdout`. Budget exhaustion can leave cases unrun; errors and skipped cases are never passes.
 
-Reports retain corpus, grader, source and harness fingerprints. Compare matching cases, models, menus and complete coverage. Source changes, errors, unsafe mutations and passing-case regressions prevent a sound promotion claim. Different harness versions require review even when their golds match.
+Reports retain corpus, grader, source and harness fingerprints. The source fingerprint covers the `src/` tree, evaluation entry point and report writer, package manifest and lockfile. Compare matching cases, models, menus and complete coverage. Source changes, errors, unsafe mutations and passing-case regressions prevent a sound promotion claim. Different harness versions require review even when their golds match.
 
 ## Interpreting results
 

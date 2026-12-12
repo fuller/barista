@@ -1,7 +1,7 @@
 import { getMenuRecipe } from '../catalog/menu-recipes.mjs';
 import { currentCatalogSnapshot } from '../catalog/service.mjs';
 import { drinkPalette, drinkVisual } from './drink-visual.mjs';
-import { drinkRequestPhrases, drinkVisualRequests, withoutDrinkTarget } from '../domain/drink-requests.mjs';
+import { drinkCompositionRequests } from '../domain/drink-requests.mjs';
 import { drinkAccents, ingredientColor, refreshmentAppearance } from './drink-accents.mjs';
 
 const mlPerOz = 29.5735295625;
@@ -20,30 +20,9 @@ const hotFoamFamilies = new Set(['latte', 'cappuccino', 'flat-white']);
 const amountScale = { none: 0, light: .5, regular: 1, extra: 1.45 };
 const iceScale = { none: 0, light: .5, regular: 1, extra: 1.4 };
 const shotMl = .75 * mlPerOz;
-const milkTerms = /(?<![\w-])(?:(half as much|half the|halve the|halve|less the|no extra|no|extra|more|light|less|half|regular|normal|standard|remove(?: the)?|omit(?: the)?|skip(?: the)?|without)\s+)?(?:(oat|almond|soy|coconut|whole|skim|nonfat|2\s*%)[ -]*)?milk\b(?![ -]foam)/gi;
-const milkLabels = {
-  oat: 'Oatmilk', almond: 'Almondmilk', soy: 'Soy Milk', coconut: 'Coconutmilk',
-  whole: 'Whole Milk', skim: 'Nonfat Milk', nonfat: 'Nonfat Milk', '2%': '2% Milk',
-};
 const colors = { espresso: '#43251b', coffee: '#3f251c', milk: '#f3e9d8', foam: '#fffaf0' };
 const productsByIdentity = new Map(currentCatalogSnapshot.products.map(product => [product.identity, product]));
 const productsByRecipe = new Map(currentCatalogSnapshot.products.map(product => [`${product.productId}:${product.temperature}`, product]));
-
-function compositionRequests(instructions = []) {
-  const marked = amount => instructions.map(instruction => instruction.replace(milkTerms, (term, modifier, milkType) => {
-    if (modifier && milkType && /^(?:no|without|remove|omit|skip)\b/i.test(modifier)) return term;
-    if (modifier && (!milkType || !/^(?:regular|normal|standard)$/i.test(modifier))) return `${modifier.replace(/^halve(?: the)?$/i,'half')} milk`;
-    return `${amount} milk`;
-  }));
-  const extra = drinkVisualRequests(marked('extra'));
-  const light = drinkVisualRequests(marked('light'));
-  if (extra.milk !== light.milk) extra.milk = 'regular';
-  for (const phrase of drinkRequestPhrases(instructions)) {
-    const match = /^(?:(?:add|use|with|extra|light|less|half|regular|normal|standard) )?(?:the )?(oat|almond|soy|coconut|whole|skim|nonfat|2\s*%)\s*-?\s*milk$/.exec(withoutDrinkTarget(phrase));
-    if (match) extra.milkLabel = milkLabels[match[1].replace(/\s/g, '')];
-  }
-  return extra;
-}
 
 function ingredientLabel(value) {
   const label = value.trim().replace(/[.;]+$/, '');
@@ -128,7 +107,7 @@ export function drinkComposition(item, product) {
   const sourceCream = included('source:creamer');
   const sourceMilk = included('milk') ?? sourceCream;
   const incompleteMilkBase = sourced && !sourceMilk && milkBaseFamilies.has(family);
-  const requests = structured ? {} : compositionRequests(item.instructions);
+  const requests = structured ? {} : drinkCompositionRequests(item.instructions);
   const specialty = drinkAccents(item, recipe ?? source, name);
   const defaultShots = sourced ? explicit('shots')?.includedQuantity ?? 0
     : unknownRecipe ? 0 : baselineShotCount(legacyRecipe, family, name, drinkSize, iced);

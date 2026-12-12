@@ -45,3 +45,24 @@ test('a generic live retry leaves the next complete order fresh and recoverable'
  expect(turns[1].baseRevision).toBe(turns[0].baseRevision);
  expect(turns[1].turnId).not.toBe(turns[0].turnId);
 });
+
+test('failed typed requests can be edited without resubmitting or losing a newer draft',async({app,browser,screen})=>{
+ let calls=0;
+ await browser.route('**/api/config',route=>route.fulfill({json:{liveAvailable:true}}));
+ await browser.route('**/api/turn',route=>{
+  calls++;
+  return route.fulfill({status:503,json:{error:'Barista unavailable'}});
+ });
+ await app.open('/');
+ await screen.getByRole('button',{name:'Type instead'}).click();
+ const input=screen.getByLabel('Tell us your order');
+ await input.fill('one latte');
+ await screen.getByRole('button',{name:'Send order'}).click();
+ await expect(screen.getByText('Barista unavailable')).toBeVisible();
+ await screen.getByRole('button',{name:'Edit last request'}).click();
+ await expect(input).toHaveValue('one latte');
+ await expect(input).toBeFocused();
+ await input.fill('one mocha');
+ await expect(screen.getByRole('button',{name:'Edit last request'})).toHaveCount(0);
+ expect(calls).toBe(1);
+});

@@ -7,7 +7,7 @@ type Options<Input extends Snapshot,Response>={request:(input:RequestInput<Input
 type Event<Input extends Snapshot,Response>={type:'begin';snapshot:Input}|{type:'update';text:string}|{type:'take'}|{type:'cancel'}|{type:'resolved';candidate:PreparedVoiceCandidate<Response>;response:Response}|{type:'rejected';candidate:PreparedVoiceCandidate<Response>};
 type Context<Input extends Snapshot,Response>={snapshot:Input|null;text:string;candidate:PreparedVoiceCandidate<Response>|null;attempts:number};
 const normalize=(text:unknown)=>typeof text==='string'?text.trim():'';
-const interim=(text:unknown)=>{const value=normalize(text);return value.length<=600?value:'';};
+const interim=(text:unknown)=>{const value=normalize(text);return value.length<=600&&!/^and[,.!?]*$/i.test(value)?value:'';};
 
 export function createVoicePreparation<Input extends Snapshot=Snapshot,Response=unknown>({request,onPreview=()=>{},onEvent=()=>{},setTimer=setTimeout,clearTimer=(timer)=>clearTimeout(timer as ReturnType<typeof setTimeout>),makeId=()=>crypto.randomUUID(),delayMs=650}:Options<Input,Response>){
 

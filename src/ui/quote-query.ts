@@ -12,7 +12,7 @@ export function useLiveQuote(order:Order,available:boolean,store:Store|null,cach
  const [effectiveScope,setEffectiveScope]=useState(cacheScope);
  useEffect(()=>setEffectiveScope(cacheScope),[cacheScope]);
  const key=quoteKey(order,store,effectiveScope),identity=JSON.stringify(key);
- const persisted=useMemo(()=>cache.get(order,store,effectiveScope),[cache,identity]);
+ const cached=useMemo(()=>cache.get(order,store,effectiveScope),[cache,identity]);
  useEffect(()=>()=>{void client.cancelQueries({queryKey:JSON.parse(identity),exact:true});if(refreshFor.current===identity)refreshFor.current=null;},[client,identity]);
  const enabled=available&&Boolean(store),hasItems=order.items.length+(order.menuItems?.length??0)>0;
  const query=useQuery<QuoteRecord,Error>({
@@ -25,8 +25,8 @@ export function useLiveQuote(order:Order,available:boolean,store:Store|null,cach
    const record=cache.set(order,quote,store,nextScope);if(!record)throw new Error('Live pricing unavailable');
    if(nextScope!==effectiveScope)setEffectiveScope(nextScope);return record;
   },
-  initialData:persisted??undefined,
-  initialDataUpdatedAt:persisted?.receivedAt,
+  initialData:cached??undefined,
+  initialDataUpdatedAt:cached?.receivedAt,
   enabled:enabled&&hasItems,retry:false,retryOnMount:false,
   staleTime:query=>query.state.data?Math.max(0,query.state.data.expiresAt-query.state.dataUpdatedAt):0,
   refetchOnWindowFocus:false,refetchOnReconnect:false,
@@ -42,11 +42,12 @@ export function useLiveQuote(order:Order,available:boolean,store:Store|null,cach
  const fresh=expiresAt!==undefined&&expiresAt!==expiredAt&&expiresAt>Date.now();
  const current=useMemo(()=>enabled&&fresh?materializeQuoteRecord(order,query.data,store,effectiveScope):null,[enabled,order,query.data,store,effectiveScope,query.isFetching,fresh]);
  const verified=current&&current.subtotalCents!==null&&current.taxCents!==null&&current.totalCents!==null&&current.items.every((item:ItemQuote)=>item.unitCents!==null&&item.totalCents!==null)?current:null;
+ const partial=current&&!verified;
  const demo=useMemo(()=>quoteDemoOrder(order),[order]);
  const refresh=useCallback(()=>{if(enabled&&hasItems){cache.delete(order,store,effectiveScope);refreshFor.current=identity;void query.refetch();}},[enabled,hasItems,cache,order,store,effectiveScope,identity,query.refetch]);
  return {
   quote:(verified??demo) as Quote,verifiedQuote:verified as LiveQuote|null,loading:enabled&&query.isFetching,
   refresh,
-  status:verified?(query.isFetching?'Checking live prices…':`Live prices · ${store?.name}`):!store?'Demo prices':!available||!hasItems?'Demo prices':query.isError?(query.error?.message==='Choose your store again to refresh live prices.'?'Demo prices · '+query.error.message:'Demo prices · live pricing unavailable'):query.isFetching?'Demo prices · live quote pending':'Demo prices',
+  status:verified?(query.isFetching?'Checking live prices…':`Live prices · ${store?.name}`):!store?'Demo prices':!available||!hasItems?'Demo prices':query.isError?(query.error?.message==='Choose your store again to refresh live prices.'?'Demo prices · '+query.error.message:'Demo prices · live pricing unavailable'):query.isFetching?'Demo prices · live quote pending':partial?'Demo prices · some prices could not be verified':'Demo prices',
  };
 }

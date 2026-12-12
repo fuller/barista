@@ -72,6 +72,14 @@ test('voice edits update the SVG cup in place and cold brew shows coffee and ice
  expect(noFoam.price).toContain('$6.50');
  expect(noFoam.layers.foam).toBe(0);
  expect(noFoam.layers.milk).toBeCloseTo(halfMilk.layers.milk,3);
+ await say('make it oat milk');
+ const oat=await latte();
+ expect(oat.attached).toBe(true);
+ expect(oat.price).toContain('$6.50');
+ expect(oat.price).toMatch(/oat/i);
+ expect(oat.layers.milk).toBeCloseTo(halfMilk.layers.milk,3);
+ expect(oat.layers.espresso).toBeCloseTo(extraShot.layers.espresso,3);
+ expect(oat.layers.foam).toBe(0);
  await say('make it venti');
  const venti=await latte();
  expect(venti.attached).toBe(true);

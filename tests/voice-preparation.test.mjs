@@ -50,3 +50,14 @@ test('externally aborted candidate cannot be adopted by exact final',async()=>{
 test('cancel clears preview even when session or candidate already invalidated',()=>{
  const h=harness(()=>new Promise(()=>{}));h.preparation.begin({revision:1});h.preparation.update('latte');h.fire();h.preparation.update('changed');let count=h.previews.length;h.preparation.cancel();assert.equal(h.previews.length,count+1);assert.equal(h.previews.at(-1)[0],null);count=h.previews.length;h.preparation.cancel();assert.equal(h.previews.length,count+1);
 });
+test('a standalone conjunction consumes no preparation attempt before the next drink',()=>{
+ const h=harness();
+ h.preparation.begin({revision:1});
+ for(const text of ['and',' And, ','AND...']){
+  h.preparation.update(text);
+  assert.equal(h.timers.size,0);
+ }
+ h.preparation.update('and a mocha');
+ h.fire();
+ assert.deepEqual(h.calls.map(call=>call.text),['and a mocha']);
+});

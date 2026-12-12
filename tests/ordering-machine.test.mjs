@@ -445,3 +445,31 @@ test('a visible price notice follows refreshed and expired quotes without reopen
  assert.ok(h.actor.getSnapshot().matches('idle'));
  h.actor.stop();
 });
+
+for(const [note,expected] of [
+ ['add two extra vanilla pumps',/5 pumps.*vanilla|vanilla.*5 pumps/i],
+ ['make that three pumps of vanilla syrup',/already/i],
+ ['add two pumps of moonbeam syrup',/couldn’t apply|could not apply|couldn’t verify/i]
+])test('barista reports the actual modifier outcome for '+note,async()=>{
+ const h=harness(async input=>response(input,{commands:[{type:'update-menu',itemId:'menu-1',changes:{instructions:[note]}}]}));
+ try{
+  h.actor.send({type:'ORDER.COMMIT',commands:[{type:'add-menu',identity:'413:Hot',size:'Grande'}]});
+  h.actor.send({type:'CONVERSATION.START'});
+  h.voice.onTranscript(note);
+  await flush();
+  assert.match(h.resources.spoken.at(-1),expected);
+  assert.match(h.context().notice.text,expected);
+  assert.equal(h.context().notice.text.includes('moonbeam'),false);
+ }finally{h.actor.stop();}
+});
+
+test('a new item with an unsupported custom request does not falsely confirm it',async()=>{
+ const h=harness(async input=>response(input,{commands:[{type:'add-menu',identity:'407:Hot',instructions:[input.text]}]}));
+ try{
+  h.actor.send({type:'CONVERSATION.START'});
+  h.voice.onTranscript('a latte with moonbeam sprinkles');
+  await flush();
+  assert.match(h.resources.spoken.at(-1),/couldn’t apply/i);
+  assert.equal(h.context().order.menuItems.length,1);
+ }finally{h.actor.stop();}
+});

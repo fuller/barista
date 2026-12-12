@@ -2,6 +2,20 @@ import {createHash} from 'node:crypto';
 import {mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {basename, extname} from 'node:path';
 import {build} from 'esbuild';
+import {validateMenuDirectory} from '../src/catalog/menu-directory.mjs';
+
+const readCatalogData = async filename => JSON.parse(await readFile(`src/catalog/data/${filename}`, 'utf8'));
+const [directory, recipes, demoPrices] = await Promise.all([
+  readCatalogData('starbucks-menu-directory.json').then(validateMenuDirectory),
+  readCatalogData('menu-recipes.json'),
+  readCatalogData('demo-price-book.json'),
+]);
+for (const [filename, version] of [
+  ['menu-recipes.json', recipes?.directoryVersion],
+  ['demo-price-book.json', demoPrices?.menuVersion],
+]) {
+  if (version !== directory.version) throw new Error(`${filename} must match directory version ${directory.version}`);
+}
 
 await rm('dist', {recursive: true, force: true});
 await mkdir('dist/client/assets', {recursive: true});

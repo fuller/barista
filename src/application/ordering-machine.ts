@@ -5,6 +5,7 @@ import {applyCommands,createOrder} from '../domain/order.mjs';
 import {quoteDemoOrder} from '../domain/demo-pricing.mjs';
 import {formatMoney} from '../domain/pricing.mjs';
 import {diffOrder} from '../ui/order-diff.mjs';
+import {modifierFeedback} from './modifier-feedback.mjs';
 import {requestTurn} from './turn-client.mjs';
 import {buildTurnRequest} from './turn-request.mjs';
 import {buildVoicePreview} from './voice-preview.mjs';
@@ -25,7 +26,7 @@ export type CloseoutQuote={revision:number;storeId:string;expiresAt:number;total
 export type OrderingInput={order:Order;silenceMs?:number;request?:typeof requestTurn;createVoiceInput?:typeof createVoiceInput;createVoiceOutput?:typeof createVoiceOutput;timing?:Timing;makeId?:()=>string;preparationOptions?:Pick<Parameters<typeof createVoicePreparation>[0],'setTimer'|'clearTimer'|'delayMs'>};
 type Runtime={voice:ReturnType<typeof createVoiceInput>|null;output:ReturnType<typeof createVoiceOutput>|null;preparation:Preparation|null;traces:Map<string,ReturnType<Timing['fork']>>};
 const preparedCommits=new WeakMap<Runtime,Order>();
-type BaristaNotice={kind:'question'|'price';text:string};
+type BaristaNotice={kind:'question'|'price'|'change';text:string};
 export type OrderingContext={notice:BaristaNotice|null;conversation:boolean;closeoutArmed:boolean;finishAfterFrame:boolean;closeoutQuote:CloseoutQuote|null;reply:string|null;storeId:string|null;order:Order;change:{before:Order;after:Order;diff:ReturnType<typeof diffOrder>}|null;pending:PendingClarification|null;messages:{role:'assistant'|'user';text:string}[];error:string;metrics:DecisionMetrics|null;interim:string;preview:Preview;voiceSupported:boolean;replies:boolean;localTiming:LocalTurnTiming|null;pendingFrame:{id:string;revision:number}|null;connection:{ready:boolean;available:boolean;error:string};voiceRevision:number|null;submission:Submission|null;input:OrderingInput;timing:Timing;runtime:Runtime};
 export type OrderingEvent=
  |{type:'STORE.CHANGED';storeId:string|null}
@@ -229,10 +230,12 @@ export const orderingMachine=setup({
    const pending=data.pending?.revision===next.revision?data.pending:null;
    const acceptedVoiceChange=submission.spoken&&context.conversation&&data.commands.length>0&&hasItems(next)&&!next.confirmed&&!pending&&!data.clarification;
    const closeoutArmed=Boolean(acceptedVoiceChange||context.closeoutArmed&&hasItems(next)&&!next.confirmed&&!pending&&!data.clarification);
-   const answer=data.clarification||(acceptedVoiceChange?'Got it. Anything else?':next.confirmed?'Order confirmed. Review your demo checkout.':data.commands.length?'Got it. Your order is updated.':'Tell me what you’d like to order.');
+   const feedback=data.commands.length&&!next.confirmed&&!data.clarification
+    ?modifierFeedback(context.order,next,data.commands):'';
+   const answer=data.clarification||(feedback?feedback+(acceptedVoiceChange?' Anything else?':''):acceptedVoiceChange?'Got it. Anything else?':next.confirmed?'Order confirmed. Review your demo checkout.':data.commands.length?'Got it. Your order is updated.':'Tell me what you’d like to order.');
    const finishAfterFrame=submission.spoken&&context.conversation&&next.confirmed&&data.commands.some(command=>command.type==='confirm')&&!pending&&!data.clarification;
    const reply=submission.spoken&&!finishAfterFrame&&context.replies&&context.runtime.output?.supported?answer:null;
-   return {reply,notice:data.clarification?{kind:'question' as const,text:data.clarification}:null,closeoutArmed,finishAfterFrame,...(data.commands.length?acceptOrder(context,next):{}),pending,metrics:data.metrics??null,submission:null,pendingFrame:data.commands.length?{id:submission.id,revision:next.revision}:null,messages:finishAfterFrame?context.messages:[...context.messages,{role:'assistant' as const,text:answer}]};
+   return {reply,notice:data.clarification?{kind:'question' as const,text:data.clarification}:feedback?{kind:'change' as const,text:feedback}:null,closeoutArmed,finishAfterFrame,...(data.commands.length?acceptOrder(context,next):{}),pending,metrics:data.metrics??null,submission:null,pendingFrame:data.commands.length?{id:submission.id,revision:next.revision}:null,messages:finishAfterFrame?context.messages:[...context.messages,{role:'assistant' as const,text:answer}]};
   })},onError:{target:'failed',actions:assign(({context,event})=>{context.timing.cancel();return {conversation:false,reply:null,submission:null,pendingFrame:null,error:errorText(event.error)};})}}},
   settled:{always:[{guard:({context})=>context.finishAfterFrame,target:'awaitingCloseout'},{guard:({context})=>Boolean(context.reply),target:'speaking'},{target:'afterReply'}]},
   awaitingCloseout:{always:{guard:({context})=>!context.pendingFrame,target:'closeout',actions:'closeout'}},

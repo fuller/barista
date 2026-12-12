@@ -24,6 +24,42 @@ test('duplicate configurations retain occurrence identity and unavailable-row co
  const record=createQuoteRecord(two,partial,store,scope,time),next={...two,revision:3,menuItems:two.menuItems.map((line,n)=>({...line,id:'menu-'+(n+10)}))};
  const result=materializeQuoteRecord(next,record,store,scope,time);assert.deepEqual(result.items.map(line=>[line.itemId,line.unitCents]),[['menu-10',500],['menu-11',null]]);assert.equal(result.unavailable[0].itemId,'menu-11');assert.equal(result.totalCents,null);
 });
+test('legacy raw quotes are purged and partial quotes never cross a reload',()=>{
+ const disk=storage(),secret='unresolved private request ☕';
+ disk.setItem('barista:price-quotes:v1',JSON.stringify({entries:[secret]}));
+ let now=time;
+ const cache=createLocalQuoteCache({storage:disk,now:()=>now});
+ assert.equal(disk.getItem('barista:price-quotes:v1'),null);
+ const mixed={...order,menuItems:[order.menuItems[0],{...order.menuItems[0],id:'menu-2',instructions:[secret]}]};
+ const partial={...quote,subtotalCents:null,taxCents:null,totalCents:null,items:[quote.items[0],{itemId:'menu-2',quantity:1,unitCents:null,totalCents:null,lines:[]}],unavailable:[{itemId:'menu-2',reason:'unsupported_instructions'}]};
+ assert.ok(cache.set(mixed,partial,store,scope));
+ assert.ok(cache.get(mixed,store,scope));
+ assert.equal(disk.getItem(QUOTE_STORAGE_KEY),null);
+ assert.equal(createLocalQuoteCache({storage:disk,now:()=>now}).get(mixed,store,scope),null);
+ now=time+60001;
+ assert.equal(cache.get(mixed,store,scope),null);
+ assert.equal(disk.getItem(QUOTE_STORAGE_KEY),null);
+});
+test('a complete response cannot persist a cart with raw customer instructions',()=>{
+ const disk=storage(),cache=createLocalQuoteCache({storage:disk,now:()=>time});
+ const custom={...order,menuItems:[{...order.menuItems[0],instructions:['unverified private note']}]};
+ const changed={...custom,menuItems:[{...custom.menuItems[0],instructions:['another instruction']}]};
+ assert.ok(cache.set(custom,quote,store,scope));
+ assert.equal(cache.get(changed,store,scope),null);
+ assert.equal(disk.getItem(QUOTE_STORAGE_KEY),null);
+ assert.equal(createLocalQuoteCache({storage:disk,now:()=>time}).get(custom,store,scope),null);
+});
+test('unavailable clean carts stay in memory and partial records are erased at storage ingress',()=>{
+ const disk=storage(),cache=createLocalQuoteCache({storage:disk,now:()=>time});
+ const partial={...quote,subtotalCents:null,taxCents:null,totalCents:null,items:[{...quote.items[0],unitCents:null,totalCents:null,lines:[]}],unavailable:[{itemId:'menu-1',reason:'size_unavailable'}]};
+ const record=cache.set(order,partial,store,scope);
+ assert.ok(record);
+ assert.equal(disk.getItem(QUOTE_STORAGE_KEY),null);
+ const key=JSON.stringify([record.version,scope,store.storeId,store.sourceStoreNumber,record.configuration]);
+ disk.setItem(QUOTE_STORAGE_KEY,JSON.stringify({version:record.version,entries:[[key,record]]}));
+ assert.equal(createLocalQuoteCache({storage:disk,now:()=>time}).get(order,store,scope),null);
+ assert.equal(disk.getItem(QUOTE_STORAGE_KEY),null);
+});
 test('cache expiry is capped once and never renewed by a read or reload',()=>{
  const disk=storage();let now=time;const cache=createLocalQuoteCache({storage:disk,now:()=>now});const record=cache.set(order,{...quote,expiresAt:time+900000},store,scope);
  assert.equal(record.expiresAt,time+300000);now=time+200000;assert.equal(cache.get(order,store,scope).expiresAt,time+300000);
@@ -58,7 +94,7 @@ test('hydration and writes reject changed currency or illustrative pricing flags
  for(const fields of [{currency:'CAD'},{estimated:true},{estimated:undefined}]){
   assert.equal(createQuoteRecord(order,{...quote,...fields},store,scope,time),null);
   assert.equal(materializeQuoteRecord(order,{...record,quote:{...record.quote,...fields}},store,scope,time),null);
-  const disk=storage();disk.setItem(QUOTE_STORAGE_KEY,JSON.stringify({version:1,entries:[[JSON.stringify([1,scope,store.storeId,store.sourceStoreNumber,record.configuration]),{...record,quote:{...record.quote,...fields}}]]}));
+  const disk=storage();disk.setItem(QUOTE_STORAGE_KEY,JSON.stringify({version:record.version,entries:[[JSON.stringify([record.version,scope,store.storeId,store.sourceStoreNumber,record.configuration]),{...record,quote:{...record.quote,...fields}}]]}));
   assert.equal(createLocalQuoteCache({storage:disk,now:()=>time}).get(order,store,scope),null);
  }
 });

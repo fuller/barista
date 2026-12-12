@@ -6,6 +6,8 @@ const exact=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).
 const clone=o=>structuredClone(o);
 const menuProducts=new Map(menuDirectory.products.map(p=>[p.identity,{name:p.name,sizes:new Set(p.sizes.map(size=>size.sizeCode))}]));
 const MENU_FIELDS=['size','quantity','instructions'];
+const menuShape=({identity,size,quantity})=>({identity,size,quantity});
+const validMenuShape=(item,product)=>product&&(item.size===null||product.sizes.has(item.size))&&Number.isSafeInteger(item.quantity)&&item.quantity>=1&&item.quantity<=100;
 const GROUPS=['syrups','sauces','sweeteners','inclusions','toppings'];
 const ingredientPath=path=>typeof path==='string'&&GROUPS.some(g=>INGREDIENTS[g].some(i=>path===`${g}:${i.id}`));
 function checkIngredients(group,list,allowed=INGREDIENTS[group].map(i=>i.id)){
@@ -32,9 +34,13 @@ function checkMenuItems(items,nextId,drinks=[]){
  if(!Array.isArray(items)||items.length+drinks.length>100)throw new Error('Invalid menu items');
  const numbers=new Set(drinks.map(item=>Number(item.id.slice(6))));
  for(const item of items){
-  if(!exact(item,['id','identity','name',...MENU_FIELDS])||['id','identity','name',...MENU_FIELDS].some(key=>!Object.hasOwn(item,key))||typeof item.id!=='string'||!/^menu-[1-9]\d*$/.test(item.id))throw new Error('Invalid menu item');
+  if(!exact(item,['id','identity','name',...MENU_FIELDS,'instructionOrigins'])||['id','identity','name',...MENU_FIELDS].some(key=>!Object.hasOwn(item,key))||typeof item.id!=='string'||!/^menu-[1-9]\d*$/.test(item.id))throw new Error('Invalid menu item');
   const number=Number(item.id.slice(5)),product=menuProducts.get(item.identity);
-  if(!Number.isSafeInteger(number)||number>=nextId||numbers.has(number)||!product||item.name!==product.name||item.size!==null&&!product.sizes.has(item.size)||!Number.isSafeInteger(item.quantity)||item.quantity<1||item.quantity>100||!Array.isArray(item.instructions)||item.instructions.length>20||item.instructions.some(text=>typeof text!=='string'||!text.trim()||text.length>600))throw new Error('Invalid menu item');
+  if(!Number.isSafeInteger(number)||number>=nextId||numbers.has(number)||!validMenuShape(item,product)||item.name!==product.name||!Array.isArray(item.instructions)||item.instructions.length>20||item.instructions.some(text=>typeof text!=='string'||!text.trim()||text.length>600))throw new Error('Invalid menu item');
+  if(Object.hasOwn(item,'instructionOrigins')){
+   const origins=item.instructionOrigins;
+   if(!Array.isArray(origins)||origins.length!==item.instructions.length||[...origins].some(origin=>!exact(origin,['identity','size','quantity'])||!validMenuShape(origin,menuProducts.get(origin.identity))))throw new Error('Invalid request origins');
+  }
   numbers.add(number);
  }
 }
@@ -55,6 +61,15 @@ function menuChanges(previous,changes,id){
  if(!product)throw new Error('Unknown menu product');
  next.name=product.name;
  if(Object.hasOwn(changes,'identity')&&!Object.hasOwn(changes,'size')&&next.size!==null&&!product.sizes.has(next.size))next.size=null;
+ if(Array.isArray(next.instructions)&&next.instructions.length&&(previous.instructionOrigins||previous.identity!==next.identity||previous.size!==next.size||previous.quantity!==next.quantity)){
+  const oldShape=menuShape(previous),newShape=menuShape(next),originsByText=new Map();
+  previous.instructions.forEach((text,index)=>{
+   const origins=originsByText.get(text)??[];
+   origins.push(previous.instructionOrigins?.[index]??oldShape);
+   originsByText.set(text,origins);
+  });
+  next.instructionOrigins=next.instructions.map(text=>clone(originsByText.get(text)?.shift()??newShape));
+ }else delete next.instructionOrigins;
  return next;
 }
 function createMenuItem(command,id){

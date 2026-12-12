@@ -1,3 +1,4 @@
+import {readLimitedJson} from '../limited-json.mjs';
 import {validateOrder,applyCommands} from '../domain/order.mjs';
 import {createRegistry} from '../adapters/registry.mjs';
 import {DEFAULT_MODEL,DEFAULT_MENU_PROFILE} from '../adapters/config.mjs';
@@ -33,12 +34,6 @@ async function admitTurn(request,env,kind='turn'){
   response.headers.set('Retry-After','60');return response;
  }catch{return json({error:'Ordering is temporarily unavailable.'},503);}
 }
-async function limitedJson(request){
- const reader=request.body?.getReader();if(!reader)throw new Error('Missing request body');let length=0;const chunks=[];
- while(true){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>65536){await reader.cancel();throw Object.assign(new Error('Request is too large'),{status:413});}chunks.push(value);}
- const bytes=new Uint8Array(length);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
- return JSON.parse(new TextDecoder().decode(bytes));
-}
 export function validateTurnInput(body){
  if(!body||typeof body!=='object'||typeof body.turnId!=='string'||!body.turnId||body.turnId.length>100||typeof body.text!=='string'||!body.text.trim()||body.text.length>600||(body.mode!==undefined&&body.mode!=='live'))throw new Error('Invalid ordering request');
  validateOrder(body.order);
@@ -46,6 +41,7 @@ export function validateTurnInput(body){
  if(body.activeItemId!==undefined&&(typeof body.activeItemId!=='string'||![...body.order.items,...(body.order.menuItems??[])].some(i=>i.id===body.activeItemId)))throw new Error('Invalid selected drink');
  const p=body.pending;
  if(p!==null&&p!==undefined){if(typeof p.originalText!=='string'||p.originalText.length>600||typeof p.question!=='string'||p.question.length>1000||!Number.isSafeInteger(p.revision)||!Array.isArray(p.answers)||p.answers.length>8||p.answers.some(a=>typeof a!=='string'||a.length>600)||!Array.isArray(p.targetIds)||p.targetIds.length>100||p.targetIds.some(id=>typeof id!=='string'))throw new Error('Invalid clarification');}
+ if(p?.kind!==undefined&&(p.kind!=='menu-target'||!p.originalText.trim()||p.revision<0||p.answers.length||p.targetIds.length<2||new Set(p.targetIds).size!==p.targetIds.length||p.targetIds.some(id=>!/^menu-[1-9]\d{0,15}$/.test(id))))throw new Error('Invalid target clarification');
  return {turnId:body.turnId,baseRevision:body.baseRevision,text:body.text,order:body.order,pending:p??null,mode:body.mode,activeItemId:body.activeItemId};
 }
 export async function handleApi(request,env={}){
@@ -84,16 +80,23 @@ export async function handleApi(request,env={}){
  if(!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'Use application/json'},415);
  const denied=await admitTurn(request,env);if(denied)return denied;
  try{
-  const input=validateTurnInput(await limitedJson(request));
+  const input=validateTurnInput(await readLimitedJson(request));
   if(!schedulingValid)return json({error:'The server decision scheduling is not configured correctly.'},503);
   if(questionProfile===null)return json({error:'The server menu question profile is not configured correctly.'},503);
   if(!env.OPENROUTER_API_KEY||!registry.has(provider))return json({error:'Live decision provider is not configured. Configure a supported provider and the server-only OPENROUTER_API_KEY.'},503);
   const adapter=registry.resolve(provider,{apiKey:env.OPENROUTER_API_KEY,model,questionProfile,scheduling,cache:decisionCache});
 
-  const result=await interpretInput(input,{interpretTurn:(turn,context)=>adapter.interpretTurn({...turn,text:input.text,clarificationContext:undefined},context)},{signal:request.signal});
+  const result=await interpretInput(input,adapter,{signal:request.signal},{replayLegacySlots:false});
   if(result.commands.length)applyCommands(input.order,result.commands);
   return json({turnId:input.turnId,baseRevision:input.baseRevision,...result,diagnostics:sanitizeDiagnostics(result.diagnostics),metrics:sanitizeMetrics(result.metrics)});
  }catch(e){
+  if(e.cause?.source==='decision'){
+   const {status,retryAfter}=e.cause;
+   const error=status===429?'Your barista is busy. Your order is unchanged. Please try again later.':'The decision service is unavailable. Your order is unchanged. Try again or use the menu.';
+   const response=json({error,metrics:sanitizeMetrics(e.metrics)},status);
+   if(retryAfter)response.headers.set('Retry-After',String(retryAfter));
+   return response;
+  }
   const status=e.status??(e.message?.startsWith('Catalog version unavailable')?409:e.name==='AbortError'||e.name==='TimeoutError'?504:400);
 
   return json({error:status===409?e.message:status===413?'Request is too large':status===504?'The decision service took too long. Your order has not changed.':e.message?.includes('Decision service unavailable')?e.message:'Could not interpret that request. Your order has not changed; try a simpler request or edit a drink.',diagnostics:sanitizeDiagnostics(e.diagnostics),metrics:sanitizeMetrics(e.metrics)},status);

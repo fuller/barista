@@ -7,14 +7,14 @@ npm test
 npm run check
 npm run build
 npm run test:e2e
-npm run eval:menu
+npm run eval:menu -- --validate-all
 ```
 
 Unit tests cover domain validation, provider protocol handling, cancellation, source data, speculative voice preparation and evaluation harnesses. Progressive voice browser regressions exercise completed/in-flight adoption, corrections, failed preparation, withdrawn hypotheses, manual edits, recognition errors, and transcript limits. Browser tests use a deterministic server fixture, not real inference. The pinned browser runtime may download Chromium. Mocked tests establish application behavior, not model accuracy.
 
 The [state machines](state-machines.md) have transition tests in `tests/ordering-machine.test.mjs` and `tests/voice-preparation-machine.test.mjs`. They cover actor cleanup, request transfer, stale responses, revision correlation and native timer binding. Browser regressions exercise the React Strict Mode integration.
 
-The six active model corpora are documented in [evaluation](evaluation.md). Default validation does not call a provider. Live runs are explicit, consume request budgets and can incur charges. Never count errors or skipped cases as passes.
+CI validates all eight active model corpora without provider calls. Live runs require `--live`, consume request budgets and can incur charges. Count only completed passing cases as passes. [Evaluation corpora and commands](evaluation.md)
 
 Store tests cover HTTP-only lookup, bounded caches, request coalescing, cooldowns and signed selection. Pricing tests cover demo-book completeness, integer money, unknown tax, configured-SKU protocols, lazy sessions, per-caller serialization, cancellation and response sanitization. UI tests verify immediate estimates while live requests are pending or failing, complete live replacement and exclusion of demo data from verified caches. Cache tests cover store/revision/configuration correlation, expiry, corrupt storage, caller-scope rotation, undo/re-add reuse and explicit refresh bypass. The opt-in `npm run pricing:probe -- --live` attempts an ordinary guest session and quote; no operation submits an order. See [pricing](pricing.md).
 

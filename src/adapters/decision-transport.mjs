@@ -1,3 +1,4 @@
+import {readLimitedJson} from '../limited-json.mjs';
 import {readDecisionChoice} from './decision-choice.mjs';
 import {createInflightDecisions} from './inflight-decisions.mjs';
 const inflightDecisions=createInflightDecisions();
@@ -42,12 +43,25 @@ export function createDecisionTransport({apiKey,model,questionProfile,cache=null
    signal?.throwIfAborted();
    const upstreamSignal=signal?AbortSignal.any([signal,AbortSignal.timeout(25000)]):AbortSignal.timeout(25000);
    metrics.totalRequests++;metrics[stage+'Requests']++;
-   const response=await fetchImpl(endpoint,{method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},body,signal:upstreamSignal});
+   let response;
+   try{
+    response=await fetchImpl(endpoint,{method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},body,signal:upstreamSignal});
+   }catch(error){
+    upstreamSignal.throwIfAborted();
+    if(!(error instanceof TypeError))throw error;
+    throw new Error('Decision service unavailable',{cause:{source:'decision',status:503}});
+   }
    upstreamSignal.throwIfAborted();
-   if(!response.ok)throw new Error(`Decision service unavailable (${response.status}). Your order has not changed.`);
+   if(!response.ok){
+    await response.body?.cancel().catch(()=>{});
+    const status=response.status===429?429:503;
+    const seconds=Number(response.headers?.get('Retry-After'));
+    const retryAfter=Number.isSafeInteger(seconds)&&seconds>0?Math.min(seconds,3600):undefined;
+    throw new Error(`Decision service unavailable (${response.status}). Your order has not changed.`,{cause:{source:'decision',status,retryAfter}});
+   }
    let decoded;
-   try{decoded=await response.json();}
-   catch{upstreamSignal.throwIfAborted();throw new Error('Invalid decision response');}
+   try{decoded=response.body?await readLimitedJson(response,1024*1024):await response.json();}
+   catch{upstreamSignal.throwIfAborted();throw new Error('Invalid decision response',{cause:{source:'decision',status:502}});}
    upstreamSignal.throwIfAborted();return decoded;
   };
   try{
