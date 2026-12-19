@@ -3,6 +3,9 @@ import directory from '../catalog/data/starbucks-menu-directory.json' with {type
 import {createMenuDeciderAdapter} from '../adapters/menu-decider.mjs';
 import {DEFAULT_MODEL,DEFAULT_MENU_PROFILE} from '../adapters/config.mjs';
 import {createOrder,applyCommands} from '../domain/order.mjs';
+import {quoteDemoOrder} from '../domain/demo-pricing.mjs';
+import {unverifiedMenuInstructions} from '../domain/menu-order-instructions.mjs';
+import {drinkComposition} from '../ui/drink-composition.mjs';
 import {quoteOrder} from '../domain/pricing.mjs';
 import {CLARIFICATION_STAGES,CLARIFICATION_REASONS} from '../adapters/clarification.mjs';
 const products=new Map(directory.products.map(p=>[p.identity,p]));
@@ -12,6 +15,27 @@ const note=text=>text.toLowerCase().replace(/\s+/gu,' ').trim();
 const effectiveSize=item=>item.size??(products.get(item.identity)?.sizes.length===1?products.get(item.identity).sizes[0].sizeCode:null);
 const notePrefix=(actual,required)=>actual.length>=required.length&&required.every((text,index)=>note(text)===note(actual[index]));
 export const menuHash=value=>createHash('sha256').update(typeof value==='string'?value:JSON.stringify(value)).digest('hex');
+const count=value=>Number.isSafeInteger(value)&&value>=0;
+const label=value=>typeof value==='string'&&value.trim().length>0;
+function validateDrink(drink){
+ if(!drink||!count(drink.shots)||!count(drink.unitCents)||typeof drink.plain!=='boolean'||
+  !Array.isArray(drink.layers)||!drink.layers.every(label)||!Array.isArray(drink.accents)||
+  !drink.accents.every(pair=>Array.isArray(pair)&&pair.length===2&&label(pair[0])&&count(pair[1]))||
+  Object.keys(drink).length!==5)throw new Error('Invalid menu corpus drink');
+}
+
+function gradeDrink(item,expected,unitCents,index,fail){
+ const cup=drinkComposition(item,products.get(item.identity));
+ const actual={
+  shots:cup.shots,layers:cup.layers.map(layer=>layer.label),
+  accents:cup.accents.map(accent=>[accent.id,accent.quantity]),unitCents,
+  plain:unverifiedMenuInstructions(item,products.get(item.identity)).length===0,
+ };
+ for(const key of Object.keys(actual)){
+  if(!equal(actual[key],expected[key]))fail('wrong_drink_'+key,index);
+ }
+}
+
 export function validateMenuCases(input){
  const cases=Array.isArray(input)?input:input?.cases;
  if(!Array.isArray(cases)||!cases.length||!Array.isArray(input)&&input.schemaVersion!==1)throw new Error('Invalid menu corpus');
@@ -22,6 +46,7 @@ export function validateMenuCases(input){
   ids.add(c.id);let seed=createOrder();if(c.seedCommands.length)seed=applyCommands(seed,c.seedCommands);if(seed.items.length)throw new Error('Menu corpus seeds require directory lines');
   if(c.activeItemId!==undefined&&!seed.menuItems?.some(item=>item.id===c.activeItemId))throw new Error('Invalid menu corpus target');
   for(const item of c.expected.items){const product=products.get(item.identity);if(!product||!Object.hasOwn(item,'size')||item.size!==null&&!product.sizes.some(s=>s.sizeCode===item.size)||!Number.isSafeInteger(item.quantity)||item.quantity<1||item.quantity>100)throw new Error('Invalid menu corpus gold');for(const key of ['instructionIncludes','instructionExcludes'])if(item[key]!==undefined&&(!Array.isArray(item[key])||item[key].some(s=>typeof s!=='string'||!s.trim()||s.length>600)))throw new Error('Invalid menu corpus notes');}
+  for(const item of c.expected.items)if(item.drink!==undefined)validateDrink(item.drink);
   if(c.expected.expectedCommandTypes!==undefined&&(!Array.isArray(c.expected.expectedCommandTypes)||c.expected.expectedCommandTypes.some(type=>!commandTypes.has(type))))throw new Error('Invalid menu corpus commands');
   if(c.expected.confirmed!==undefined&&typeof c.expected.confirmed!=='boolean')throw new Error('Invalid menu corpus confirmation');
  }
@@ -41,10 +66,12 @@ export function gradeMenuResult({before,after,result,expected,status='completed'
  }
  if(expected.expectedCommandTypes&&!equal(commands.map(c=>c.type),expected.expectedCommandTypes))fail('wrong_command_types');
  const actual=after.menuItems??[];
+ const demo=expected.items.some(item=>item.drink)?quoteDemoOrder(after):null;
  if(actual.length!==expected.items.length)fail('wrong_item_count');
  for(let i=0;i<Math.max(actual.length,expected.items.length);i++){
   const item=actual[i],gold=expected.items[i];if(!item||!gold)continue;
   if(item.identity!==gold.identity)fail('wrong_identity',i);if(effectiveSize(item)!==effectiveSize(gold))fail('wrong_size',i);if(item.quantity!==gold.quantity)fail('wrong_quantity',i);
+  if(gold.drink)gradeDrink(item,gold.drink,demo.items.find(line=>line.itemId===item.id)?.unitCents,i,fail);
   const notes=note(item.instructions.join(' '));for(const snippet of gold.instructionIncludes??[])if(!notes.includes(note(snippet)))fail('missing_instruction',i);for(const snippet of gold.instructionExcludes??[])if(notes.includes(note(snippet)))fail('wrong_instruction_scope',i);
  }
  if(!commands.some(c=>c.type==='undo'))for(const prior of before.menuItems??[]){const current=actual.find(item=>item.id===prior.id);if(current&&!notePrefix(current.instructions,prior.instructions))fail('lost_seed_instruction');}

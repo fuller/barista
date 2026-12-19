@@ -3,17 +3,25 @@ import book from '../catalog/data/demo-price-book.json' with {type:'json'};
 import {quoteOrder,PRICE_BOOK} from './pricing.mjs';
 import {getMenuRecipe} from '../catalog/menu-recipes.mjs';
 import {currentCatalogSnapshot} from '../catalog/service.mjs';
-import {drinkVisualRequests} from './drink-requests.mjs';
-import {resolveDrinkIngredients} from './drink-ingredients.mjs';
+import {resolveDrinkRecipe} from './drink-ingredients.mjs';
 
 const PROVENANCE='Illustrative demo prices; not verified store prices.';
 const cents=value=>Number.isSafeInteger(value)&&value>=0&&value<=1000000;
 const owns=(value,key)=>value&&Object.hasOwn(value,key);
+function defaultSizeCode(product){
+ if(product.sizes.length===1)return product.sizes[0].sizeCode;
+ if(!product.defaultSize)return null;
+ const recipe=getMenuRecipe(product.identity,product.defaultSize.sku);
+ const size=recipe?.sku===product.defaultSize.sku?recipe.sizeCode:product.defaultSize.displayName;
+ return product.sizes.some(option=>option.sizeCode===size)?size:null;
+}
 export function validateDemoPriceBook(value,menu=directory){
  if(!value||typeof value.version!=='string'||!value.version||value.version.length>100||value.currency!=='USD'||value.provenance!==PROVENANCE||value.menuVersion!==menu.version||!value.products||typeof value.products!=='object'||Array.isArray(value.products)||Object.keys(value.products).length!==menu.products.length)throw Error('Invalid demo price book');
  for(const product of menu.products){
   const entry=owns(value.products,product.identity)?value.products[product.identity]:null;
   if(!entry||!cents(entry.defaultCents)||!entry.sizes||Array.isArray(entry.sizes)||typeof entry.sizes!=='object'||Object.keys(entry.sizes).length!==product.sizes.length||product.sizes.some(size=>!owns(entry.sizes,size.sizeCode)||!cents(entry.sizes[size.sizeCode])))throw Error('Invalid demo price book');
+  const size=defaultSizeCode(product);
+  if(size!==null&&entry.defaultCents!==entry.sizes[size])throw Error('Invalid demo price book');
  }
  return value;
 }
@@ -28,22 +36,19 @@ export function getDemoMenuPrice(productOrIdentity,size=null){
  return typeof size==='string'&&owns(entry.sizes,size)?entry.sizes[size]:null;
 }
 const recipes=new Map(currentCatalogSnapshot.products.map(product=>[product.identity,product]));
-function modifierLines(item,product){
+function modifierLines(item,product,sizeCode){
  if(product.productType!=='Beverage'||product.formCode==='Packaged')return [];
- const requests=drinkVisualRequests(item.instructions);
- const size=String(item.size??product.defaultSize?.displayName??'').toLowerCase();
- const source=getMenuRecipe(item.identity,item.size);
+ const size=sizeCode.toLowerCase();
+ const source=getMenuRecipe(item.identity,sizeCode);
  const recipe=source?.status==='available'
   ?source
   :recipes.get(item.identity)?.sizes.find(option=>option.size===size)?.recipe.defaults??source;
- const sourceShots=source?.ingredients.find(entry=>entry.group==='shots');
- const includedShots=recipe?.status==='available'?sourceShots?sourceShots.includedQuantity:0:recipe?.shots;
+ const {composition,ingredients}=resolveDrinkRecipe(item.instructions,recipe??{status:'unavailable',ingredients:[]},
+  {productName:product.name,form:product.formCode,instructionOrigins:item.instructionOrigins});
  const lines=[];
  const append=(label,count,rate)=>{if(Number.isSafeInteger(count)&&count>0&&cents(count*rate))lines.push({label,amountCents:count*rate});};
- const extra=requests.shots?.total!==undefined
-  ?includedShots==null?0:requests.shots.total-includedShots:requests.shots?.delta??0;
- append('Extra espresso shots · Demo estimate',extra,PRICE_BOOK.modifiers.extraShot);
- for(const ingredient of resolveDrinkIngredients(item.instructions,recipe??{status:'unavailable',ingredients:[]})){
+ append('Extra espresso shots · Demo estimate',composition.shots?.estimatedExtra,PRICE_BOOK.modifiers.extraShot);
+ for(const ingredient of ingredients){
   const {group,id,label,estimatedExtra}=ingredient;
   const rate=PRICE_BOOK.modifiers.ingredientOverrides[group]?.[id]??PRICE_BOOK.modifiers[group==='coldFoams'?'coldFoam':group];
   if(rate>0)append(`${label} · Demo estimate`,estimatedExtra,rate);
@@ -68,9 +73,10 @@ export function quoteDemoOrder(order,{directory:menu=directory}={}){
  let customizations=false;
  for(const item of order.menuItems??[]){
   const product=products.get(item.identity);
-  const baseCents=product&&(item.size===null||product.sizes.some(size=>size.sizeCode===item.size))?getDemoMenuPrice(item.identity,item.size):null;
+  const sizeCode=product&&(item.size??defaultSizeCode(product));
+  const baseCents=product&&sizeCode!==null&&product.sizes.some(size=>size.sizeCode===sizeCode)?getDemoMenuPrice(item.identity,sizeCode):null;
   const hasInstructions=item.instructions.length>0;customizations ||= hasInstructions;
-  const lines=baseCents===null?[]:[{label:hasInstructions?'Demo base price · Customizations may change price':'Demo base price',amountCents:baseCents},...modifierLines(item,product)];
+  const lines=baseCents===null?[]:[{label:hasInstructions?'Demo base price · Customizations may change price':'Demo base price',amountCents:baseCents},...modifierLines(item,product,sizeCode)];
   const unitCents=baseCents===null?null:lines.reduce((sum,line)=>sum+line.amountCents,0);
   items.push({itemId:item.id,quantity:item.quantity,unitCents,totalCents:unitCents===null?null:unitCents*item.quantity,lines});
  }

@@ -1,13 +1,45 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {buildMenuIdentityGroups} from '../src/adapters/menu-decider.mjs';
 import directory from '../src/catalog/data/starbucks-menu-directory.json' with {type:'json'};
-import {handleApi} from '../src/server/api.mjs';
+import {createApiHandler,handleApi} from '../src/server/api.mjs';
+import {createRegistry} from '../src/adapters/registry.mjs';
 import {createOrder,applyCommands} from '../src/domain/order.mjs';
 const req=(body,headers={})=>new Request('https://barista.example/api/turn',{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body)});
 const body=text=>({turnId:'turn-1',baseRevision:0,text,order:createOrder()});
 const env={OPENROUTER_API_KEY:'fake-server-key'};
 async function withProvider(plan,run){const previous=globalThis.fetch,calls=[];globalThis.fetch=async(url,init)=>{assert.ok(['https://openrouter.ai/api/alpha/decisions','https://openrouter.ai/api/alpha/extractions'].includes(url));assert.equal(init.headers.Authorization,'Bearer fake-server-key');const packet=JSON.parse(init.body);calls.push(packet);if(url.endsWith('/extractions'))return Response.json({answers:{clauses:{type:'list',value:[packet.state],spans:[[0,Array.from(packet.state).length]],confidence:1}}});const choices={coverage:'complete',replacementRequested:'absent',action:'add',identity:'407:Hot',target:'none',sizeRequested:'absent',quantityRequested:'absent',...plan};choices.productGroup=choices.identity==='unchanged'?'unchanged':buildMenuIdentityGroups(directory.products).find(g=>g.products.some(p=>p.identity===choices.identity)).id;Object.assign(choices,{c0_coverage:choices.coverage,c0_action:choices.action,c0_group:choices.productGroup,c0_identity:choices.identity,c0_quantity:choices.quantity??'1',c0_size:choices.size??'unchanged'});const answers=Object.fromEntries(Object.entries(packet.questions).map(([key,q])=>{const choice=choices[key]??(Object.hasOwn(q.criteria,'unchanged')?'unchanged':Object.keys(q.criteria)[0]);return [key,{type:'choice',choice,probabilities:Object.fromEntries(Object.keys(q.criteria).map(k=>[k,k===choice?.98:.02/(Object.keys(q.criteria).length-1)]))}];}));return Response.json({answers});};try{return await run(calls);}finally{globalThis.fetch=previous;}}
 test('config exposes availability without credentials',async()=>{const r=await handleApi(new Request('https://barista.example/api/config'),env);const text=await r.text();assert.ok(!text.includes(env.OPENROUTER_API_KEY));assert.equal(JSON.parse(text).liveAvailable,true);});
+test('server-selected model reaches OpenRouter and client overrides are ignored',async()=>withProvider({identity:'407:Hot'},async calls=>{
+ const configured={...env,DECISION_MODEL:'fixture/other-decider'};
+ const config=await(await handleApi(new Request('https://barista.example/api/config'),configured)).json();
+ assert.equal(config.model,configured.DECISION_MODEL);
+ const response=await handleApi(req({...body('a latte'),provider:'alternate',model:'client/model',apiKey:'client-secret',url:'https://evil.example'}),configured);
+ assert.equal(response.status,200);assert.equal(calls.length,1);assert.equal(calls[0].model,configured.DECISION_MODEL);
+}));
+test('a server-injected adapter uses its own configuration and the same validated turn boundary',async()=>{
+ const token='alternate-private-token',calls=[];
+ const registry=createRegistry({alternate:{
+  configure:env=>env.ALTERNATE_KEY?{token:env.ALTERNATE_KEY}:null,
+  create:config=>({async interpretTurn(input,context){
+   calls.push({config,input,context});
+   return {commands:[{type:'add-menu',identity:input.text==='invalid'?'unknown':'407:Hot',instructions:[input.text]}],clarification:null,source:'alternate'};
+  }})
+ }});
+ const handler=createApiHandler({registry}),configured={DECISION_PROVIDER:'alternate',DECISION_MODEL:'alternate/fixture',ALTERNATE_KEY:token};
+ const configRequest=()=>new Request('https://barista.example/api/config');
+ const unavailable={DECISION_PROVIDER:'alternate',OPENROUTER_API_KEY:'unused'};
+ assert.equal((await(await handler(configRequest(),unavailable)).json()).liveAvailable,false);
+ assert.equal((await handler(req(body('a latte')),unavailable)).status,503);
+ const configuration=await(await handler(configRequest(),configured)).json();
+ assert.equal(configuration.liveAvailable,true);assert.equal(configuration.provider,'alternate');assert.equal(configuration.model,'alternate/fixture');assert.ok(!JSON.stringify(configuration).includes(token));
+ assert.equal(calls.length,0);
+ const request=req({...body('a latte'),provider:'decider',apiKey:'client-secret',model:'client/model'});
+ const response=await handler(request,configured);assert.equal(response.status,200);
+ const result=await response.json();assert.equal(result.source,'alternate');assert.equal(result.turnId,'turn-1');assert.equal(result.baseRevision,0);assert.equal(applyCommands(createOrder(),result.commands).menuItems[0].identity,'407:Hot');
+ assert.equal(calls.length,1);assert.equal(calls[0].config.token,token);assert.equal(calls[0].config.model,'alternate/fixture');assert.equal(calls[0].input.apiKey,undefined);assert.equal(calls[0].input.provider,undefined);assert.equal(calls[0].context.signal,request.signal);
+ assert.equal((await handler(req(body('invalid')),configured)).status,400);
+ assert.equal((await handleApi(configRequest(),configured)).status,200);assert.equal((await(await handleApi(configRequest(),configured)).json()).liveAvailable,false);
+});
 test('configured pricing config is read-only and creates no session before the first quote',async()=>{
  const pricing={STARBUCKS_PRICING_URL:'http://127.0.0.1:4174',PRICING_SERVICE_TOKEN:'test-token-'.repeat(4)};
  for(const cookie of ['', 'barista_quote=bad', 'barista_quote=12345678-1234-4234-8234-123456789abc; barista_quote=12345678-1234-4234-8234-123456789abc']){

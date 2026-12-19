@@ -3,13 +3,14 @@ import {expect,test} from 'e2e';
 import {chooseStore,installStoreFixture} from './store-fixture';
 for(const width of [1440,390])test(`voice counter starts quiet with inline order and optional menu at ${width}px`,async({app,screen,browser})=>{
  await browser.setViewport({width,height:900});await installStoreFixture(browser);
+ if(width===1440)await browser.route('**/api/config',route=>route.fulfill({json:{provider:'decider',model:'example-model',liveAvailable:true}}));
  await browser.addInitScript(()=>{
   const scope=window as unknown as {counterStarts:number;SpeechRecognition:unknown};scope.counterStarts=0;
   scope.SpeechRecognition=class {onend:(()=>void)|null=null;start(){scope.counterStarts++;}stop(){}abort(){this.onend?.();}};
  });
  await app.open('/');await chooseStore(screen,{browse:false,typing:false});
  await expect(screen.getByRole('heading',{name:'Hello.',exact:true})).toBeVisible();
- await expect(screen.getByText(/browser transcribes.*OpenRouter.*partial/i)).toBeVisible();
+ await expect(screen.getByText(width===1440?/browser transcribes.*OpenRouter.*partial/i:/browser transcribes.*test-fixture.*partial/i)).toBeVisible();
  await expect(screen.getByRole('button',{name:'Talk to barista',exact:true})).toBeVisible();
  await expect(screen.getByRole('region',{name:'Full menu',exact:true})).toHaveCount(0);
  await expect(screen.getByLabel('Tell us your order',{exact:true})).toHaveCount(0);

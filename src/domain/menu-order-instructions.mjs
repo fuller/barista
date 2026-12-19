@@ -1,34 +1,105 @@
-const numbers={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10};
-const normalize=value=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[®™]/g,'').replace(/\s+/g,' ').trim();
+const numberWords = {
+  a:1, an:1, one:1, two:2, three:3, four:4, five:5, six:6,
+  seven:7, eight:8, nine:9, ten:10, eleven:11, twelve:12,
+};
+const countToken = `(?:${Object.keys(numberWords).join('|')}|\\d+)`;
+const leadingCount = new RegExp(`^(${countToken}) `);
+const absoluteCount = new RegExp(`^(${countToken})(?: copies)?$`);
+const countValue = token => numberWords[token] ?? Number(token);
 
-function isPlainOrder(text,shape,product){
- if(!product)return false;
- let value=normalize(text).replace(/[.!?]+$/,'').trim();
- value=value.replace(/^(?:can i (?:get|have)|could i (?:get|have)|i would like|i'd like|i want|add|order) /,'');
- value=value.replace(/^please /,'').replace(/ please$/,'');
- const count=value.match(/^(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) /);
- if(count){
-  if((numbers[count[1]]??Number(count[1]))!==shape.quantity)return false;
-  value=value.slice(count[0].length);
- }else if(shape.quantity!==1)return false;
+const aliases = {
+  '406:Hot':['americano', 'hot americano', 'hot caffe americano'],
+  '406:Iced':['iced americano'],
+  '407:Hot':['latte', 'hot latte', 'hot caffe latte'],
+  '407:Iced':['iced latte'],
+};
+const normalize = value => value.normalize('NFKD').replace(/\p{M}|[®™]/gu, '')
+  .replaceAll('’', "'").toLowerCase().replace(/\s+/g, ' ').trim();
+const requesting = /^(?:(?:can|could|may) i (?:please )?(?:get|have|order)|(?:can|could|would) you|i(?:'d| would) like|i(?:'ll| will) have|i want) /;
+const please = /^please,? /;
+const adding = /^(?:add|order|get me|give me) /;
+const position = '(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|[1-9]\\d?(?:st|nd|rd|th)|100th)';
+const target = `(?:it|(?:that|this)(?: (?:one|item|drink))?|(?:the )?${position}(?: (?:one|item|drink))?)`;
+const targetedEdit = new RegExp(`^(?:make ${target}|(?:change|switch) ${target} to) (.+)$`);
+const fieldEdit = new RegExp(`^(?:set|change) (?:the )?(size|quantity|count)(?: of ${target})? to (.+)$`);
 
- const sizes=product.sizes.map(size=>normalize(size.sizeCode));
- const size=sizes.find(size=>value.startsWith(size+' '));
- const defaultSize=normalize(product.defaultSize?.displayName??'');
- if(size){
-  if((shape.size===null?defaultSize:normalize(shape.size))!==size)return false;
-  value=value.slice(size.length+1);
- }else if(shape.size!==null&&normalize(shape.size)!==defaultSize)return false;
-
- const names=[normalize(product.name)];
- if(product.identity==='407:Hot')names.push('latte','hot latte','hot caffe latte');
- if(product.identity==='407:Iced')names.push('iced latte');
- return names.some(name=>value===name||shape.quantity>1&&value===name+'s');
+export function effectiveMenuSize(item, product) {
+  return item.size ?? product?.defaultSize?.displayName ?? null;
 }
 
-export function unverifiedMenuInstructions(item,findProduct){
- return item.instructions.filter((text,index)=>{
-  const shape=item.instructionOrigins?.[index]??item;
-  return shape.identity!==item.identity||!isPlainOrder(text,shape,findProduct(item.identity));
- });
+function requestBody(text) {
+  return normalize(text).replace(/^,?\s*(?:(?:and(?: also)?|also) )?/, '')
+    .replace(/[,.!?]+$/, '').replace(/,? (?:please|thanks|thank you)$/, '').trim()
+    .replace(please, '').replace(requesting, '').replace(please, '');
+}
+
+const sizeAliases=new Map([['tall','small'],['grande','medium'],['venti','large'],['trenta','trenti']]);
+
+function productLanguage(product) {
+  const names = [normalize(product.name), ...(aliases[product.identity] ?? [])];
+  const sizes = product.sizes.flatMap(({sizeCode}) => {
+    const size = normalize(sizeCode);
+    const alias = sizeAliases.get(size);
+    return alias ? [[size, sizeCode], [alias, sizeCode]] : [[size, sizeCode]];
+  });
+  return {names, sizes};
+}
+
+function namedOrder(value, sizes) {
+  const count = sizes.some(([name]) => value.startsWith(name + ' ')) ? null : leadingCount.exec(value);
+  const afterCount = count ? value.slice(count[0].length) : value;
+  const entry = sizes.find(([name]) => afterCount.startsWith(name + ' '));
+  return {
+    quantity: count ? countValue(count[1]) : undefined,
+    size: entry?.[1],
+    name: entry ? afterCount.slice(entry[0].length + 1) : afterCount,
+  };
+}
+
+function matchesName(name, names, quantity) {
+  return names.some(candidate => name === candidate || quantity > 1 && name === candidate + 's');
+}
+
+function matchesStructuredEdit(value, shape, product, language) {
+  const field = fieldEdit.exec(value);
+  const payload = field?.[2] ?? targetedEdit.exec(value)?.[1];
+  if (!payload) return false;
+
+  const size = effectiveMenuSize(shape, product);
+  if (field?.[1] === 'size' || !field) {
+    const requested = payload.replace(/^(?:a|an|the) /, '');
+    const isDefault = requested === 'default size' || field && requested === 'default';
+    if (isDefault) return size !== null && size === product.defaultSize?.displayName;
+    const explicitSize = language.sizes.find(([name]) => name === requested)?.[1];
+    if (explicitSize !== undefined || field) return explicitSize === size;
+  }
+
+  const count = absoluteCount.exec(payload);
+  if (count || field) return !!count && !['a', 'an'].includes(count[1]) && countValue(count[1]) === shape.quantity;
+
+  const order = namedOrder(payload, language.sizes);
+  return (order.size !== undefined || order.quantity !== undefined) &&
+    (order.size === undefined || order.size === size) &&
+    (order.quantity === undefined || order.quantity === shape.quantity) &&
+    matchesName(order.name, language.names, shape.quantity);
+}
+
+function matchesPlainOrder(value, shape, product, language) {
+  const order = namedOrder(value.replace(adding, '').replace(please, ''), language.sizes);
+  return (order.quantity ?? 1) === shape.quantity &&
+    (order.size ?? product.defaultSize?.displayName ?? null) === effectiveMenuSize(shape, product) &&
+    matchesName(order.name, language.names, shape.quantity);
+}
+
+export function unverifiedMenuInstructions(item, product, from = 0) {
+  if (!product || !item.instructions.length) return item.instructions;
+  const language = productLanguage(product);
+  return item.instructions.filter((text, index) => {
+    if (index < from) return false;
+    const shape = item.instructionOrigins?.[index] ?? item;
+    if (shape.identity !== product.identity) return true;
+    const value = requestBody(text);
+    return !matchesPlainOrder(value, shape, product, language) &&
+      !matchesStructuredEdit(value, shape, product, language);
+  });
 }

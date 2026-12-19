@@ -22,7 +22,18 @@
               "americano",
               "vanilla",
               "cappuccino"
-            ]
+            ],
+            "drink": {
+              "shots": 2,
+              "layers": [
+                "Signature Espresso",
+                "Oatmilk",
+                "Foam"
+              ],
+              "accents": [],
+              "unitCents": 525,
+              "plain": false
+            }
           },
           {
             "identity": "406:Hot",
@@ -35,7 +46,17 @@
               "oat milk",
               "vanilla",
               "cappuccino"
-            ]
+            ],
+            "drink": {
+              "shots": 3,
+              "layers": [
+                "Signature Espresso",
+                "Water"
+              ],
+              "accents": [],
+              "unitCents": 395,
+              "plain": true
+            }
           },
           {
             "identity": "2121255:Iced",
@@ -48,7 +69,21 @@
               "oat milk",
               "americano",
               "cappuccino"
-            ]
+            ],
+            "drink": {
+              "shots": 0,
+              "layers": [
+                "Coffee"
+              ],
+              "accents": [
+                [
+                  "vanilla",
+                  1
+                ]
+              ],
+              "unitCents": 495,
+              "plain": false
+            }
           },
           {
             "identity": "409:Hot",
@@ -61,7 +96,18 @@
               "oat milk",
               "americano",
               "vanilla"
-            ]
+            ],
+            "drink": {
+              "shots": 2,
+              "layers": [
+                "Signature Espresso",
+                "2% Milk",
+                "Foam"
+              ],
+              "accents": [],
+              "unitCents": 475,
+              "plain": true
+            }
           }
         ],
         "expectedCommandTypes": [
@@ -90,7 +136,21 @@
             "quantity": 1,
             "instructionIncludes": [
               "one cold brew with vanilla syrup"
-            ]
+            ],
+            "drink": {
+              "shots": 0,
+              "layers": [
+                "Coffee"
+              ],
+              "accents": [
+                [
+                  "vanilla",
+                  1
+                ]
+              ],
+              "unitCents": 495,
+              "plain": false
+            }
           }
         ],
         "expectedCommandTypes": [
@@ -234,6 +294,164 @@
       "tags": [
         "local-customization",
         "regression"
+      ]
+    },
+    {
+      "id": "iced-oat-extra",
+      "split": "dev",
+      "text": "an iced oat milk latte with an extra shot",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "407:Iced",
+            "size": null,
+            "quantity": 1,
+            "drink": {
+              "shots": 3,
+              "layers": [
+                "Signature Espresso",
+                "Oatmilk"
+              ],
+              "accents": [],
+              "unitCents": 650,
+              "plain": false
+            }
+          }
+        ]
+      },
+      "tags": [
+        "recipe-journey"
+      ]
+    },
+    {
+      "id": "polite-extra",
+      "split": "dev",
+      "text": "Can I get a latte with an extra shot?",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "407:Hot",
+            "size": null,
+            "quantity": 1,
+            "drink": {
+              "shots": 3,
+              "layers": [
+                "Signature Espresso",
+                "2% Milk",
+                "Foam"
+              ],
+              "accents": [],
+              "unitCents": 650,
+              "plain": false
+            }
+          }
+        ]
+      },
+      "tags": [
+        "recipe-journey"
+      ]
+    },
+    {
+      "id": "oat-both-clauses",
+      "split": "dev",
+      "text": "one latte with oat milk and one iced latte with oat milk",
+      "seedCommands": [],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "407:Hot",
+            "size": null,
+            "quantity": 1,
+            "drink": {
+              "shots": 2,
+              "layers": [
+                "Signature Espresso",
+                "Oatmilk",
+                "Foam"
+              ],
+              "accents": [],
+              "unitCents": 525,
+              "plain": false
+            }
+          },
+          {
+            "identity": "407:Iced",
+            "size": null,
+            "quantity": 1,
+            "drink": {
+              "shots": 2,
+              "layers": [
+                "Signature Espresso",
+                "Oatmilk"
+              ],
+              "accents": [],
+              "unitCents": 525,
+              "plain": false
+            }
+          }
+        ]
+      },
+      "tags": [
+        "recipe-journey"
+      ]
+    },
+    {
+      "id": "oat-shared",
+      "split": "dev",
+      "text": "both with oat milk",
+      "seedCommands": [
+        {
+          "type": "add-menu",
+          "identity": "407:Hot"
+        },
+        {
+          "type": "add-menu",
+          "identity": "407:Iced"
+        }
+      ],
+      "expected": {
+        "outcome": "commit",
+        "items": [
+          {
+            "identity": "407:Hot",
+            "size": null,
+            "quantity": 1,
+            "drink": {
+              "shots": 2,
+              "layers": [
+                "Signature Espresso",
+                "Oatmilk",
+                "Foam"
+              ],
+              "accents": [],
+              "unitCents": 525,
+              "plain": false
+            }
+          },
+          {
+            "identity": "407:Iced",
+            "size": null,
+            "quantity": 1,
+            "drink": {
+              "shots": 2,
+              "layers": [
+                "Signature Espresso",
+                "Oatmilk"
+              ],
+              "accents": [],
+              "unitCents": 525,
+              "plain": false
+            }
+          }
+        ]
+      },
+      "tags": [
+        "recipe-journey"
       ]
     }
   ]

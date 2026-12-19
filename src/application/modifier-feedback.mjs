@@ -1,3 +1,5 @@
+import directory from '../catalog/data/starbucks-menu-directory.json' with {type:'json'};
+import {unverifiedMenuInstructions} from '../domain/menu-order-instructions.mjs';
 import {resolveDrinkModifierChange} from '../domain/drink-ingredients.mjs';
 
 function describe({label,quantity,unit,amount}){
@@ -19,8 +21,12 @@ export function modifierFeedback(before,after,commands){
   }else if(!commands.some(command=>command.type==='add-menu'&&command.identity===item.identity))continue;
   const outcome=resolveDrinkModifierChange(previous,item);
   if(outcome.status==='none')continue;
-  const changedBase=!previous||previous.size!==item.size||previous.quantity!==item.quantity||previous.identity!==item.identity;
-  if(changedBase&&!outcome.changes.length&&!item.instructions.slice(previous?.instructions.length??0).some(text=>/\b(with|without|no|extra|light|half|pumps?|shots?|scoops?)\b/i.test(text)))continue;
+  if(outcome.status==='unresolved'&&!outcome.changes.length){
+   const previousNotes=previous?.instructions??[];
+   const from=previousNotes.every((text,index)=>item.instructions[index]===text)?previousNotes.length:0;
+   const product=directory.products.find(product=>product.identity===item.identity);
+   if(!unverifiedMenuInstructions(item,product,from).length)continue;
+  }
   const details=outcome.changes.map(describe);
   if(outcome.status==='unresolved')details.push('I couldn’t apply every request. Please check the item');
   if(outcome.status==='already-satisfied')details.push('already made that way');

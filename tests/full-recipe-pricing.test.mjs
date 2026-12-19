@@ -5,6 +5,7 @@ import {menuRecipeSnapshot,getMenuRecipe} from '../src/catalog/menu-recipes.mjs'
 import {createOrder,applyCommands} from '../src/domain/order.mjs';
 import {getDemoMenuPrice,quoteDemoOrder} from '../src/domain/demo-pricing.mjs';
 import {drinkComposition} from '../src/ui/drink-composition.mjs';
+import {activeModifierLabels} from '../src/application/modifier-feedback.mjs';
 
 const rates={syrups:20,sauces:25,inclusions:50,toppings:60,coldFoams:125};
 const orderFor=(identity,size,instructions=[])=>applyCommands(createOrder(),[{type:'add-menu',identity,size,instructions}]);
@@ -103,4 +104,33 @@ test('changing milk type after halving milk preserves amount, extra shot, foam r
  assert.equal(changed.label,'Oatmilk');
  assert.equal(changed.volumeMl,before.volumeMl);
  assert.equal(inspect([...notes,'make it regular oat milk']).volumeMl,before.volumeMl*2);
+});
+
+test('retained named-order modifiers use the replacement drink recipe across product and form changes',()=>{
+ const initial=applyCommands(createOrder(),[
+  {type:'add-menu',identity:'407:Iced',size:'Venti',quantity:2,instructions:['An iced oat milk latte with an extra shot and two extra vanilla pumps']},
+  {type:'add-menu',identity:'407:Hot',size:'Grande'},
+ ]);
+ const product=directory.products.find(p=>p.identity==='408:Hot');
+ const id=initial.menuItems[0].id;
+ const replaced=applyCommands(initial,[{type:'update-menu',itemId:id,changes:{identity:product.identity,size:'Tall'}}]);
+ const check=(order,shots,surcharge)=>{
+  const [item]=order.menuItems;
+  const cup=drinkComposition(item,product);
+  const quote=quoteDemoOrder(order);
+  assert.equal(cup.shots,shots);
+  assert.equal(cup.accents.find(entry=>entry.id==='vanilla')?.quantity,2);
+  assert.equal(cup.layers.find(layer=>layer.kind==='milk')?.label,'Oatmilk');
+  const shotLabel=activeModifierLabels(item).find(label=>label.endsWith('of Espresso'));
+  assert.equal(shotLabel,shots===1?undefined:shots+' shots of Espresso');
+  assert.equal(quote.items[0].unitCents,getDemoMenuPrice(product,'Tall')+surcharge);
+  assert.equal(quote.items[0].totalCents,(getDemoMenuPrice(product,'Tall')+surcharge)*2);
+  assert.equal(quote.items[1].totalCents,getDemoMenuPrice('407:Hot','Grande'));
+ };
+ check(replaced,2,165);
+ const corrected=applyCommands(replaced,[{type:'update-menu',itemId:id,changes:{instructions:[...replaced.menuItems[0].instructions,'remove the extra shot']}}]);
+ check(corrected,1,40);
+ const cleared=applyCommands(replaced,[{type:'update-menu',itemId:id,changes:{instructions:[]}}]);
+ assert.equal(quoteDemoOrder(cleared).items[0].unitCents,getDemoMenuPrice(product,'Tall'));
+ assert.deepEqual(quoteDemoOrder(applyCommands(replaced,[{type:'undo'}])),quoteDemoOrder(initial));
 });

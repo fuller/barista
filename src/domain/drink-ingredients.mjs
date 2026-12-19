@@ -1,5 +1,6 @@
 import { currentCatalogSnapshot } from '../catalog/service.mjs';
 import { getMenuRecipe, getMenuRecipeIngredients } from '../catalog/menu-recipes.mjs';
+import directory from '../catalog/data/starbucks-menu-directory.json' with { type: 'json' };
 import { INGREDIENTS } from './modifier-definitions.mjs';
 import { countPattern, drinkRequestLead, drinkRequestPhrases, projectDrinkCompositionRequest, readCount, withoutDrinkTarget } from './drink-requests.mjs';
 
@@ -9,6 +10,7 @@ const nameKey = name => name.toLowerCase().normalize('NFD').replace(/\p{M}|[Â®â„
 const keyFor = ({ group, id }) => `${group}:${id}`;
 const titleCase = name => name.charAt(0).toUpperCase() + name.slice(1);
 const genericFoam = { group: 'coldFoams', id: 'cold-foam', label: 'Cold foam' };
+const productsByIdentity = new Map(directory.products.map(product => [product.identity, product]));
 const ingredients = new Map();
 const aliasesByIngredient = new Map();
 const aliases = new Map();
@@ -200,13 +202,15 @@ function applyRequest(state, request, knownRecipe) {
   return true;
 }
 
-function replayDrinkRequests(instructions, defaults, productName, feedback) {
+export function resolveDrinkRecipe(instructions = [], defaults, { productName = '', form, observeFrom = 0, shotBaseline, instructionOrigins } = {}) {
   let state = new Map();
   let composition = {};
   let recognized = false;
   const unresolved = new Set();
   const sourced = Array.isArray(defaults?.ingredients);
   const knownRecipe = sourced ? defaults.status === 'available' : !!defaults;
+  const baseline = sourced && knownRecipe ? compositionDefaults(productName, form, defaults) : undefined;
+  const includedShots = shotBaseline ?? baseline?.shots ?? defaults?.shots;
   const localAliases = new Map();
   const choicesFor = alias => {
     const key = nameKey(alias);
@@ -260,16 +264,18 @@ function replayDrinkRequests(instructions, defaults, productName, feedback) {
   }
 
   instructions.forEach((instruction, index) => {
-    const observing = feedback && index >= feedback.observeFrom;
+    const observing = index >= observeFrom;
     const note = compoundPatterns.reduce((text, pattern) =>
       text.replace(pattern, match => match.replace(/ and /gi, ' & ')), instruction);
     const recordUnresolved = phrase => { if (observing) unresolved.add(phrase); };
-    for (const phrase of drinkRequestPhrases([note], recordUnresolved)) {
+    const origin = productsByIdentity.get(instructionOrigins?.[index]?.identity);
+    const requestProduct = origin ? { productName: origin.name, form: origin.formCode } : { productName, form, legacy: !productName };
+    for (const phrase of drinkRequestPhrases([note], recordUnresolved, requestProduct)) {
       let accepted = applyIngredientPhrase(phrase);
-      if (!accepted && feedback) {
+      if (!accepted) {
         const candidate = { ...composition };
-        const kind = projectDrinkCompositionRequest(candidate, phrase);
-        accepted = Boolean(kind && feedback.supports(kind, candidate));
+        const kind = projectDrinkCompositionRequest(candidate, phrase, includedShots);
+        accepted = Boolean(kind && supportsComposition(kind, candidate, baseline, form));
         if (accepted) composition = candidate;
       }
       if (observing) {
@@ -281,11 +287,11 @@ function replayDrinkRequests(instructions, defaults, productName, feedback) {
   return { ingredients: [...state.values()], composition, unresolved: [...unresolved], recognized };
 }
 
-export function resolveDrinkIngredients(instructions = [], defaults, { productName = '' } = {}) {
-  return replayDrinkRequests(instructions, defaults, productName).ingredients;
+export function resolveDrinkIngredients(instructions = [], defaults, context) {
+  return resolveDrinkRecipe(instructions, defaults, context).ingredients;
 }
 
-function compositionDefaults(item, recipe) {
+function compositionDefaults(productName, form, recipe) {
   const included = group => recipe.ingredients.find(entry => entry.group === group && entry.includedQuantity > 0);
   const milk = included('milk') ?? included('source:creamer');
   const ice = included('ice');
@@ -294,16 +300,24 @@ function compositionDefaults(item, recipe) {
     milkLabel: milk?.label ?? 'Milk',
     milk: milk ? 'regular' : 'none',
     foam: foam?.amount ?? (foam ? 'regular' : 'none'),
-    ice: item.identity.endsWith(':Iced') && !/nitro|frappuccino|blended/i.test(item.name ?? '') ? ice?.amount ?? 'regular' : 'none',
+    ice: form?.toLowerCase() === 'iced' && !/nitro|frappuccino|blended/i.test(productName) ? ice?.amount ?? 'regular' : 'none',
     shots: included('shots')?.includedQuantity ?? 0,
   };
+}
+
+function supportsComposition(kind, candidate, baseline, form) {
+  if (!baseline) return true;
+  if (kind === 'ice') return baseline.ice !== 'none' || (candidate.ice ?? 'none') === 'none';
+  if (kind === 'foam') return form?.toLowerCase() === 'hot' && (candidate.milk ?? baseline.milk) !== 'none'
+    || (candidate.foam ?? 'none') === 'none';
+  return true;
 }
 
 function compositionIngredients(modifiers, defaults) {
   const milk = modifiers.milk ?? defaults.milk;
   const foam = milk === 'none' ? 'none' : modifiers.foam ?? defaults.foam;
   const ice = modifiers.ice ?? defaults.ice;
-  const shots = Math.max(0, modifiers.shots?.total ?? defaults.shots + (modifiers.shots?.delta ?? 0));
+  const shots = modifiers.shots?.total ?? defaults.shots;
   return [
     { group: 'milk', id: 'milk', label: milk === 'none' ? 'Milk' : modifiers.milkLabel ?? defaults.milkLabel,
       amount: milk, quantity: portions[milk], includedQuantity: portions[defaults.milk], estimatedExtra: 0 },
@@ -323,19 +337,25 @@ export function resolveDrinkModifierChange(previous, current) {
   while (introduced < before.length && after[introduced] === before[introduced]) introduced++;
   if (introduced === after.length) return { status: 'none', changes: [], unresolved: [] };
   const recipe = getMenuRecipe(current.identity, current.size);
+  const form = current.identity.split(':').at(-1);
+  const productName = current.name ?? '';
   if (recipe?.status !== 'available' || current.identity.endsWith(':Packaged')) {
-    return { status: 'unresolved', changes: [], unresolved: after.slice(introduced) };
+    const unresolved = [];
+    for (const instruction of after.slice(introduced)) {
+      const phrases = [...drinkRequestPhrases([instruction], phrase => unresolved.push(phrase), { productName, form })];
+      if (phrases.length) unresolved.push(instruction);
+    }
+    return { status: unresolved.length ? 'unresolved' : 'none', changes: [], unresolved };
   }
 
-  const defaults = compositionDefaults(current, recipe);
-  const supports = (kind, candidate) => {
-    if (kind === 'ice') return defaults.ice !== 'none' || (candidate.ice ?? 'none') === 'none';
-    if (kind === 'foam') return current.identity.endsWith(':Hot') && (candidate.milk ?? defaults.milk) !== 'none'
-      || (candidate.foam ?? 'none') === 'none';
-    return true;
-  };
-  const original = replayDrinkRequests(before, recipe, current.name, { observeFrom: before.length, supports });
-  const updated = replayDrinkRequests(after, recipe, current.name, { observeFrom: introduced, supports });
+  const defaults = compositionDefaults(productName, form, recipe);
+  const original = resolveDrinkRecipe(before, recipe, {
+    productName, form, observeFrom: before.length,
+    instructionOrigins: before.map((_, index) => previous.instructionOrigins?.[index] ?? previous),
+  });
+  const updated = resolveDrinkRecipe(after, recipe, {
+    productName, form, observeFrom: introduced, instructionOrigins: current.instructionOrigins,
+  });
   const adjustable = entry => !['milk', 'milkFoam', 'ice', 'shots'].includes(entry.group);
   const oldEntries = [...original.ingredients.filter(adjustable), ...compositionIngredients(original.composition, defaults)];
   const newEntries = [...updated.ingredients.filter(adjustable), ...compositionIngredients(updated.composition, defaults)];
@@ -352,8 +372,6 @@ export function resolveDrinkModifierChange(previous, current) {
     changes.push({ group, id, label, quantity, unit, amount, includedQuantity, estimatedExtra, previousQuantity });
   }
   const { unresolved, recognized } = updated;
-  if (unresolved.length || !recognized) {
-    return { status: 'unresolved', changes, unresolved: unresolved.length ? unresolved : after.slice(introduced) };
-  }
-  return { status: changes.length ? 'applied' : 'already-satisfied', changes, unresolved };
+  if (unresolved.length) return { status: 'unresolved', changes, unresolved };
+  return { status: changes.length ? 'applied' : recognized ? 'already-satisfied' : 'none', changes, unresolved };
 }

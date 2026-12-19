@@ -210,6 +210,8 @@ details[open] > summary { color: #163f32; }
 
 .clarification { margin: 16px 0; padding: 14px; border-radius: 12px; background: #edf1e6; font-size: 14px; line-height: 1.6; }
 .clarification p { margin: 0 0 8px; }
+.target-choices { display: grid; gap: 6px; }
+.clarification .target-choices button { min-height: 44px; padding: 8px 12px; text-align: left; font-size: 14px; text-decoration: none; background: var(--paper, #fffdf8); border: 1px solid #bccdb6; border-radius: 12px; }
 .clarification button, .cancel-request { padding: 8px; background: transparent; border: 0; text-decoration: underline; text-underline-offset: 3px; min-height: 36px; font-size: 12px; }
 .live-connection { font-size: 12px; line-height: 1.6; }
 .diagnostics { font-size: 11px; margin: 12px 0; }

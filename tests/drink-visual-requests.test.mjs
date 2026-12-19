@@ -96,9 +96,10 @@ test('relative wording adjusts illustrated levels and later corrections take pre
     assert.ok(height(fuller, kind) > height(baseline, kind));
   }
   const reduced = visual(['more milk and more foam', 'extra espresso', 'half as much milk and light foam', 'less espresso']);
-  for (const kind of ['milk', 'foam', 'espresso']) {
+  for (const kind of ['milk', 'foam']) {
     assert.ok(height(reduced, kind) < height(baseline, kind));
   }
+  assert.equal(height(reduced, 'espresso'), height(baseline, 'espresso'));
   assert.ok(height(visual(['extra espresso']), 'espresso') > height(baseline, 'espresso'));
   assert.equal(height(visual(['more espresso', 'no extra shot']), 'espresso'), height(baseline, 'espresso'));
   assert.deepEqual(visual(['more syrup', 'more espresso powder', 'half as much syrup']), baseline);

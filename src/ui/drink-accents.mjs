@@ -17,10 +17,8 @@ export function ingredientColor(id, fallback) {
   return ingredientColors.find(([pattern]) => pattern.test(id))?.[1] ?? fallback;
 }
 
-export function drinkAccents(item, defaults, name) {
+export function drinkAccents(item, defaults, name, ingredients = resolveDrinkIngredients([], item)) {
   const structured = 'productId' in item;
-  const ingredients = resolveDrinkIngredients(structured ? [] : item.instructions, structured ? item : defaults,
-    structured ? {} : { productName: name });
   const visuals = ingredients.filter(entry => entry.quantity > 0 && entry.id !== 'whipped-cream' && Object.hasOwn(accents, entry.group))
     .map(entry => ({ ...entry, color: ingredientColor(entry.id, accents[entry.group]) }));
 

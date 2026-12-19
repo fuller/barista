@@ -1,0 +1,65 @@
+import {expect,test} from 'e2e';
+
+test('guided examples replay recorded decisions in a separate cart without network calls',async({app,browser,screen})=>{
+ let calls=0;
+ for(const endpoint of ['turn','quote'])await browser.route('**/api/'+endpoint,route=>{calls++;return route.fulfill({status:503,json:{}});});
+ await app.open('/');
+ const button=(name:string)=>screen.getByRole('button',{name,exact:true});
+ await button('Guided examples').click();
+ const dialog=screen.getByRole('dialog');
+ await button('Build a latte').click();
+ await expect(dialog.getByText('$5.25',{exact:true}).first()).toBeVisible();
+ await button('Next step').click();
+ await expect(dialog.getByText('$6.50',{exact:true}).first()).toBeVisible();
+ const amount=(layer:string)=>browser.evaluate(key=>Number(document.querySelector('[role=dialog] [data-layer="'+key+'"]')?.getAttribute('data-volume-ml')),layer);
+ expect(Math.round(await amount('espresso'))).toBe(67);
+ const milk=await amount('milk');
+ await button('Next step').click();
+ expect(await amount('milk')).toBe(milk/2);
+ await button('Back').click();
+ expect(await amount('milk')).toBe(milk);
+ await button('Next step').click();
+ await button('Next step').click();
+ expect(await amount('foam')).toBe(0);
+ await button('Next step').click();
+ await expect(dialog.getByText(/Signature Espresso · Oatmilk/)).toBeVisible();
+ await button('Replay').click();
+ await expect(dialog.getByText('$5.25',{exact:true}).first()).toBeVisible();
+ await button('Pause').click();
+ await button('Two drinks').click();
+ await button('Play').click();
+ await expect(dialog.getByText('$11.75',{exact:true})).toBeVisible();
+ await app.screenshot('guided-two-drinks');
+ await button('One sentence').click();
+ await expect(dialog.getByText(/Oatmilk · Ice/)).toBeVisible();
+ await button('Close examples').click();
+ await expect(button('Guided examples')).toBeVisible();
+ expect(await browser.evaluate(()=>document.querySelectorAll('aside [data-item-id]').length)).toBe(0);
+ expect(calls).toBe(0);
+});
+
+test('mobile replay leaves an existing order intact and restarts on reopening',async({app,browser,screen})=>{
+ await browser.setViewport({width:390,height:844});
+ await app.open('/');
+ const button=(name:string)=>screen.getByRole('button',{name,exact:true});
+ await button('Browse menu').click();
+ await button('Add Caffè Latte').click();
+ await button('Close menu').click();
+ const snapshot=()=>browser.evaluate(()=>document.querySelector('aside [data-item-id]')?.textContent);
+ const before=await snapshot();
+ expect(before).toContain('Caffè Latte');
+ await button('Guided examples').click();
+ await button('Two drinks').click();
+ await button('Next step').click();
+ await app.screenshot('mobile-guided');
+ expect(await browser.evaluate(()=>{
+  const dialog=document.querySelector('[role=dialog]')!;
+  return dialog.scrollWidth<=dialog.clientWidth&&dialog.getBoundingClientRect().width<=innerWidth;
+ })).toBe(true);
+ await button('Close examples').click();
+ await expect.poll(()=>browser.evaluate(()=>document.activeElement?.textContent)).toBe('Guided examples');
+ expect(await snapshot()).toBe(before);
+ await button('Guided examples').click();
+ await expect(screen.getByRole('dialog').getByText(/Step 1 of 5/)).toBeVisible();
+ await button('Close examples').click();
+});

@@ -4,12 +4,14 @@ import directory from '../src/catalog/data/starbucks-menu-directory.json' with {
 import {createOrder,applyCommands} from '../src/domain/order.mjs';
 import {quoteOrder} from '../src/domain/pricing.mjs';
 import {DEMO_PRICE_BOOK,getDemoMenuPrice,quoteDemoOrder,validateDemoPriceBook} from '../src/domain/demo-pricing.mjs';
+import {getMenuRecipe} from '../src/catalog/menu-recipes.mjs';
 
 const product=directory.products.find(p=>p.identity==='407:Hot');
 const menu=(size=null,quantity=1,instructions=[])=>applyCommands(createOrder(),[{type:'add-menu',identity:product.identity,size,quantity,instructions}]);
 
 test('stored demo book covers every recorded item and every offered size',()=>{
  assert.equal(directory.products.length,313);assert.equal(Object.keys(DEMO_PRICE_BOOK.products).length,313);
+ assert.equal(directory.products.reduce((count,p)=>count+p.sizes.length,0),789);
  assert.equal(DEMO_PRICE_BOOK.menuVersion,directory.version);assert.equal(validateDemoPriceBook(DEMO_PRICE_BOOK),DEMO_PRICE_BOOK);
  for(const p of directory.products){assert.ok(Number.isSafeInteger(getDemoMenuPrice(p)));assert.ok(getDemoMenuPrice(p)>=0);assert.equal(getDemoMenuPrice(p),getDemoMenuPrice(p.identity));for(const size of p.sizes)assert.ok(Number.isSafeInteger(getDemoMenuPrice(p,size.sizeCode)),p.identity+' '+size.sizeCode);}
 });
@@ -21,6 +23,28 @@ test('demo menu size and quantity produce immediate integer-cent line and subtot
 test('default and explicit source sizes use stored values rather than a live request',()=>{
  assert.equal(quoteDemoOrder(menu()).items[0].unitCents,DEMO_PRICE_BOOK.products[product.identity].defaultCents);
  assert.equal(quoteDemoOrder(menu('Tall')).items[0].unitCents,DEMO_PRICE_BOOK.products[product.identity].sizes.Tall);
+});
+test('stored default prices agree with the source size, including espresso aliases and single-size items',()=>{
+ for(const p of directory.products){
+  const size=getMenuRecipe(p.identity,null)?.sizeCode??p.sizes.find(size=>size.sizeCode===p.defaultSize?.displayName)?.sizeCode??p.sizes[0].sizeCode;
+  assert.equal(getDemoMenuPrice(p),getDemoMenuPrice(p,size),p.identity);
+ }
+ for(const identity of ['407:Hot','410:Hot','41392:Iced','367:Single']){
+  const inconsistent=structuredClone(DEMO_PRICE_BOOK);
+  inconsistent.products[identity].defaultCents++;
+  assert.throws(()=>validateDemoPriceBook(inconsistent),/Invalid demo price book/,identity);
+ }
+});
+test('a directory with a different known default uses that size for both base price and included extras',()=>{
+ const alternate=structuredClone(directory);
+ alternate.products.find(p=>p.identity===product.identity).defaultSize={sku:getMenuRecipe(product.identity,'Tall').sku,displayName:'Tall'};
+ const implicit=menu(null,2,['three shots']);
+ const explicit=menu('Tall',2,['three shots']);
+ assert.deepEqual(quoteDemoOrder(implicit,{directory:alternate}),quoteDemoOrder(explicit,{directory:alternate}));
+ const missing=structuredClone(alternate);
+ missing.products.find(p=>p.identity===product.identity).defaultSize=null;
+ assert.equal(quoteDemoOrder(implicit,{directory:missing}).subtotalCents,null);
+ assert.equal(quoteDemoOrder(explicit,{directory:missing}).subtotalCents,1450);
 });
 test('confirming a source-only cart preserves its demo estimate',()=>{
  const order=menu(),before=quoteDemoOrder(order),confirmed=applyCommands(order,[{type:'confirm'}]);
@@ -170,4 +194,13 @@ test('full-menu defaults credit the included syrup and topping in the exact orde
     }]);
     assert.equal(quoteDemoOrder(order).items[0].unitCents, getDemoMenuPrice('2121215:Hot', size) + extra);
   }
+});
+
+test('an earlier unrecognized named order cannot establish a charge after changing the product',()=>{
+ const initial=menu('Grande',1,['one mocha with an extra shot']);
+ assert.equal(quoteDemoOrder(initial).subtotalCents,getDemoMenuPrice(product,'Grande'));
+ const replaced=applyCommands(initial,[{type:'update-menu',itemId:initial.menuItems[0].id,changes:{identity:'408:Hot'}}]);
+ const quote=quoteDemoOrder(replaced);
+ assert.equal(quote.subtotalCents,getDemoMenuPrice('408:Hot','Grande'));
+ assert.match(quote.provenance,/Customizations may change price/);
 });

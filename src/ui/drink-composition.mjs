@@ -1,7 +1,7 @@
 import { getMenuRecipe } from '../catalog/menu-recipes.mjs';
 import { currentCatalogSnapshot } from '../catalog/service.mjs';
 import { drinkPalette, drinkVisual } from './drink-visual.mjs';
-import { drinkCompositionRequests } from '../domain/drink-requests.mjs';
+import { resolveDrinkRecipe } from '../domain/drink-ingredients.mjs';
 import { drinkAccents, ingredientColor, refreshmentAppearance } from './drink-accents.mjs';
 
 const mlPerOz = 29.5735295625;
@@ -107,11 +107,14 @@ export function drinkComposition(item, product) {
   const sourceCream = included('source:creamer');
   const sourceMilk = included('milk') ?? sourceCream;
   const incompleteMilkBase = sourced && !sourceMilk && milkBaseFamilies.has(family);
-  const requests = structured ? {} : drinkCompositionRequests(item.instructions);
-  const specialty = drinkAccents(item, recipe ?? source, name);
   const defaultShots = sourced ? explicit('shots')?.includedQuantity ?? 0
     : unknownRecipe ? 0 : baselineShotCount(legacyRecipe, family, name, drinkSize, iced);
-  const shotRequest = structured ? item.shots : requests.shots?.total ?? defaultShots + (requests.shots?.delta ?? 0);
+  const resolved = !structured && resolveDrinkRecipe(item.instructions, recipe ?? source, {
+    productName: name, form, shotBaseline: defaultShots, instructionOrigins: item.instructionOrigins,
+  });
+  const requests = resolved?.composition ?? {};
+  const specialty = drinkAccents(item, recipe ?? source, name, resolved?.ingredients);
+  const shotRequest = structured ? item.shots : requests.shots?.total ?? defaultShots;
   const shotCount = Math.max(0, Math.floor(Number(shotRequest ?? defaultShots) || 0));
   const nitro = /\bnitro\b/.test(name);
   const defaultIce = iced && !blended && !nitro ? explicit('ice')?.amount ?? legacyRecipe?.ice ?? 'regular' : 'none';
@@ -231,6 +234,6 @@ export function drinkComposition(item, product) {
     recipeUnavailable: unknownRecipe,
     whip: specialty.whip ? specialty.whip.quantity > 0 : sourced || unknownRecipe ? false : structured ? legacy.whip : legacyRecipe?.whip ?? legacy.whip,
     fillFraction: (iceVolumeMl + layers.reduce((sum, layer) => sum + layer.volumeMl, 0)) / capacityMl,
-    shots: Math.min(shotCount, Math.ceil(espresso / shotMl)),
+    shots: shotCount,
   };
 }

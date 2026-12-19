@@ -33,6 +33,16 @@ export function useOrdering(connection:{ready:boolean;available:boolean;error:st
   },
   commit(commands:Command[]){const before=actor.getSnapshot().context.order;actor.send({type:'ORDER.COMMIT',commands});return actor.getSnapshot().context.order!==before;},
   submit(text:string){actor.send({type:'ORDER.SUBMIT',text});return actor.getSnapshot().hasTag('busy');},
+  chooseTarget(id:string,revision:number){
+   const state=actor.getSnapshot();
+   const {order,pending}=state.context;
+   if(state.hasTag('busy')||state.hasTag('speaking')||revision!==order.revision||pending?.kind!=='menu-target'||!pending.targetIds.includes(id))return;
+   const position=order.menuItems?.findIndex(item=>item.id===id)??-1;
+   if(position<0)return;
+   const text='item '+(position+1);
+   if(state.hasTag('listening'))actor.send({type:'VOICE.FINAL',text});
+   else actor.send({type:'ORDER.SUBMIT',text});
+  },
   startConversation(){actor.send({type:'CONVERSATION.START'});},
   endConversation(){actor.send({type:'CONVERSATION.END'});},
   startVoice(){actor.send({type:'VOICE.START'});},

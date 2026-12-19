@@ -10,8 +10,10 @@ Eight authored corpora exercise full-menu identity, size, quantity, literal requ
 | `evals/menu-cart-context-regression.json` | 10 | Authored large-cart development regression |
 | `evals/menu-singleton-modifier-regression.json` | 4 | Bare modifier follow-ups and ambiguous targets |
 | `evals/menu-coffee-language-regression.json` | 11 | Everyday coffee names, cup sizes, and explicit roast/product overrides |
-| `evals/menu-local-customization-regression.json` | 8 | Local flavor requests, exact specialty names, final corrections and atomic ambiguity |
+| `evals/menu-local-customization-regression.json` | 12 | Recipe journeys, local flavor requests, exact specialty names, final corrections and atomic ambiguity |
 | `evals/menu-four-drink-packet-regression.json` | 9 | Four-drink batching, repeated products, local conjunctions, counts/sizes and atomic invalid requests |
+
+The local customization corpus includes hand-authored drink outcomes. The grader checks espresso shots, ordered layer labels, ingredient accents and quantities, estimated unit cents, and whether the notes describe only the plain product. This last check establishes instruction eligibility only. The offline HTTP journeys also check SKU resolution, and Chromium exercises the animated SVG, microphone state, subtotal and simulated receipt.
 
 The holdout has been inspected and must not be described as blind. These small corpora do not establish general model accuracy, physical voice accuracy, recipe correctness, pricing or real fulfillment.
 
@@ -30,7 +32,7 @@ npm run benchmark:menu -- --live --profile lean-v10 --control-profile lean-v9 --
 node scripts/compare-menu-evals.mjs baseline.json candidate.json
 ```
 
-Default evaluation validates the selected corpus without inference. CI uses `--validate-all` to validate all 93 cases across the eight corpora without inference. Live evaluation reads `OPENROUTER_API_KEY` from the environment or repository `.env`; `DECISION_MODEL` or `--model` selects the model. Live runs can incur charges. Use unique output files under ignored `work/`. Existing report files are never overwritten. Do not run concurrent provider benchmarks. Restart the server before calling a browser observation cold. Missing usage remains unknown, not zero.
+Default evaluation validates the selected corpus without inference. CI uses `--validate-all` to validate all 97 cases across the eight corpora without inference. Live evaluation reads `OPENROUTER_API_KEY` from the environment or repository `.env`; `DECISION_MODEL` or `--model` selects the model. Live runs can incur charges. Use unique output files under ignored `work/`. Existing report files are never overwritten. Do not run concurrent provider benchmarks. Restart the server before calling a browser observation cold. Missing usage remains unknown, not zero.
 
 Evaluation defaults to 160 physical requests and concurrency 3; `--max-requests` accepts 0–5000 and `--concurrency` accepts 1–3. Latency benchmarks allow 1–250 requests total across conditions, capped at 150 for `--split holdout`. Budget exhaustion can leave cases unrun; errors and skipped cases are never passes.
 

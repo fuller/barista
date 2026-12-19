@@ -54,16 +54,16 @@ export function drinkVisual(item, product) {
     : structured && item.temperature === 'blended' ? 'blended'
     : families.find(([, pattern]) => pattern.test(name))?.[0] ?? 'beverage';
   const iced = structured ? item.temperature === 'iced' : form === 'iced' && !food && !packaged;
-  const requests = structured || food || packaged ? {} : drinkVisualRequests(item.instructions);
   const baselineMilk = ['latte', 'cappuccino', 'flat-white', 'matcha', 'chai', 'chocolate'].includes(family)
     || (family === 'tea' && name.includes('latte'));
   const capacity = family === 'latte' || family === 'flat-white' ? (iced ? 72 : 82)
     : family === 'tea' ? (baselineMilk ? 84 : 72)
     : familyCapacities[family] ?? 84;
+  const baselineShots = espressoFamilies.has(family) || (family === 'chocolate' && name.includes('mocha')) ? 2 : 0;
+  const requests = structured || food || packaged ? {} : drinkVisualRequests(item.instructions, baselineShots, { productName: name, form });
   const milkAmount = structured ? item.milkAmount : requests.milk;
   const milk = milkAmount !== 'none' && (structured ? item.milk !== 'none' : Boolean(milkAmount || baselineMilk));
-  const baselineShots = espressoFamilies.has(family) || (family === 'chocolate' && name.includes('mocha')) ? 2 : 0;
-  const shots = structured ? item.shots : requests.shots?.total ?? baselineShots + (requests.shots?.delta ?? 0);
+  const shots = structured ? item.shots : requests.shots?.total ?? baselineShots;
   const baselineFoam = family === 'cappuccino' ? 'extra' : 'regular';
   const foam = structured ? item.milkFoam : requests.foam ?? baselineFoam;
   const coldFoam = structured ? item.coldFoam?.id !== 'none' && item.coldFoam?.amount : requests.coldFoam;

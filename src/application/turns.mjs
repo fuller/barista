@@ -1,5 +1,5 @@
 import {clarification} from '../adapters/clarification.mjs';
-import {eligibleMenuTargetIds,MENU_TARGET_QUESTION,readMenuTargetReply,REPEAT_MENU_CHANGE} from '../domain/menu-target.mjs';
+import {eligibleMenuTargetIds,isUnspecifiedMenuCustomization,MENU_TARGET_QUESTION,readMenuTargetReply,REPEAT_MENU_CHANGE} from '../domain/menu-target.mjs';
 
 const stale=()=>Object.assign(new Error('The order changed. Please repeat your request.'),{status:409});
 
@@ -11,9 +11,9 @@ export async function interpretInput(input,adapter,context={}, {replayLegacySlot
  if(pending?.kind==='menu-target'){
   const eligibleIds=eligibleMenuTargetIds(order);
   if(eligibleIds.length<2||eligibleIds.length!==pending.targetIds.length||eligibleIds.some((id,index)=>id!==pending.targetIds[index]))throw stale();
-  const targetId=readMenuTargetReply(text,order,eligibleIds);
-  if(targetId===null){
-   return {...clarification(MENU_TARGET_QUESTION,{mode:'slot',policy:'slots-v1',stage:'conversation',reason:'ambiguous_target',field:'target'}),pending:{...pending,question:MENU_TARGET_QUESTION},source:'application'};
+  const {targetId,question}=readMenuTargetReply(text,order,eligibleIds)??{};
+  if(question){
+   return {...clarification(question,{mode:'slot',policy:'slots-v1',stage:'conversation',reason:'ambiguous_target',field:'target'}),pending:{...pending,question},source:'application'};
   }
   if(targetId){
    const result=await adapter.interpretTurn({...input,text:pending.originalText,activeItemId:undefined,pending:null,targetClarificationId:targetId},context);
@@ -38,6 +38,16 @@ export async function interpretInput(input,adapter,context={}, {replayLegacySlot
   }else effectiveText=`${original} ${pending.answers.join(' ')} ${text}`;
  }
  const interpretation=await adapter.interpretTurn({...input,pending,text:effectiveText,clarificationContext},context);
+ const {diagnostics}=interpretation;
+ const genericRetry=interpretation.clarification&&interpretation.commands.length===0&&
+  !interpretation.pending&&diagnostics?.stage==='decision'&&diagnostics.reason==='decision_low_confidence'&&!diagnostics.field;
+ if(!pending&&!input.activeItemId&&genericRetry&&isUnspecifiedMenuCustomization(text)){
+  const targetIds=eligibleMenuTargetIds(order);
+  if(targetIds.length>=2){
+   const question=MENU_TARGET_QUESTION;
+   return {...interpretation,...clarification(question,{mode:'slot',policy:'slots-v1',stage:'conversation',reason:'ambiguous_target',field:'target'}),pending:{kind:'menu-target',originalText:text,question,revision:order.revision,answers:[],targetIds},source:'application'};
+  }
+ }
  const nextPending=interpretation.pending??(replayLegacySlots&&interpretation.clarification&&interpretation.clarificationMode!=='retry'?{originalText:pending&&!isNew?pending.originalText:text,question:interpretation.clarification,revision:order.revision,answers:pending&&!isNew?[...pending.answers,text]:[],targetIds:pending&&!isNew?pending.targetIds:[...order.items,...(order.menuItems??[])].map(i=>i.id)}:null);
  return {...interpretation,pending:nextPending};
 }

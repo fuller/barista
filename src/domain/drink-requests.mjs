@@ -4,61 +4,72 @@ export const readCount = value => numbers[value] ?? Number(value);
 const shotNumber = countPattern;
 const shots = '(?:espresso )?shots?(?: of espresso)?';
 const extraShots = new RegExp(`^(?:${shotNumber}\\s*)?extra (?:espresso )?(shot|shots)(?: of espresso)?$`);
-const totalShots = new RegExp(`^${shotNumber} ${shots}(?: (?:in )?total)?$`);
+const totalShots = new RegExp(`^(?:a (?=(?:single|double|triple|quad) ))?${shotNumber} ${shots}(?: (?:in )?total)?$`);
+const maxShots = 12;
 const amounts = /^(?:(no) )?(extra|more|light|less|half|regular|normal|standard)?\s*(milk|(?:cold |milk |hot )?foam|cold-foam|coldfoam|ice)$/;
-const noteContext = /\?|\b(?:if|whether|quote|quoted|say|says|said|mention|note|notes|wrote|write|hypothetical)\b/;
-const negativeOperation = /\b(?:do not|don't|dont|never|not (?:add|make|use|give|put|include)|not with|no need to)\b/;
+const noteContext = /\b(?:if|whether|quote|quoted|say|says|said|mention|note|notes|wrote|write|hypothetical)\b/;
+const negativeOperation = /\b(?:do not|don't|dont|never|not (?:add|make|use|give|put|include|a|an|the|with)|no need to)\b/;
 export const drinkRequestLead = /^(?:i(?:'d| would) like|i want|make (?:it|that|them)(?: with)?|change (?:it|that|them) to|give (?:it|them))\s+/;
 const amountAction = /^(?:add|use|with)\s+/;
-const orderStart = /^(?:(?:i(?:'d| would) like|i(?:'ll| will) have|give me|get me|add|make(?: it| me)?|please)\s+|(?:a|an|one|two|three|[0-9]+|the|another|my|our)\s+|(?:short|tall|grande|venti|trenta|hot|iced)\s+)/;
-const beverageEnd = /\b(?:lattes?|cappuccinos?|macchiatos?|americanos?|espressos?|mochas?|flat whites?|cold brews?|drinks?|beverages?|coffees?|teas?|chais?|matchas?|frappuccinos?|refreshers?|hot chocolates?|it|them)$/;
+const politeOrder = /^(?:can|could|may) i (?:please )?(?:get|have|order)\s+/;
+const followUpQuestion = /(?:^|[,;]\s*|\b(?:and|or|but)\s+)(?:would|does|do|will|how|what|is|can|could|should)\b/;
+const priceQuestion = /^(?:the )?(?:price|cost|information|details)\b/;
+const segmentAlternative = /[,;]\s*or\b/;
+const affirmativeAlternative = /\s+or\s+(?:add|with|use|include|put|extra|more|light|half|regular|normal|standard)\b/;
+const orderLead = /^(?:i(?:'d| would) like|i(?:'ll| will) have|i want|give me|get me|add|order|make me)\s+/;
+const orderCount = new RegExp(`^(?:${countPattern}|the|another|my|our) `);
+const orderSize = /^(?:short|tall|grande|venti|trenta|trenti|small|medium|large|solo|doppio|kids) /;
+const formLead = /^(?:hot(?! chocolate\b)|iced|blended) /;
+const beverageEnd = /\b(?:lattes?|cappuccinos?|macchiatos?|americanos?|espressos?|mochas?|flat whites?|cold brews?|coffees?|teas?|chais?|matchas?|frappuccinos?|refreshers?|hot chocolates?)$/;
 
 const shotAdjustment = new RegExp(`^(add|remove|take out) (?:${shotNumber} )?${shots}$`);
 const removedIngredient = new RegExp(`^(?:remove|omit|skip|without)(?: the)? (milk|(?:cold |milk |hot )?foam|cold-foam|coldfoam|ice|espresso|(?:extra )?${shots})$`);
-const baselineShots = new RegExp(`^(?:no extra (?:espresso|${shots})|(?:regular|standard|normal) ${shots})$`);
+const resetShotPattern = new RegExp(`^(?:no extra (?:espresso|${shots})|(?:regular|standard|normal) ${shots})$`);
 const zeroShots = new RegExp(`^(?:no (?:espresso|${shots})|zero ${shots})$`);
 const targetSuffix = /\s+(?:to|from|on|in|for) (?:it|them|(?:the|my|our|this|that|both) [\wà-ž .®-]+)$/;
 export const withoutDrinkTarget = phrase => phrase.replace(targetSuffix, '');
 
-function shiftShots(requests, delta) {
+function shiftShots(requests, delta, baselineShots) {
+  if (!Number.isSafeInteger(delta) || Math.abs(delta) > maxShots) return;
   const previous = requests.shots;
-  const next = (previous?.total ?? previous?.delta ?? 0) + delta;
-  if (!Number.isSafeInteger(next)) return false;
-  requests.shots = previous?.total === undefined ? { delta: next } : { total: Math.max(0, next) };
-  return true;
+  const total = Math.max(0, (previous?.total ?? baselineShots ?? 0) + delta);
+  if (total > maxShots) return;
+  requests.shots = { total, estimatedExtra: baselineShots == null
+    ? Math.max(0, (previous?.estimatedExtra ?? 0) + total - (previous?.total ?? 0))
+    : Math.max(0, total - baselineShots) };
+  return 'shots';
 }
 
-function projectPhrase(requests, phrase) {
+function projectPhrase(requests, phrase, baselineShots) {
+  phrase = phrase.replace(drinkRequestLead, '').replace(/^(?:with|use) /, '');
   const adjustment = shotAdjustment.exec(phrase);
   if (adjustment) {
     const count = readCount(adjustment[2] ?? 'one');
-    return shiftShots(requests, adjustment[1] === 'add' ? count : -count) ? 'shots' : undefined;
+    return shiftShots(requests, adjustment[1] === 'add' ? count : -count, baselineShots);
   }
-  phrase = phrase.replace(drinkRequestLead, '').replace(amountAction, '');
+  phrase = phrase.replace(amountAction, '');
 
   phrase = phrase.replace(removedIngredient, 'no $1');
-  if (baselineShots.test(phrase)) {
+  if (resetShotPattern.test(phrase)) {
     delete requests.shots;
     return 'shots';
   }
   if (zeroShots.test(phrase)) {
-    requests.shots = { total: 0 };
+    requests.shots = { total: 0, estimatedExtra: 0 };
     return 'shots';
   }
   if (/^(?:more|extra|less) espresso$/.test(phrase)) {
-    if (phrase !== 'less espresso') return shiftShots(requests, 1) ? 'shots' : undefined;
-    requests.shots = { delta: -1 };
-    return 'shots';
+    return shiftShots(requests, phrase === 'less espresso' ? -1 : 1, baselineShots);
   }
   const extra = extraShots.exec(phrase);
   if (extra && (extra[1] || extra[2] === 'shot')) {
-    return shiftShots(requests, extra[1] ? readCount(extra[1]) : 1) ? 'shots' : undefined;
+    return shiftShots(requests, extra[1] ? readCount(extra[1]) : 1, baselineShots);
   }
   const total = totalShots.exec(phrase);
   if (total) {
     const count = readCount(total[1]);
-    if (!Number.isSafeInteger(count)) return;
-    requests.shots = { total: count };
+    if (!Number.isSafeInteger(count) || count > maxShots) return;
+    requests.shots = { total: count, estimatedExtra: baselineShots == null ? 0 : Math.max(0, count - baselineShots) };
     return 'shots';
   }
   const amount = amounts.exec(phrase.replace(/^half as much milk$/, 'half milk').replace(/^(half|less) the /, '$1 '));
@@ -75,44 +86,84 @@ function projectPhrase(requests, phrase) {
   return kind;
 }
 
-function orderModifiers(phrase) {
-  const clean = phrase.trim().replace(/\s+/g, ' ')
-    .replace(/^(?:(?:actually|please|then|instead)\s+)+/, '')
-    .replace(/\s+(?:please|instead)$/, '');
-  const suffix = /\s+(with|without)\s+/.exec(clean);
-  if (!suffix) return clean;
-  const head = clean.slice(0, suffix.index);
-  if (!beverageEnd.test(head) || !(orderStart.test(head) || beverageEnd.exec(head)?.[0] === head)) return clean;
-  return (suffix[1] === 'without' ? 'without ' : '') + clean.slice(suffix.index + suffix[0].length);
+const cleanClause = phrase => phrase.trim().replace(/\s+/g, ' ')
+  .replace(/^(?:(?:actually|please|then|instead)\s+)+/, '')
+  .replace(/\s+(?:please|instead)$/, '');
+const normalizeProduct = phrase => phrase.normalize('NFD').replace(/\p{M}|[®™]/gu, '').replace(/\band\b/g, '&').trim();
+
+function orderParts(phrase, product) {
+  if (withoutDrinkTarget(phrase) !== phrase
+    || /^(?:with|without|no|remove|omit|skip|take out|use|change|restore|reset|(?:extra|more|less) espresso)\b/.test(phrase)) return;
+  const order = phrase.replace(/^and /, '').replace(politeOrder, '').replace(orderLead, '').replace(/^please /, '')
+    .replace(orderCount, '').replace(orderSize, '');
+  const form = formLead.exec(order)?.[0].trim();
+  if (form && product?.form && form !== product.form.toLowerCase()) return;
+  const terms = order.replace(formLead, '');
+  const boundaries = [...terms.matchAll(/\s+(with|without)\s+/g)];
+  for (const boundary of [...boundaries, null].reverse()) {
+    const head = normalizeProduct(boundary ? terms.slice(0, boundary.index) : terms);
+    const name = product?.names.find(name => head === name || head === name + 's'
+      || head.endsWith(' ' + name) || head.endsWith(' ' + name + 's'))
+      ?? (!product?.names.length ? beverageEnd.exec(head)?.[0] : undefined);
+    if (!name) continue;
+    const prefix = head.endsWith(' ' + name + 's') || head === name + 's'
+      ? head.slice(0, -(name.length + 1)).trim() : head.slice(0, -name.length).trim();
+    if (/\[quoted\]|\b(?:or|not)\b/.test(prefix)) return;
+    const suffix = boundary ? (boundary[1] === 'without' ? 'without ' : '') + terms.slice(boundary.index + boundary[0].length) : '';
+    return { prefix, suffix };
+  }
 }
 
-export function* drinkRequestPhrases(instructions = [], onUnresolved = () => {}) {
+export function* drinkRequestPhrases(instructions = [], onUnresolved = () => {}, { productName = '', form, legacy = false } = {}) {
+  const name = normalizeProduct(productName.toLowerCase()).replace(formLead, '');
+  const names = [...new Set([name, name.replace(/^caffe /, '')])].filter(Boolean);
+  const product = { names, form };
   for (const instruction of instructions) {
-    const note = instruction.toLowerCase().replaceAll('’', "'").replace(/"[^"]*"|“[^”]*”|‘[^’]*’|(?<!\w)'[^']*'(?!\w)/g, ' [quoted] ');
-    if (noteContext.test(note)) {
+    let note = instruction.toLowerCase().replaceAll('’', "'").replace(/"[^"]*"|“[^”]*”|‘[^’]*’|(?<!\w)'[^']*'(?!\w)/g, ' [quoted] ');
+    const cleanNote = cleanClause(note);
+    const polite = politeOrder.exec(cleanNote);
+    const orderBody = polite && cleanNote.slice(polite[0].length);
+    if (noteContext.test(note) || segmentAlternative.test(note)
+      || (note.includes('?') && (!polite || !/^[^?]*\?\s*$/.test(note)))
+      || (orderBody && (followUpQuestion.test(orderBody) || priceQuestion.test(orderBody)))) {
       onUnresolved(instruction);
       continue;
     }
+    note = note.replace(/\?\s*$/, '');
     const segments = note.split(/[,;!]|(?<!\d)\.|\.(?!\d)/)
       .flatMap(segment => segment.split(/\s+(?:but|actually|then)\s+/));
     for (const segment of segments) {
-      if (negativeOperation.test(segment)) {
+      const clean = cleanClause(segment);
+      if (!clean) continue;
+      if (negativeOperation.test(clean)) {
         onUnresolved(segment.trim());
         continue;
       }
-      const [first, ...rest] = orderModifiers(segment).split(/\s+(?:and|or)\s+/);
-      const removing = /^(?:no|without|remove|omit|skip|take out)\s+/.test(first);
-      if (!removing && /\s+or\s+/.test(segment)) {
+      const order = (names.length || legacy) && orderParts(clean, product);
+      if (politeOrder.test(clean) && !order) {
         onUnresolved(segment.trim());
         continue;
       }
-      const clauses = [first, ...rest.map(part => removing
-        && !/^(?:add|with|no|without|remove|omit|skip|take out|half|less|light|extra|regular|normal|standard)\b/.test(part)
-          ? `without ${part}` : part)];
-      for (const clause of clauses) {
-        const phrase = orderModifiers(clause);
-        if (phrase.includes('[quoted]')) onUnresolved(phrase);
-        else if (phrase) yield phrase;
+      const shared = clean.replace(/^(?:make )?(?:both|all)(?: (?:drinks|items|of them))? (?=with(?:out)? )/, '');
+      const scoped = Boolean(order) || shared !== clean;
+      const edits = order ? [order.prefix, order.suffix] : [scoped ? shared.replace(/^with /, '') : shared];
+      const removalList = /^(?:no|without|remove|omit|skip|take out)\s+/.test(edits.find(Boolean) ?? '');
+      if (/\s+or\s+/.test(clean) && (!removalList || affirmativeAlternative.test(clean))) {
+        onUnresolved(segment.trim());
+        continue;
+      }
+      for (const edit of edits.filter(Boolean)) {
+        const [first, ...rest] = edit.split(/\s+(?:and|or)\s+/);
+        const removing = /^(?:no|without|remove|omit|skip|take out)\s+/.test(first);
+        const clauses = [first, ...rest.map(part => removing
+          && !/^(?:add|with|no|without|remove|omit|skip|take out|half|less|light|extra|regular|normal|standard)\b/.test(part)
+            ? `without ${part}` : part)];
+        for (const clause of clauses) {
+          const phrase = cleanClause(clause);
+          if (phrase.includes('[quoted]')) onUnresolved(phrase);
+          else if (phrase) yield scoped && !/^(?:add|use|with|no|without|remove|omit|skip|take out|include|put|restore|reset|set|reduce|increase|swap|replace|substitute)\b/.test(phrase)
+            ? `with ${phrase}` : phrase;
+        }
       }
     }
   }
@@ -124,14 +175,14 @@ const milkLabels = {
   whole: 'Whole Milk', skim: 'Nonfat Milk', nonfat: 'Nonfat Milk', '2%': '2% Milk',
 };
 
-export function projectDrinkCompositionRequest(requests, phrase) {
+export function projectDrinkCompositionRequest(requests, phrase, baselineShots) {
   phrase = withoutDrinkTarget(phrase);
   const stripped = phrase.replace(drinkRequestLead, '').replace(amountAction, '');
   const cleaned = stripped.replace(/^(?:halve|half as much) /, 'half ');
   const namedMilk = milkChoice.exec(cleaned);
   if (namedMilk) {
     requests.milkLabel = milkLabels[namedMilk[2].replace(/\s/g, '')];
-    if (namedMilk[1]) projectPhrase(requests, `${namedMilk[1]} milk`);
+    if (namedMilk[1]) projectPhrase(requests, `${namedMilk[1]} milk`, baselineShots);
     if (!requests.milk || requests.milk === 'none') requests.milk = 'regular';
     return 'milk';
   }
@@ -140,17 +191,13 @@ export function projectDrinkCompositionRequest(requests, phrase) {
     return 'milk';
   }
   if (/^(?:regular|normal|standard) (?:the )?milk$/.test(cleaned)) delete requests.milkLabel;
-  return projectPhrase(requests, stripped === cleaned ? phrase : cleaned);
+  return projectPhrase(requests, stripped === cleaned ? phrase : cleaned, baselineShots);
 }
 
-export function drinkCompositionRequests(instructions = []) {
+export function drinkVisualRequests(instructions = [], baselineShots, context) {
   const requests = {};
-  for (const phrase of drinkRequestPhrases(instructions)) projectDrinkCompositionRequest(requests, phrase);
-  return requests;
-}
-
-export function drinkVisualRequests(instructions = []) {
-  const requests = {};
-  for (const phrase of drinkRequestPhrases(instructions)) projectPhrase(requests, withoutDrinkTarget(phrase));
+  for (const phrase of drinkRequestPhrases(instructions, undefined, context)) {
+    projectPhrase(requests, withoutDrinkTarget(phrase), baselineShots);
+  }
   return requests;
 }

@@ -1,5 +1,6 @@
 import directory from '../catalog/data/starbucks-menu-directory.json' with {type:'json'};
-import {unverifiedMenuInstructions} from '../domain/menu-order-instructions.mjs';
+import {getCatalogService} from '../catalog/service.mjs';
+import {effectiveMenuSize,unverifiedMenuInstructions} from '../domain/menu-order-instructions.mjs';
 
 export const pricingAvailable=config=>config?.pricing?.available===true;
 export function expiryTime(value){return typeof value==='number'?value:Date.parse(value);}
@@ -9,9 +10,11 @@ const findProduct=identity=>products.get(identity);
 
 export function quoteConfiguration(order){
  const items=order.items.map(({id,...configuration})=>configuration);
- const menuItems=(order.menuItems??[]).map(item=>({identity:item.identity,size:item.size??findProduct(item.identity)?.defaultSize?.displayName??null,quantity:item.quantity,
-  unverifiedInstructions:unverifiedMenuInstructions(item,findProduct),
- }));
+ const menuItems=(order.menuItems??[]).map(item=>{
+  const product=findProduct(item.identity);
+  return {identity:item.identity,size:effectiveMenuSize(item,product),quantity:item.quantity,
+   unverifiedInstructions:unverifiedMenuInstructions(item,product)};
+ });
  return JSON.stringify(canonical({catalogVersion:order.catalogVersion??null,items,menuItems}));
 }
 
@@ -19,6 +22,26 @@ export function quoteKey(order,store,cacheScope=null){return ['live-quote-v2',ca
 export function unknownQuote(order){const items=[...order.items,...(order.menuItems??[])];return {currency:'USD',items:items.map(item=>({itemId:item.id,quantity:item.quantity,unitCents:null,totalCents:null,lines:[]})),subtotalCents:null,taxCents:null,totalCents:null,pricedSubtotalCents:0,unpricedItemCount:items.reduce((sum,item)=>sum+item.quantity,0),estimated:false,taxLabel:'Tax unavailable',provenance:'Live pricing unavailable'};}
 const money=value=>Number.isSafeInteger(value)&&value>=0;
 export function quoteRefreshInterval(state,now=Date.now()){if(state.status==='error'||!state.data?.expiresAt)return false;return Math.max(1000,expiryTime(state.data.expiresAt)-now);}
+const quoteReasons = new Map([
+ ['unsupported_instructions','has a request that could not be verified'],
+ ['unsupported_configuration','has changes that could not be verified'],
+ ['catalog_unavailable','has no matching catalog price'],
+ ['product_unavailable','has no matching store item'],
+ ['size_unavailable','has no store price in the selected size'],
+]);
+export function partialQuoteStatus(order,quote){
+ const blocked=new Set(quote.items.filter(line=>line.totalCents===null).map(line=>line.itemId));
+ const reasons=new Map((quote.unavailable??[]).map(({itemId,reason})=>[itemId,reason]));
+ if(blocked.size&&[...blocked].every(id=>reasons.get(id)==='pricing_limit_exceeded'))return 'Demo prices · this order exceeds the live pricing limit';
+ const catalog=order.items.length?getCatalogService(order.catalogVersion):null;
+ const explanations=[...order.items,...(order.menuItems??[])].flatMap((item,index)=>{
+  if(!blocked.has(item.id))return [];
+  const name=item.name??catalog?.getProduct(item.productId,item.temperature)?.name??item.productId;
+  const reason=quoteReasons.get(reasons.get(item.id))??'has no verified store price';
+  return [`Item ${index+1} (${name}) ${reason}.`];
+ });
+ return explanations.length?`Demo prices · ${explanations.join(' ')}`:'Demo prices · some prices could not be verified';
+}
 export function acceptQuote(order,value,store,now=Date.now()){
  const items=[...order.items,...(order.menuItems??[])];
  if(!store||!value||value.storeId!==store.storeId||value.revision!==order.revision||value.source!=='starbucks'||value.storeNumber!==store.sourceStoreNumber||!(expiryTime(value.expiresAt)>now)||!Array.isArray(value.items))return null;

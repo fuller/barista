@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {gradeMenuResult} from '../src/evals/menu-runner.mjs';
+import corpus from '../evals/menu-local-customization-regression.json' with {type:'json'};
 import {buildMenuIdentityPacket} from '../src/adapters/menu-identity.mjs';
 import {buildMenuIdentityGroups,createMenuDeciderAdapter} from '../src/adapters/menu-decider.mjs';
 import {createOrder,applyCommands} from '../src/domain/order.mjs';
@@ -39,6 +41,9 @@ test('four independent customized drinks commit atomically in two calls and reta
  const before=createOrder(),result=await adapter.interpretTurn({text,order:before});
  assert.equal(result.clarification,null);assert.equal(calls,2);assert.equal(result.metrics.totalRequests,2);
  const after=applyCommands(before,result.commands);
+ const {expected}=corpus.cases.find(c=>c.text===text);
+ assert.equal(expected.items.filter(item=>item.drink).length,4);
+ assert.deepEqual(gradeMenuResult({before,after,result,expected}).failures,[]);
  assert.equal(after.revision,before.revision+1);assert.equal((before.menuItems??[]).length,0);
  assert.deepEqual(after.menuItems.map(item=>item.identity),identities);
  assert.deepEqual(after.menuItems.map(item=>item.instructions),[['one latte with oat milk '],['and one americano '],['and one cold brew with vanilla '],['and one cappuccino']]);

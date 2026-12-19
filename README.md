@@ -1,8 +1,14 @@
 # Barista
 
-A text and browser-voice ordering simulator using a recorded Starbucks public menu. Choose a café, talk to the barista, and watch your order take shape. Typing and the full menu remain available. No payment or café submission. Not affiliated with Starbucks.
+A text and browser-voice ordering simulator using a recorded Starbucks public menu. Talk to the barista and watch your order take shape. You can change the default café anytime. Typing and the full menu remain available. No payment or café submission. Not affiliated with Starbucks.
 
 [Try the live app](https://barista-order-lab.andrew-fuller.workers.dev).
+
+## Give a demo
+
+Open **Guided examples** beneath the microphone. Pick **Build a latte**, **Two drinks**, or **One sentence**. Use **Next step** to explain each change or **Play** to advance automatically. **Replay** starts over. The examples use saved OpenRouter commands and call counts, the real cart reducer, and local demo prices. They need no API key and leave the current order untouched.
+
+For a live conversation with predictable estimates, select **Conversation settings & details → Use demo prices only**. Clear it to resume automatic store quotes. Debug mode shows the configured decision provider and model.
 
 ## Run locally
 
@@ -20,6 +26,8 @@ npm run dev
 Open http://127.0.0.1:4173. Restart after source or configuration changes. Keep credentials on the server; never commit `.env`.
 
 Conversational ordering uses OpenRouter and sends text and relevant cart context to the configured model. The default is `perplexity/pplx-decider-v1.3:free`; provider calls can incur charges. Without a configured provider, manual menu controls remain available.
+
+Set `DECISION_MODEL` to switch compatible models. For a different provider, [register a decision adapter](docs/architecture.md#decision-engine-configuration) and set `DECISION_PROVIDER`. Restart after changing either setting.
 
 ## What to expect
 

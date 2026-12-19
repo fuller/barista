@@ -15,8 +15,6 @@ import {readExistingQuoteSession,quoteCacheScope} from './pricing-session.mjs';
 import {handleStoresApi} from './stores-api.mjs';
 import {pricingServiceConfigured} from '../adapters/starbucks-pricing-source.mjs';
 registerCatalogSnapshot(previousSnapshot);
-const decisionCache=createDecisionCache();
-const registry=createRegistry();
 const menuQuestionProfiles=new Set(['lean-v8','lean-v9','lean-v10']);
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const admissionConfigured=env=>env.REQUIRE_TURN_RATE_LIMIT!=='true'||typeof env.TURN_RATE_LIMITER?.limit==='function';
@@ -44,7 +42,13 @@ export function validateTurnInput(body){
  if(p?.kind!==undefined&&(p.kind!=='menu-target'||!p.originalText.trim()||p.revision<0||p.answers.length||p.targetIds.length<2||new Set(p.targetIds).size!==p.targetIds.length||p.targetIds.some(id=>!/^menu-[1-9]\d{0,15}$/.test(id))))throw new Error('Invalid target clarification');
  return {turnId:body.turnId,baseRevision:body.baseRevision,text:body.text,order:body.order,pending:p??null,mode:body.mode,activeItemId:body.activeItemId};
 }
-export async function handleApi(request,env={}){
+export function createApiHandler({registry=createRegistry()}={}){
+ const decisionCache=createDecisionCache();
+ return (request,env={})=>routeApi(request,env,registry,decisionCache);
+}
+export const handleApi=createApiHandler();
+
+async function routeApi(request,env,registry,decisionCache){
  const path=new URL(request.url).pathname;if(!path.startsWith('/api/'))return null;
  const provider=env.DECISION_PROVIDER||'decider';const model=env.DECISION_MODEL||DEFAULT_MODEL;
  const scheduling=env.DECISION_SCHEDULING??'guarded-overlap';
@@ -64,7 +68,7 @@ export async function handleApi(request,env={}){
  if(path==='/api/config'&&request.method==='GET'){
   const available=pricingServiceConfigured(env),session=available?readExistingQuoteSession(request):null;
   const cacheScope=session?await quoteCacheScope(session):null;
-  const response=json({provider,model,questionProfile,scheduling:schedulingValid?scheduling:null,liveAvailable:admissionConfigured(env)&&schedulingValid&&questionProfile!==null&&registry.has(provider)&&Boolean(env.OPENROUTER_API_KEY),pricing:{estimated:false,taxCalculated:true,available,cacheScope}});
+  const response=json({provider,model,questionProfile,scheduling:schedulingValid?scheduling:null,liveAvailable:admissionConfigured(env)&&schedulingValid&&questionProfile!==null&&registry.configure(provider,env)!==null,pricing:{estimated:false,taxCalculated:true,available,cacheScope}});
   return response;
  }
  if(path==='/api/stores'){const denied=await admitTurn(request,env,'stores');if(denied)return denied;return handleStoresApi(request,env);}
@@ -83,8 +87,9 @@ export async function handleApi(request,env={}){
   const input=validateTurnInput(await readLimitedJson(request));
   if(!schedulingValid)return json({error:'The server decision scheduling is not configured correctly.'},503);
   if(questionProfile===null)return json({error:'The server menu question profile is not configured correctly.'},503);
-  if(!env.OPENROUTER_API_KEY||!registry.has(provider))return json({error:'Live decision provider is not configured. Configure a supported provider and the server-only OPENROUTER_API_KEY.'},503);
-  const adapter=registry.resolve(provider,{apiKey:env.OPENROUTER_API_KEY,model,questionProfile,scheduling,cache:decisionCache});
+  const providerConfig=registry.configure(provider,env);
+  if(providerConfig===null)return json({error:provider==='decider'?'Live decision provider is not configured. Configure the server-only OPENROUTER_API_KEY.':'Live decision provider is not configured. Check the server provider configuration.'},503);
+  const adapter=registry.resolve(provider,{...providerConfig,model,questionProfile,scheduling,cache:decisionCache});
 
   const result=await interpretInput(input,adapter,{signal:request.signal},{replayLegacySlots:false});
   if(result.commands.length)applyCommands(input.order,result.commands);

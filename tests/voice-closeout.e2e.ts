@@ -1,3 +1,4 @@
+import {latteTurn} from './support/latte-turn.mjs';
 import {expect,test} from 'e2e';
 import type {MenuLine} from '../src/contracts';
 import {chooseStore,fixtureStores,installStoreFixture} from './store-fixture';
@@ -207,5 +208,127 @@ test('spoken clarification carries the original oat milk edit to only the second
   await browser.evaluate(()=>{(window as Window&{closeout:CloseoutControls}).closeout.completeReply();return null;});
  }
  expect(turns).toEqual(phrases);
+ await screen.getByRole('button',{name:'End conversation'}).click();
+});
+
+async function installInterpretedVoice(browser:import('@e2e-dev/web').Browser){
+ await installVoice(browser);
+ const eligibility:string[][]=[];
+ await browser.route('**/api/turn',async route=>{
+  const {result,skus}=await latteTurn(route.request.postData!);
+  eligibility.push(skus);
+  return route.fulfill({json:result});
+ });
+ return eligibility;
+}
+
+test('a single spoken iced oat milk latte retains both milk and paid espresso',async({app,screen,browser})=>{
+ const eligibility=await installInterpretedVoice(browser);
+ await app.open('/');
+ await screen.getByRole('button',{name:'Talk to barista'}).click();
+ await browser.evaluate(()=>{
+  (window as Window&{closeout:CloseoutControls}).closeout.final('an iced oat milk latte with an extra shot');
+  return null;
+ });
+ await expect.poll(()=>browser.evaluate(()=>(window as Window&{closeout:CloseoutControls}).closeout.spoken.length)).toBe(1);
+ const cup=await browser.evaluate(()=>{
+  const row=document.querySelector('aside [data-item-id]')!;
+  return {
+   reply:(window as Window&{closeout:CloseoutControls}).closeout.spoken[0],
+   labels:row.querySelector('.drink-visual-key')!.textContent,
+   amount:row.querySelector('[data-item-price]')!.textContent,
+   espresso:Number(row.querySelector('[data-layer=espresso]')!.getAttribute('data-volume-ml')),
+  };
+ });
+ expect(cup.labels).toContain('Oatmilk');
+ expect(cup.labels).not.toContain('2% Milk');
+ expect(cup.espresso).toBeCloseTo(66.54,2);
+ expect(cup.amount).toBe('$6.50');
+ expect(cup.reply.mic).toBe(false);
+ expect(cup.reply.text).toMatch(/Oatmilk.*3 shots/i);
+ expect(eligibility).toEqual([[]]);
+ await screen.getByRole('button',{name:'End conversation'}).click();
+});
+
+test('spoken target, shared edits, animated layers and checkout match the interpreted order',async({app,screen,browser})=>{
+ const eligibility=await installInterpretedVoice(browser);
+ await app.open('/');
+ const cart=screen.getByRole('complementary',{name:'Your order'});
+ const complete=()=>browser.evaluate(()=>{(window as Window&{closeout:CloseoutControls}).closeout.completeReply();return null;});
+ await screen.getByRole('button',{name:'Talk to barista'}).click();
+ const steps=[
+  ['one latte and one iced latte','2% Milk',2,'$5.25','$10.50'],
+  ['make it oat milk','2% Milk',2,'$5.25','$10.50'],
+  ['iced latte','Oatmilk',2,'$5.25','$10.50'],
+  ['both with an extra shot','Oatmilk',3,'$6.50','$13.00'],
+  ['both with half the milk','Oatmilk',3,'$6.50','$13.00'],
+  ['both with no foam','Oatmilk',3,'$6.50','$13.00'],
+ ] as const;
+ let milk:number[]=[];
+ for(const [index,[text,icedMilk,shots,unit,total]] of steps.entries()){
+  await expect.poll(()=>browser.evaluate(()=>(window as Window&{closeout:CloseoutControls}).closeout.mic)).toBe(true);
+  await browser.evaluate(value=>{(window as Window&{closeout:CloseoutControls}).closeout.final(value);return null;},text);
+  await expect.poll(()=>browser.evaluate(()=>(window as Window&{closeout:CloseoutControls}).closeout.spoken.length)).toBe(index+1);
+  const reply=await browser.evaluate(()=>(window as Window&{closeout:CloseoutControls}).closeout.spoken.at(-1)!);
+  expect(reply.mic).toBe(false);
+  if(index===1)expect(reply.text).toMatch(/which item/i);
+  if(index===2)expect(reply.text).toMatch(/iced.*oatmilk/i);
+  if(index===3)expect(reply.text).toMatch(/3 shots.*3 shots/i);
+  const lines=await browser.evaluate(()=>Array.from(document.querySelectorAll('aside [data-item-id]'),row=>{
+   const cup=row.querySelector('.drink-visual')!;
+   const pours=cup.querySelector('[data-pour-ingredient="espresso"]')!.getAnimations().length;
+   cup.getAnimations({subtree:true}).forEach(animation=>animation.finish());
+   const volume=(name:string)=>Number(cup.querySelector('[data-layer="'+name+'"]')?.getAttribute('data-volume-ml'));
+   return {id:row.getAttribute('data-item-id'),price:row.querySelector('[data-item-price]')?.textContent,
+    labels:cup.querySelector('.drink-visual-key')?.textContent,pours,espresso:volume('espresso'),milk:volume('milk'),foam:volume('foam')};
+  }));
+  expect(lines.map(line=>line.id)).toEqual(['menu-1','menu-2']);
+  if(index===3)milk=lines.map(line=>line.milk);
+  for(const [i,line] of lines.entries()){
+   expect(line.labels).toContain(i===0?'2% Milk':icedMilk);
+   expect(line.price).toBe(unit);
+   expect(line.espresso).toBeCloseTo(shots*22.180147,3);
+   if(index===3)expect(line.pours).toBeGreaterThan(0);
+   if(index>=4)expect(line.milk).toBeCloseTo(milk[i]/2,3);
+   expect(line.foam>0).toBe(i===0&&index<5);
+  }
+  await expect(cart.getByText(total,{exact:true})).toBeVisible();
+  await complete();
+ }
+ expect(eligibility).toEqual([['42','110570'],['42','110570'],['42'],[],[],[]]);
+ await expect.poll(()=>browser.evaluate(()=>(window as Window&{closeout:CloseoutControls}).closeout.expectSilenceTimer())).toBe(true);
+ await browser.evaluate(()=>{(window as Window&{closeout:CloseoutControls}).closeout.elapseSilence();return null;});
+ await expect.poll(()=>browser.evaluate(()=>(window as Window&{closeout:CloseoutControls}).closeout.spoken.at(-1)?.text)).toContain('$13.00');
+ await complete();
+ await cart.getByRole('button',{name:'Review order'}).click();
+ const review=screen.getByRole('dialog');
+ await expect(review.getByText('$13.00',{exact:true})).toBeVisible();
+ await expect(review.getByText(/3 shots of Espresso/)).toHaveCount(2);
+ await review.getByRole('button',{name:'Simulate payment'}).click();
+ await expect(cart.getByText('Simulated receipt only. No payment taken or café order placed.')).toBeVisible();
+ expect(await browser.evaluate(()=>(window as Window&{closeout:CloseoutControls}).closeout.mic)).toBe(false);
+});
+
+test('a tapped clarification changes one cup and resumes the voice conversation',async({app,screen,browser})=>{
+ await installInterpretedVoice(browser);
+ await app.open('/');
+ await screen.getByRole('button',{name:'Talk to barista'}).click();
+ const listening=()=>browser.evaluate(()=>(window as Window&{closeout:CloseoutControls}).closeout.mic);
+ for(const text of ['one latte and one iced latte','make it oat milk']){
+  await expect.poll(listening).toBe(true);
+  await browser.evaluate(value=>{(window as Window&{closeout:CloseoutControls}).closeout.final(value);return null;},text);
+  await expect.poll(listening).toBe(false);
+  await expect.poll(()=>browser.evaluate(()=>(window as Window&{closeout:CloseoutControls}).closeout.spoken.length)).toBe(text==='make it oat milk'?2:1);
+  await browser.evaluate(()=>{(window as Window&{closeout:CloseoutControls}).closeout.completeReply();return null;});
+ }
+ await expect.poll(listening).toBe(true);
+ await screen.getByRole('button',{name:/2.*Grande Iced Caffè Latte/}).click();
+ await expect.poll(()=>browser.evaluate(()=>(window as Window&{closeout:CloseoutControls}).closeout.spoken.length)).toBe(3);
+ const labels=await browser.evaluate(()=>Array.from(document.querySelectorAll('aside .drink-visual-key'),n=>n.textContent));
+ expect(labels).toHaveLength(2);
+ expect(labels[0]).toContain('2% Milk');
+ expect(labels[1]).toContain('Oatmilk');
+ await browser.evaluate(()=>{(window as Window&{closeout:CloseoutControls}).closeout.completeReply();return null;});
+ await expect.poll(listening).toBe(true);
  await screen.getByRole('button',{name:'End conversation'}).click();
 });

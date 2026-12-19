@@ -49,7 +49,7 @@ test('CI validation checks all eight menu corpora without provider calls',()=>{
  assert.equal(result.status,0,result.stderr);
  const report=JSON.parse(result.stdout);
  assert.equal(report.inferenceCalls,0);
- assert.equal(report.validatedCases,93);
+ assert.equal(report.validatedCases,97);
  assert.deepEqual(Object.fromEntries(report.corpora.map(({file,validatedCases})=>[file,validatedCases])),{
   'menu-selection-dev.json':27,
   'menu-selection-holdout.json':12,
@@ -57,7 +57,7 @@ test('CI validation checks all eight menu corpora without provider calls',()=>{
   'menu-cart-context-regression.json':10,
   'menu-singleton-modifier-regression.json':4,
   'menu-coffee-language-regression.json':11,
-  'menu-local-customization-regression.json':8,
+  'menu-local-customization-regression.json':12,
   'menu-four-drink-packet-regression.json':9,
  });
 });

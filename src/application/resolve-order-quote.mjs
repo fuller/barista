@@ -1,5 +1,5 @@
 import {validateOrder} from '../domain/order.mjs';
-import {unverifiedMenuInstructions} from '../domain/menu-order-instructions.mjs';
+import {effectiveMenuSize,unverifiedMenuInstructions} from '../domain/menu-order-instructions.mjs';
 import {validateMenuDirectory} from '../catalog/menu-directory.mjs';
 import {validateCatalogSnapshot} from '../catalog/validate-snapshot.mjs';
 
@@ -30,14 +30,15 @@ export async function resolveOrderQuote(order,{directory,catalog,resolveProduct,
   const missing=reason=>({unpriced:{itemId:item.id,reason}});
   const product=findProduct(item.identity);
   if(!product||item.size!==null&&!product.sizes.some(s=>s.sizeCode===item.size))return missing('product_unavailable');
-  if(unverifiedMenuInstructions(item,findProduct).length)return missing('unsupported_instructions');
-  if(item.size===null||item.size===product.defaultSize?.displayName)return validSku(product.defaultSize?.sku)?{item:configured(item,product.defaultSize.sku)}:missing('size_unavailable');
+  if(unverifiedMenuInstructions(item,product).length)return missing('unsupported_instructions');
+  const effectiveSize=effectiveMenuSize(item,product);
+  if(effectiveSize===null||effectiveSize===product.defaultSize?.displayName)return validSku(product.defaultSize?.sku)?{item:configured(item,product.defaultSize.sku)}:missing('size_unavailable');
   try{
    if(!details.has(product.identity))details.set(product.identity,Promise.resolve().then(()=>{signal?.throwIfAborted();return resolveProduct(product.identity,{signal});}));
    const raw=await details.get(product.identity);
    signal?.throwIfAborted();
    const matches=raw?.products?.filter(p=>String(p.productNumber)===product.productNumber&&p.formCode===product.formCode);
-   const sizes=matches?.length===1?matches[0].sizes?.filter(s=>s.sizeCode===item.size):[];
+   const sizes=matches?.length===1?matches[0].sizes?.filter(s=>s.sizeCode===effectiveSize):[];
    if(sizes?.length!==1||!validSku(sizes[0].sku))return missing('size_unavailable');
    return {item:configured(item,sizes[0].sku)};
   }catch(error){signal?.throwIfAborted();if(error?.name==='AbortError')throw error;return missing('product_unavailable');}

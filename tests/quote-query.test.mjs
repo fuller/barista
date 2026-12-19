@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {quoteKey,acceptQuote,unknownQuote} from '../src/ui/quote-cache.mjs';
+import {quoteKey,acceptQuote,unknownQuote,partialQuoteStatus} from '../src/ui/quote-cache.mjs';
 import {pricingAvailable} from '../src/ui/quote-cache.mjs';
 import {createOrder,applyCommands} from '../src/domain/order.mjs';
 import {createQuoteApi} from '../src/server/quote-api.mjs';
@@ -21,6 +21,11 @@ test('manual and originally plain text orders share a quote key after edits',()=
 });
 test('correlation rejects stale, foreign and expired results',()=>{assert.ok(acceptQuote(order,quote,store));for(const next of [{...quote,revision:1},{...quote,items:[{...quote.items[0],itemId:'other'}]},{...quote,expiresAt:'2000-01-01'},{...quote,storeNumber:'other'}])assert.equal(acceptQuote(order,next,store),null);});
 test('partial quote keeps supplied line but hides totals',()=>{const next={...order,menuItems:[...order.menuItems,{id:'menu-2',quantity:1}]};const result=acceptQuote(next,quote,store);assert.equal(result.subtotalCents,null);assert.equal(result.totalCents,null);assert.equal(result.items[0].totalCents,500);assert.equal(result.unpricedItemCount,1);});
+test('partial quote status identifies the blocked line and its reason',()=>{
+ const cart=applyCommands(createOrder(),[{type:'add-menu',identity:'407:Hot'},{type:'add-menu',identity:'407:Iced',instructions:['with oat milk']}]);
+ const partial={items:[quote.items[0],{itemId:'menu-2',quantity:1,unitCents:null,totalCents:null,lines:[]}],unavailable:[{itemId:'menu-2',reason:'unsupported_instructions'}]};
+ assert.equal(partialQuoteStatus(cart,partial),'Demo prices · Item 2 (Iced Caffè Latte) has a request that could not be verified.');
+});
 test('unknown prices never contain sample amounts',()=>{const result=unknownQuote(order);assert.equal(result.items[0].totalCents,null);assert.equal(result.totalCents,null);});
 test('request forwards cancellation and rejects unavailable pricing',async()=>{const {requestQuote}=await import('../src/ui/quote-cache.mjs');const original=globalThis.fetch;const controller=new AbortController();let calls=0;globalThis.fetch=async(url,options)=>{calls++;assert.equal(url,'/api/quote');assert.equal(options.signal,controller.signal);assert.deepEqual(JSON.parse(options.body),{order:{...order,history:[]},storeId:store.storeId,selectionToken:store.selectionToken});return {ok:false};};try{await assert.rejects(requestQuote(order,store,controller.signal),/Live pricing unavailable/);assert.equal(calls,1);}finally{globalThis.fetch=original;}});
 

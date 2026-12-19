@@ -14,6 +14,10 @@ The React client browses a validated menu snapshot and holds the cart in memory.
 | `src/server` | HTTP validation, admission limits, safe diagnostics |
 | `src/ui` | React views, actor subscriptions, query caches |
 
+## Drink changes
+
+The cart retains the original clause. The cup, estimate and spoken feedback use the same recipe resolver for a given product, size and sequence of edits. It separates product wording from ingredients, including milk before a product name and modifiers shared across items. Relative shot changes start from the running total, stop at zero and flag totals above 12 as unresolved. “Less espresso” removes one shot. Unsupported changes remain visible as requests. The cup drawing limits visible liquid independently of the recipe count.
+
 ## Order interpretation
 
 The browser sends text, the current cart and its latest undo snapshot to the server. Full undo history stays local. The client measures the encoded body before sending and offers cart edits if the turn exceeds 64 KiB. The model has no application session between calls.
@@ -24,7 +28,27 @@ Current-profile question defaults map ordinary black/brewed coffee to the offere
 
 Exact validated decisions can be cached or share pending provider work within one process or Worker isolate. Keys include credentials, model, profile, menu, thresholds and exact body; subscribers cancel independently. Cart routing runs live. Guarded overlap can request an eligible identity alongside routing, consuming only the validated selected branch. Other clauses remain sequential. See [evaluation](evaluation.md) for profiles, comparison commands and limits.
 
-For one confident note-only change with multiple eligible menu lines, the server can ask which item to edit. A pending target carries the proposed request, candidate IDs and cart revision. A unique name or position selects a candidate. The adapter revalidates the original change with that target and the handler accepts only one matching edit. Ambiguous answers leave the cart unchanged. Stale revisions are rejected. Other retries ask for the complete request.
+For one confident note-only change with multiple eligible menu lines, the server can ask which item to edit. A pending target carries the proposed request, candidate IDs and cart revision. A unique product name, size, format, position or combination selects a candidate. The customer can also choose a labeled item button. Ambiguous descriptions keep the original change pending. The adapter revalidates the original change with that target and the handler accepts only one matching edit. Ambiguous answers leave the cart unchanged. Stale revisions are rejected. Other retries ask for the complete request.
+
+### Decision engine configuration
+
+The default provider is `decider` with `DECISION_MODEL=perplexity/pplx-decider-v1.3:free`. To try a different compatible model, set `DECISION_MODEL` in the server's `.env` or Worker variables. The Decider adapter expects the OpenRouter alpha decisions and extractions protocol and uses the server-only `OPENROUTER_API_KEY`.
+
+To install another engine, implement the `DecisionAdapter` contract in `src/contracts.ts` and register its factory in `src/adapters/registry.mjs`. The server can also inject a registry when creating its handler, which lets tests and alternate deployments use different adapters.
+
+```js
+const registry = createRegistry({
+  alternate: {
+    configure: env => env.ALTERNATE_API_KEY
+      ? { apiKey: env.ALTERNATE_API_KEY }
+      : null,
+    create: createAlternateAdapter
+  }
+});
+const handleApi = createApiHandler({ registry });
+```
+
+Use this handler for the server API and set `DECISION_PROVIDER=alternate`, its `DECISION_MODEL` and its server-only credential. `configure` returns a provider-specific configuration object (or `null` if unavailable), and `create` receives it alongside the model, menu profile, scheduling and decision cache. The adapter's `interpretTurn(input, { signal })` returns commands or clarification and honors cancellation. The HTTP handler continues to validate requests, coordinate clarifications and validate commands against the cart. `/api/config` reports availability for the selected provider while keeping credentials private. Provider, model and credentials are selected on the server.
 
 ## Client lifecycle
 

@@ -1,0 +1,161 @@
+[
+  {
+    "name": "Build a latte",
+    "steps": [
+      {
+        "text": "one latte",
+        "detail": "Pick the hot latte and use its standard recipe.",
+        "calls": 1,
+        "commands": [
+          {
+            "type": "add-menu",
+            "identity": "407:Hot",
+            "quantity": 1,
+            "instructions": [
+              "one latte"
+            ]
+          }
+        ]
+      },
+      {
+        "text": "add an extra shot",
+        "detail": "Add a third shot. Only the extra espresso costs more.",
+        "calls": 1,
+        "commands": [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "one latte",
+                "add an extra shot"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "text": "halve the milk",
+        "detail": "Halve the milk and keep all three shots.",
+        "calls": 1,
+        "commands": [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "one latte",
+                "add an extra shot",
+                "halve the milk"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "text": "remove the foam",
+        "detail": "Remove the foam without changing the milk.",
+        "calls": 1,
+        "commands": [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "one latte",
+                "add an extra shot",
+                "halve the milk",
+                "remove the foam"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "text": "make it oat milk",
+        "detail": "Swap in oat milk and keep the previous edits.",
+        "calls": 1,
+        "commands": [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "one latte",
+                "add an extra shot",
+                "halve the milk",
+                "remove the foam",
+                "make it oat milk"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Two drinks",
+    "steps": [
+      {
+        "text": "one latte with oat milk and one iced latte with oat milk",
+        "detail": "Split the order into hot and iced lattes. Apply oat milk to each.",
+        "calls": 2,
+        "commands": [
+          {
+            "type": "add-menu",
+            "identity": "407:Hot",
+            "quantity": 1,
+            "instructions": [
+              "one latte with oat milk "
+            ]
+          },
+          {
+            "type": "add-menu",
+            "identity": "407:Iced",
+            "quantity": 1,
+            "instructions": [
+              "and one iced latte with oat milk"
+            ]
+          }
+        ]
+      },
+      {
+        "text": "add an extra shot to the iced latte",
+        "detail": "Match “iced” to the second cup. Leave the hot latte alone.",
+        "calls": 1,
+        "commands": [
+          {
+            "type": "update-menu",
+            "itemId": "menu-2",
+            "changes": {
+              "instructions": [
+                "and one iced latte with oat milk",
+                "add an extra shot to the iced latte"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "One sentence",
+    "steps": [
+      {
+        "text": "an iced oat milk latte with an extra shot",
+        "detail": "Choose the iced latte, swap in oat milk and add a shot in one turn.",
+        "calls": 1,
+        "commands": [
+          {
+            "type": "add-menu",
+            "identity": "407:Iced",
+            "quantity": 1,
+            "instructions": [
+              "an iced oat milk latte with an extra shot"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

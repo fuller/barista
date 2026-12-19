@@ -29,7 +29,7 @@ export interface TurnInput { text: string; order: Order; activeItemId?:string; p
 export interface PriceLine { label:string; amountCents:number; }
 export interface ItemQuote { itemId:string; quantity:number; unitCents:number|null; totalCents:number|null; lines: PriceLine[]; }
 export interface Quote { currency:string; subtotalCents:number|null; taxCents:number|null; totalCents:number|null; pricedSubtotalCents?:number; unpricedItemCount?:number; items:ItemQuote[]; estimated:boolean; taxLabel:string; provenance:string; }
-export interface AdapterTurnInput extends TurnInput { clarificationContext?:{ supersededField:'pumps'; originalText:string; question:string; answers:string[] }; }
+export interface AdapterTurnInput extends TurnInput { targetClarificationId?:string; clarificationContext?:{ supersededField:'pumps'; originalText:string; question:string; answers:string[] }; }
 export interface DecisionAdapter { interpretTurn(input:AdapterTurnInput,context?:{signal?:AbortSignal}):Promise<Interpretation>; }
 
 export interface PendingClarification {

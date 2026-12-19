@@ -1,0 +1,25 @@
+.counter-alternatives:has([data-slot="dialog-trigger"]) {
+  flex-wrap: wrap;
+  gap: 0 clamp(6px, 1.5vw, 14px);
+}
+.examples { text-align: start; }
+.examples p { margin: 0; font-size: 14px; line-height: 1.45; }
+.examples button { min-height: 44px; padding: 8px 12px; border-radius: 12px; font: inherit; }
+.example-heading, .example-total, .example-choices, .example-actions, .example-cups {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.example-heading h2 { margin: 0; font-size: 24px; letter-spacing: -.04em; }
+.example-heading button { width: 44px; font-size: 22px; background: transparent; color: inherit; border: 0; }
+.example-choices { margin-block: 18px; flex-wrap: wrap; font-size: 14px; }
+.example-choices button, .example-actions button { flex: 1 0 auto; color: inherit; background: var(--ui-muted); border: 0; }
+.example-choices [aria-pressed="true"], .example-actions .example-play { color: var(--ui-background); background: var(--ui-primary); }
+.examples button:disabled { opacity: .45; }
+.examples .example-meta { font-size: 12px; font-weight: 600; color: var(--ui-muted-foreground); }
+.examples .example-request { margin-block: 6px; font-size: clamp(18px, 4vw, 22px); font-weight: 650; line-height: 1.2; }
+.example-cups { justify-content: center; gap: 24px; margin-block: 12px; text-align: center; }
+.example-cups > div { display: grid; justify-items: center; gap: 4px; font-size: 14px; min-width: 0; }
+.example-total { border-top: 1px solid var(--ui-border); padding-block: 14px; font-variant-numeric: tabular-nums; }
+.example-actions { flex-wrap: wrap; font-size: 14px; }
