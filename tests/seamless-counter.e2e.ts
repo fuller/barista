@@ -56,6 +56,8 @@ test('mobile order shortcut reaches an honest price review and demo receipt',asy
  await expect(review.getByText('No charge. No order will be sent to the café.',{exact:true})).toBeVisible();
  await review.getByRole('button',{name:'Simulate payment',exact:true}).click();
  await expect(cart.getByText('Simulated receipt only. No payment taken or café order placed.',{exact:true})).toBeVisible();
+ await expect(cart.getByText('Served',{exact:true})).toBeVisible();
+ await expect(cart.getByRole('region',{name:'Order ticket'}).getByText('Demo receipt')).toBeVisible();
  await expect(shortcut).toHaveCount(0);
  expect(await browser.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
  let release=()=>{};

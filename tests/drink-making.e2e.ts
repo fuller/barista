@@ -73,6 +73,23 @@ test('voice edits update the SVG cup in place and cold brew shows coffee and ice
  expect(noFoam.price).toContain('$6.50');
  expect(noFoam.layers.foam).toBe(0);
  expect(noFoam.layers.milk).toBeCloseTo(halfMilk.layers.milk,3);
+ for(const width of [390,1280]){
+  await browser.setViewport({width,height:844});
+  await app.screenshot('latte-hierarchy-'+width);
+  const layout=await browser.evaluate(()=>{
+   const bounds=(selector:string)=>document.querySelector(selector)!.getBoundingClientRect();
+   const glass=bounds('aside .glass-wall');
+   const ticket=bounds('.order-ticket');
+   if(innerWidth>720 && ticket.left<glass.right)throw Error('Ticket must sit beside the serving counter');
+   return {titleFirst:bounds('aside .drink-heading').bottom<glass.top,
+    visible:glass.bottom<(innerWidth<=720?bounds('.mobile-order-shortcut').top:innerHeight),
+    edits:document.querySelector('aside .drink-edits')?.textContent};
+  });
+  expect(layout.titleFirst).toBe(true);
+  expect(layout.visible).toBe(true);
+  expect(layout.edits).toMatch(/3 shots/);
+  expect(layout.edits).toMatch(/no foam/);
+ }
  await say('make it oat milk');
  const oat=await latte();
  expect(oat.attached).toBe(true);
