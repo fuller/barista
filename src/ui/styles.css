@@ -300,7 +300,8 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 28px
 .counter-order .illustration-note { grid-column: 1 / -1; }
 .counter-order .drink { min-width: 0; animation: drink-arrive 320ms var(--ease-out) both; }
 .counter-order .drink-overview { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-.counter-order .drink-overview .drink-visual { width: min(100%,190px); }
+.counter-order .drink-overview .drink-visual { width: min(100%, 246px); }
+.counter-order .drink-overview .drink-visual-key { font-size: 12px; }
 .counter-order .drink-overview-copy { width: 100%; }
 .counter-order .drink-heading { align-items: center; justify-content: center; flex-wrap: wrap; }
 .counter-order .drink-summary { text-align: center; }

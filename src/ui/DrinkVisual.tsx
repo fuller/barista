@@ -126,10 +126,10 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
             {!tall && (
               <g>
                 <ellipse cx="76" cy="114" rx="59" ry="10" fill="#e6dfcf" stroke="#bbad94" strokeWidth=".85" />
-                <path d="M113 51Q146 38 145 62Q144 78 116 83L117 74Q136 71 136 62Q136 54 116 60Z" fill={`url(#${shine})`} stroke="#a38c70" strokeWidth="1.2" />
+                <path d="M113 51Q146 38 145 62Q144 78 116 83L117 74Q136 71 136 62Q136 54 116 60Z" fill={`url(#${shine})`} stroke="#675949" strokeWidth="1.65" />
               </g>
             )}
-            <path d={outline} fill={tall ? '#f3f1e9' : '#f6eee0'} />
+            <path d={outline} fill={tall ? '#e3eeec' : '#edf1ed'} />
             <g className="drink-pours">
               {parts.map(layer => <IngredientPour key={layer.kind} kind={layer.kind} height={layer.height} color={layer.color} stage={Math.max(0, activeParts.findIndex(active => active.kind === layer.kind))}/>)}
             </g>
@@ -174,9 +174,7 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
               </g>}
               {iced && <image data-material="condensation" className="drink-dew" href={materials.condensation} x="43" y="28" width="73" height="82" preserveAspectRatio="none" style={{animationDelay:`${finishDelay}ms`}}/>}
               <path d={outline} fill={`url(#${shine})`} />
-              <path d={tall ? 'M51 33L60 103M109 44L103 97' : 'M42 43L47 83M110 55L106 89'} fill="none" stroke="#fff5dc" strokeWidth="2.4" strokeLinecap="round" opacity=".52" />
             </g>
-            <path d={outline} fill="none" stroke="#806b53" strokeOpacity=".78" strokeWidth="1.1" strokeLinejoin="round" />
             {surface && <g clipPath={`url(#${clip})`}>
               <g className="drink-top-surface" style={{transform:`translateY(${surfaceTop}px)`,animationDelay:`${finishDelay}ms`}}>
                 <ellipse cx={tall?79.5:76.5} cy="0" rx={surfaceRadius} ry="4.5" fill={surface.color} stroke="#fff4df" strokeOpacity=".65" strokeWidth=".8"/>
@@ -187,7 +185,14 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
                 <ellipse className="pour-ripple" cx="78" cy="0" rx={surfaceRadius*.68} ry="3" fill="none" stroke="#fff" strokeWidth=".85" style={{animationDelay:`${finishDelay}ms`}}/>
               </g>
             </g>}
-            <path d={tall ? 'M43 24Q79 19 116 24Q82 31 43 24Z' : 'M34 36Q76 27 119 36Q80 46 34 36Z'} fill="none" stroke="#97816a" strokeWidth=".95" />
+            <g className="glass-wall" fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <path d={outline} stroke="#51473d" strokeWidth="1.65"/>
+              <path d={tall?'M46 27L56 107Q57 112 62 112H98Q102 112 103 108L113 27':'M37 39L42 84Q44 105 64 110H90Q108 106 111 82L116 39'} stroke="white" strokeOpacity=".8" strokeWidth="1.45"/>
+              <path d={tall?'M50 33L57 91M109 40L105 76':'M42 45L46 80M110 48L107 75'} stroke="#fff" strokeWidth="3.2" strokeOpacity=".72"/>
+              <path d={tall?'M56 109Q80 114 103 109':'M53 106Q77 113 101 106'} stroke="#fffdf3" strokeWidth="2.8" strokeOpacity=".76"/>
+              <ellipse cx={tall?79.5:76.5} cy={tall?24:36} rx={tall?36.5:42.5} ry={tall?4.2:5.6} stroke="#6d5e51" strokeWidth="1.38" fill="#fff" fillOpacity=".18"/>
+              <path d={tall?'M48 24Q65 28 88 27':'M39 36Q55 41 87 40'} stroke="white" strokeWidth="1.65"/>
+            </g>
             {whip && <path data-layer="whip" d={tall
               ? 'M52 23Q52 17 63 17Q60 12 73 12Q70 8 85 5Q90 8 83 12Q99 11 97 17Q107 16 108 23Q78 28 52 23Z'
               : 'M43 36Q43 29 58 28Q56 23 69 23Q66 17 84 14Q90 17 83 22Q101 21 99 28Q109 27 112 35Q79 44 43 36Z'}

@@ -50,6 +50,7 @@ test('voice edits update the SVG cup in place and cold brew shows coffee and ice
  });
  const baseline=await latte();
  expect(baseline.svg).toBe(true);
+ expect(await browser.evaluate(()=>document.querySelector('aside .drink-visual .glass-wall')!.getBoundingClientRect().width)).toBeGreaterThan(110);
  expect(baseline.price).toContain('$5.25');
  expect(baseline.size).toBe('Grande · 16 fl oz');
  expect(baseline.capacity).toBeCloseTo(473.176,2);
