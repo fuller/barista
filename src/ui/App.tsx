@@ -1,3 +1,4 @@
+import {loadMaterials} from './drink-textures.mjs';
 import {GuidedExamples} from './GuidedExamples';
 import {menuTargetLabel} from '../domain/menu-target.mjs';
 import {Button} from '@ui-sdk/react/button';
@@ -45,6 +46,7 @@ export default function App(){
  const [config,setConfig]=useState({liveAvailable:false,model:'',provider:'',pricingAvailable:false,cacheScope:null as string|null});
  const workflow=useOrdering({ready:configReady,available:config.liveAvailable,error:connectionError});
  const {notice,order,change,pending,messages,error,busy,listening,voiceSupported,replies,metrics,interim,preparing,preview,localTiming,commit,cancel,cancelQuestion,setReplies,setError,conversation,speaking,startConversation,endConversation}=workflow;
+ useEffect(()=>{if(conversation)void loadMaterials();},[conversation]);
  const liveReady=configReady&&config.liveAvailable;
  const setOrderingStore=workflow.changeStore,resolveOrderingStore=workflow.resolveStore;
  const resolveDefaultStore=useCallback((next:Store)=>{

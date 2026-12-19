@@ -76,3 +76,28 @@ test('guided examples apply WebGPU materials to visible layers when an adapter i
  await expect.poll(renderer).toEqual([hot,iced]);
  await expect.poll(()=>cups().then(items=>items.map(cup=>cup.condensation))).toEqual([false,true]);
 });
+
+test('conversation warms textures once before a drink arrives and survives adapter failure',async({app,browser,screen})=>{
+ await browser.addInitScript(()=>{
+  const state=window as TextureTestWindow;
+  state.adapterRequests=0;
+  Object.defineProperty(navigator,'gpu',{configurable:true,value:{requestAdapter:async()=>{
+   state.adapterRequests++;
+   throw new Error('Adapter unavailable');
+  }}});
+  Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:class{
+   start(){} stop(){} abort(){}
+  }});
+ });
+ await app.open('/');
+ const button=(name:string)=>screen.getByRole('button',{name,exact:true});
+ const requests=()=>browser.evaluate(()=>(window as TextureTestWindow).adapterRequests);
+ await expect(button('Talk to barista')).toBeEnabled();
+ expect(await requests()).toBe(0);
+ await button('Talk to barista').click();
+ await expect.poll(requests).toBe(1);
+ await button('End conversation').click();
+ await button('Guided examples').click();
+ await expect(screen.getByRole('dialog').getByText('$5.25',{exact:true})).toBeVisible();
+ expect(await requests()).toBe(1);
+});

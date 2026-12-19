@@ -96,11 +96,20 @@ export async function renderMaterials(gpu, size=256) {
     function tile(index){
       const bytes=new Uint8ClampedArray(pixels,index*size*size*4,size*size*4);
       ctx.putImageData(new ImageData(bytes,size),0,0);
-      return canvas.toDataURL('image/webp',.9);
+      return new Promise((resolve,reject)=>{
+        canvas.toBlob(blob=>{
+          if(!blob){reject(new Error('Texture encoding failed'));return;}
+          const reader=new FileReader();
+          reader.onload=()=>resolve(reader.result);
+          reader.onerror=()=>reject(reader.error);
+          reader.readAsDataURL(blob);
+        },'image/webp',.9);
+      });
     }
-    const materials={latte:tile(0),foam:tile(1),condensation:tile(2)};
+    const tiles=[tile(0),tile(1),tile(2)];
     readback.unmap();
-    return materials;
+    const [latte,foam,condensation]=await Promise.all(tiles);
+    return {latte,foam,condensation};
   } finally {
     device.destroy();
   }
