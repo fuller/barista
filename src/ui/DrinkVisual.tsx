@@ -1,20 +1,23 @@
-import { memo, useId, useLayoutEffect, useRef } from 'react';
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Drink, MenuLine } from '../contracts';
 import type { MenuDirectoryProduct } from '../catalog/menu-directory-contracts';
 import { drinkVisual } from './drink-visual.mjs';
 import { drinkGeometry } from './drink-geometry.mjs';
 import {drinkComposition} from './drink-composition.mjs';
+import {loadMaterials} from './drink-textures.mjs';
+import fallback from './drink-materials.json' with {type:'json'};
 import './drink-visual.css';
 
 type Props = { item: Drink | MenuLine; product?: MenuDirectoryProduct; compact?: boolean };
 
+const pourInterval = 180;
 const mug = 'M34 36H119L114 82Q111 108 91 113H63Q41 109 39 85Z';
 const glass = 'M43 24H116L106 109Q105 115 99 115H60Q54 115 53 109Z';
 const cubes = [
   [53, 36, -12], [80, 43, 18], [58, 62, 8], [84, 69, -13], [69, 84, 18],
 ];
 
-function IngredientPour({kind,height,top,color,stage}:{kind:string;height:number;top:number;color:string;stage:number}) {
+function IngredientPour({kind,height,color,stage}:{kind:string;height:number;color:string;stage:number}) {
   const path=useRef<SVGPathElement>(null);
   const initial=useRef({height,stage});
   const previous=useRef(height);
@@ -28,12 +31,15 @@ function IngredientPour({kind,height,top,color,stage}:{kind:string;height:number
     const animation=node.animate([{opacity:0,transform:'scaleY(0)'},{opacity:.85,transform:'scaleY(1)',offset:.22},{opacity:.85,transform:'scaleY(1)',offset:.65},{opacity:0,transform:'scaleY(1)'}],{duration:560,easing:'ease-in-out'});
     return()=>animation.cancel();
   },[height]);
-  return <path ref={path} data-pour-ingredient={kind} className="drink-pour" d={`M75 2V${Math.max(24,top)}`} stroke={color} strokeWidth="5" strokeLinecap="round" style={{animationDelay:`${initial.current.stage*180}ms`,animationName:initial.current.height?'drink-pour':'none'}}/>;
+  return <path ref={path} data-pour-ingredient={kind} className="drink-pour" d="M72 0Q76 18 76 47L77 114H80L79 47Q79 15 78 0Z" fill={color} stroke="#ac8256" strokeOpacity=".28" strokeWidth=".5" style={{animationDelay:`${initial.current.stage*pourInterval}ms`,animationName:initial.current.height?'drink-pour':'none'}}/>;
 }
 
 export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = false }: Props) {
   const clip = useId();
   const shine = useId();
+  const shadow = useId();
+  const crystal = useId();
+  const blend = useId();
   const base = drinkVisual(item, product);
   const composition=drinkComposition(item,product);
   const visual=composition.supported?{...base,iced:composition.iced,ice:composition.ice,whip:composition.whip,size:composition.size,capacity:composition.capacityMl,iceVolumeMl:composition.iceVolumeMl,layers:composition.layers.map(layer=>({...layer,height:layer.volumeMl}))}:base;
@@ -42,7 +48,20 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
   const outline = tall ? glass : mug;
   const activeParts = parts.filter(layer => layer.height > 0);
   const surfaceTop=activeParts.length?Math.min(...activeParts.map(layer=>layer.top)):114;
+  const firstFill = useRef(activeParts.map(part => part.kind)).current;
+  const finishDelay = firstFill.length * pourInterval;
   const surfaceRadius=(tall?22:23)+(tall?14:19)*Math.max(0,Math.min(1,(114-surfaceTop)/(tall?90:78)));
+  const coffee = activeParts.find(part => part.kind === 'espresso' || part.kind === 'coffee');
+  const surface = activeParts.at(-1);
+  const foamy = surface?.kind === 'foam' || surface?.kind === 'coldFoam';
+  const textured = iced || foamy || Boolean(coffee && activeParts.some(part => part.kind === 'milk'));
+  const [materials,setMaterials]=useState(fallback);
+  useEffect(()=>{
+    if(!textured)return;
+    let mounted=true;
+    loadMaterials().then((result:typeof fallback|null)=>{if(mounted && result)setMaterials(result);});
+    return ()=>{mounted=false;};
+  },[textured]);
   const accents = composition.accents;
   const liquidAccents = accents.filter(accent => ['sauces', 'syrups', 'flavor', 'inclusions', 'sweeteners'].includes(accent.group));
   const toppings = accents.filter(accent => accent.group === 'toppings');
@@ -53,17 +72,39 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
     ...toppings.map(accent => accent.label)])];
 
   return (
-    <div className="drink-visual" data-renderer="svg" data-drink-family={family} data-iced={iced} data-size={size} data-capacity-ml={composition.supported?composition.capacityMl:undefined} data-capacity-oz={composition.supported?composition.capacityOz:undefined} data-visual-key={visualKey} data-compact={compact}>
+    <div className="drink-visual" data-renderer="svg" data-textures={materials===fallback?'svg':'webgpu'} data-drink-family={family} data-iced={iced} data-size={size} data-capacity-ml={composition.supported?composition.capacityMl:undefined} data-capacity-oz={composition.supported?composition.capacityOz:undefined} data-visual-key={visualKey} data-compact={compact}>
       <svg viewBox="0 0 160 134" aria-hidden="true" focusable="false">
         <defs>
           <clipPath id={clip}><path d={outline} /></clipPath>
-          <linearGradient id={shine} x2="1" y2=".65">
-            <stop stopColor="#fff5d8" stopOpacity=".48" />
-            <stop offset=".43" stopColor="#fff7e7" stopOpacity=".04" />
-            <stop offset="1" stopColor="#492f21" stopOpacity=".18" />
+          <radialGradient id={shadow}>
+            <stop stopColor="#442517" stopOpacity=".36"/>
+            <stop offset=".52" stopColor="#603d26" stopOpacity=".19"/>
+            <stop offset="1" stopColor="#825636" stopOpacity="0"/>
+          </radialGradient>
+          <linearGradient id={shine}>
+            <stop stopColor="#542e19" stopOpacity=".34"/>
+            <stop offset=".06" stopColor="#fff" stopOpacity=".46"/>
+            <stop offset=".14" stopColor="#fff" stopOpacity=".05"/>
+            <stop offset=".23" stopColor="#fff6de" stopOpacity=".28"/>
+            <stop offset=".49" stopColor="#fff" stopOpacity="0"/>
+            <stop offset=".82" stopColor="#461f0e" stopOpacity=".21"/>
+            <stop offset=".94" stopColor="#fffae9" stopOpacity=".38"/>
+            <stop offset="1" stopColor="#482a17" stopOpacity=".44"/>
           </linearGradient>
+          {coffee && <linearGradient id={blend} x2="0" y2="1">
+            <stop stopColor="#e3a36a" stopOpacity=".12"/>
+            <stop offset=".55" stopColor="#c37439" stopOpacity=".35"/>
+            <stop offset=".9" stopColor="#975225" stopOpacity=".62"/>
+            <stop offset="1" stopColor={coffee.color} stopOpacity=".87"/>
+          </linearGradient>}
+          {iceCount>0 && <linearGradient id={crystal} x2=".8" y2="1">
+            <stop stopColor="white" stopOpacity=".92"/>
+            <stop offset=".46" stopColor="#fffbed" stopOpacity=".23"/>
+            <stop offset=".52" stopColor="#bbd4d2" stopOpacity=".52"/>
+            <stop offset="1" stopColor="#fffdf9" stopOpacity=".58"/>
+          </linearGradient>}
         </defs>
-        <ellipse cx="80" cy="117" rx="59" ry="10" fill="#653820" opacity=".16" />
+        <ellipse cx="84" cy="117" rx="73" ry="13" fill={`url(#${shadow})`}/>
         {family === 'food' ? (
           <g stroke="#744c36" strokeWidth="1.55" strokeLinejoin="round">
             <ellipse cx="80" cy="106" rx="55" ry="11" fill="#e8cfab" />
@@ -84,19 +125,25 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
           <>
             {!tall && (
               <g>
-                <ellipse cx="76" cy="114" rx="59" ry="10" fill="#ead3ae" stroke="#895d41" strokeWidth="1.5" />
-                <path d="M113 51Q146 38 145 62Q144 78 116 83L117 74Q136 71 136 62Q136 54 116 60Z" fill="#e5bd8e" stroke="#87543a" strokeWidth="1.7" />
+                <ellipse cx="76" cy="114" rx="59" ry="10" fill="#e6dfcf" stroke="#bbad94" strokeWidth=".85" />
+                <path d="M113 51Q146 38 145 62Q144 78 116 83L117 74Q136 71 136 62Q136 54 116 60Z" fill={`url(#${shine})`} stroke="#a38c70" strokeWidth="1.2" />
               </g>
             )}
-            <path d={outline} fill={tall ? '#e7dcc6' : '#f0d5ac'} />
+            <path d={outline} fill={tall ? '#f3f1e9' : '#f6eee0'} />
             <g className="drink-pours">
-              {parts.map(layer => <IngredientPour key={layer.kind} kind={layer.kind} height={layer.height} top={layer.top} color={layer.color} stage={Math.max(0, activeParts.findIndex(active => active.kind === layer.kind))}/>)}
+              {parts.map(layer => <IngredientPour key={layer.kind} kind={layer.kind} height={layer.height} color={layer.color} stage={Math.max(0, activeParts.findIndex(active => active.kind === layer.kind))}/>)}
             </g>
             <g clipPath={`url(#${clip})`}>
               {parts.map(layer => (
-                <g className="drink-visual-layer" key={layer.kind} data-layer={layer.kind} data-layer-height={layer.height} data-volume-ml={layer.height} data-layer-active={layer.height > 0} style={{transform: `translateY(${layer.bottom}px)`, opacity: layer.height ? 1 : 0}}>
-                  <g className="drink-visual-fluid" style={{transform: `scaleY(${layer.displayHeight})`, animationDelay: `${Math.max(0, activeParts.findIndex(active => active.kind === layer.kind)) * 180}ms`}}>
+                <g className="drink-visual-layer" key={layer.kind} data-layer={layer.kind} data-layer-height={layer.height} data-volume-ml={layer.height} data-layer-active={layer.height > 0} style={{transform: `translateY(${layer.bottom}px)`, opacity: layer.height ? 1 : 0, animationDelay: `${Math.max(0, firstFill.indexOf(layer.kind)) * pourInterval}ms`}}>
+                  <g className="drink-visual-fluid" style={{transform: `scaleY(${layer.displayHeight})`}}>
                     <rect x="30" y="-1" width="94" height="1.01" fill={layer.color}/>
+                    {coffee && layer.kind==='milk' && <>
+                      <path d="M30 -1H124V0H30Z" fill={`url(#${blend})`}/>
+                      <image className="milk-swirls" data-material="latte" href={materials.latte} x="30" y="-1" width="94" height="1" preserveAspectRatio="none" opacity={iced ? .82 : .32}/>
+                    </>}
+                    {layer.height>0 && (layer.kind==='foam'||layer.kind==='coldFoam') &&
+                      <image data-material="foam" href={materials.foam} x="30" y="-1" width="94" height="1" preserveAspectRatio="none"/>}
                   </g>
                   <path className="drink-layer-surface" d="M33 0Q52 -2 74 0T121 0" style={{transform: `translateY(${-layer.displayHeight}px)`}} fill="none" stroke="#fff3da" strokeOpacity=".48" strokeWidth="1.3"/>
                 </g>
@@ -116,18 +163,31 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
                 return <path key={id} className="drink-ingredient-accent" data-ingredient={id} d={`M51 ${y}Q62 ${y - 10} 78 ${y - 2}T111 ${y - 4}`}
                   stroke={accent.color} opacity=".76" strokeWidth={width} strokeLinecap="round" fill="none" />;
               })}
-              {!!iceCount && cubes.slice(0, iceCount).map(([x, y, angle]) => (
-                <g className="drink-visual-layer" key={x + y} transform={`rotate(${angle} ${x + 9} ${y + 9})`}>
-                  <rect x={x} y={y} width="18" height="16" rx="4" fill="#e1efdd" fillOpacity=".52" stroke="#fcfff0" strokeOpacity=".82" strokeWidth="1.3" />
+              {!!iceCount && <g className="drink-ice" style={{transform:`translateY(${Math.min(23,Math.max(0,surfaceTop-33))}px)`}}>
+               {cubes.slice(0, iceCount).map(([x, y, angle],index) => (
+                <g className="drink-cube" style={{animationDelay:`${finishDelay+index*65}ms`}} key={x + y} transform={`rotate(${angle} ${x + 9} ${y + 9})`}>
+                  <rect x={x} y={y} width="18" height="16" rx="4" fill={`url(#${crystal})`} stroke="#fcfff0" strokeOpacity=".82" strokeWidth=".85" />
+                  <path d={`M${x+2} ${y+12}l4-3 7 2 3-6v8l-3 1H5Z`} fill="#fff" opacity=".38"/>
                   <path d={`M${x + 4} ${y + 10}v-4q0-2 2-2h6`} fill="none" stroke="#fffdf2" strokeOpacity=".78" />
                 </g>
-              ))}
+               ))}
+              </g>}
+              {iced && <image data-material="condensation" className="drink-dew" href={materials.condensation} x="43" y="28" width="73" height="82" preserveAspectRatio="none" style={{animationDelay:`${finishDelay}ms`}}/>}
               <path d={outline} fill={`url(#${shine})`} />
               <path d={tall ? 'M51 33L60 103M109 44L103 97' : 'M42 43L47 83M110 55L106 89'} fill="none" stroke="#fff5dc" strokeWidth="2.4" strokeLinecap="round" opacity=".52" />
             </g>
-            <path d={outline} fill="none" stroke="#744b36" strokeWidth="1.7" strokeLinejoin="round" />
-            {activeParts.length>0&&<g clipPath={`url(#${clip})`}><ellipse className="drink-top-surface" cx={tall?79.5:76.5} cy="0" rx={surfaceRadius} ry="4.5" style={{transform:`translateY(${surfaceTop}px)`,animationDelay: `${activeParts.length * 180}ms`}} fill={layers.at(-1)?.color??'#ebd4b3'} stroke="#fff4df" strokeOpacity=".5" strokeWidth="1"/></g>}
-            <path d={tall ? 'M43 24Q79 19 116 24Q82 31 43 24Z' : 'M34 36Q76 27 119 36Q80 46 34 36Z'} fill="none" stroke="#84583e" strokeWidth="1.3" />
+            <path d={outline} fill="none" stroke="#806b53" strokeOpacity=".78" strokeWidth="1.1" strokeLinejoin="round" />
+            {surface && <g clipPath={`url(#${clip})`}>
+              <g className="drink-top-surface" style={{transform:`translateY(${surfaceTop}px)`,animationDelay:`${finishDelay}ms`}}>
+                <ellipse cx={tall?79.5:76.5} cy="0" rx={surfaceRadius} ry="4.5" fill={surface.color} stroke="#fff4df" strokeOpacity=".65" strokeWidth=".8"/>
+                {foamy && <g className="microfoam" fill="#fff" stroke="#c09868" strokeWidth=".28">
+                  {[[-.77,0,1],[-.68,1,.64],[-.6,-1,.5],[-.45,2,.84],[-.32,1,.42],[.32,-2,.72],[.57,1,.48],[.65,0,1.2],[.73,1,.65],[.8,-1,.47]].map(([x,y,r])=>
+                    <circle key={x} cx={(tall?79.5:76.5)+surfaceRadius*x} cy={y} r={r}/>)}
+                </g>}
+                <ellipse className="pour-ripple" cx="78" cy="0" rx={surfaceRadius*.68} ry="3" fill="none" stroke="#fff" strokeWidth=".85" style={{animationDelay:`${finishDelay}ms`}}/>
+              </g>
+            </g>}
+            <path d={tall ? 'M43 24Q79 19 116 24Q82 31 43 24Z' : 'M34 36Q76 27 119 36Q80 46 34 36Z'} fill="none" stroke="#97816a" strokeWidth=".95" />
             {whip && <path data-layer="whip" d={tall
               ? 'M52 23Q52 17 63 17Q60 12 73 12Q70 8 85 5Q90 8 83 12Q99 11 97 17Q107 16 108 23Q78 28 52 23Z'
               : 'M43 36Q43 29 58 28Q56 23 69 23Q66 17 84 14Q90 17 83 22Q101 21 99 28Q109 27 112 35Q79 44 43 36Z'}
@@ -143,7 +203,10 @@ export const DrinkVisual = memo(function DrinkVisual({ item, product, compact = 
                   <circle cx={x} cy={y} r="1.8" /><circle cx={x + 8} cy={y - 2} r="1.5" /><circle cx={x + 15} cy={y + 1} r="1.7" />
                 </g>;
             })}
-            {!tall && !whip && <path className="drink-steam" d="M67 28Q62 23 68 18Q73 13 67 8M84 26Q79 22 85 16Q89 11 85 6" fill="none" stroke="#a67958" strokeWidth="1.35" strokeLinecap="round" opacity=".56" />}
+            {!iced && !tall && !whip && activeParts.length>0 && <g fill="none" stroke="#a67958" strokeWidth="1.35" strokeLinecap="round">
+              <path className="drink-steam" style={{animationDelay:`${finishDelay}ms`}} d="M67 28Q62 23 68 18Q73 13 67 8"/>
+              <path className="drink-steam" style={{animationDelay:`${finishDelay+310}ms`}} d="M84 26Q79 22 85 16Q89 11 85 6"/>
+            </g>}
           </>
         )}
       </svg>

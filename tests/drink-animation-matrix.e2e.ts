@@ -46,6 +46,9 @@ function readCart(browser:Browser,selector=cartVisual) {
     return {
       family:node.getAttribute('data-drink-family'),iced:node.getAttribute('data-iced')==='true',size:node.getAttribute('data-size'),capacity:Number(node.getAttribute('data-capacity-ml')),
       cupScale:new DOMMatrixReadOnly(getComputedStyle(node.querySelector('svg')!).transform).d,
+      cubes:Array.from(node.querySelectorAll('g[transform^="rotate"]'),cube=>Number(getComputedStyle(cube).opacity)),
+      highlights:Array.from(node.querySelectorAll('[data-layer-active="true"] .drink-layer-surface'),surface=>new DOMMatrixReadOnly(getComputedStyle(surface).transform).f),
+      steam:Array.from(node.querySelectorAll('.drink-steam'),steam=>Number(getComputedStyle(steam).opacity)),
       layers,ice:node.querySelectorAll('g[transform^="rotate"] rect').length,whip:node.querySelector('[data-layer="whip"]')!==null,
       pours:Array.from(node.querySelectorAll('[data-pour-ingredient]')).filter(pour=>pour.getAnimations().some(a=>a.playState==='running'||a.playState==='paused')).map(pour=>pour.getAttribute('data-pour-ingredient')),
       visiblePours:Array.from(node.querySelectorAll('[data-pour-ingredient]')).filter(pour=>Number(getComputedStyle(pour).opacity)>0).map(pour=>pour.getAttribute('data-pour-ingredient')),
@@ -123,6 +126,10 @@ test('catalog drink families stage fills and keep static items free of liquid an
   const start=await readCart(browser);
   await seek(browser,'first-stage');
   const firstStage=await readCart(browser);
+  expect(firstStage[1].cubes).toEqual([0,0,0]);
+  expect(firstStage[0].steam).toEqual([0,0]);
+  expect(firstStage[1].steam).toEqual([]);
+  expect(firstStage[0].highlights[1]).toBe(0);
   expect(firstStage[0].visiblePours).toEqual(['espresso']);
   expect(layer(firstStage[0],'espresso').scale).toBeGreaterThan(0);
   expect(layer(firstStage[0],'milk').scale).toBe(0);
@@ -132,6 +139,9 @@ test('catalog drink families stage fills and keep static items free of liquid an
   await seek(browser,'finish');
   const settled=await readCart(browser);
   expect(settled).toHaveLength(matrix.length);
+  expect(settled[1].cubes).toEqual([1,1,1]);
+  expect(settled[0].steam).toEqual([0,0]);
+  expect(settled[0].highlights[1]).toBeCloseTo(-layer(settled[0],'milk').scale,3);
   matrix.forEach((row,index)=>{
     const actual=settled[index];
     expect({family:actual.family,iced:actual.iced,ice:actual.ice,whip:actual.whip,layers:Object.keys(active(actual))})

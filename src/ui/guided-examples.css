@@ -23,3 +23,6 @@
 .example-cups > div { display: grid; justify-items: center; gap: 4px; font-size: 14px; min-width: 0; }
 .example-total { border-top: 1px solid var(--ui-border); padding-block: 14px; font-variant-numeric: tabular-nums; }
 .example-actions { flex-wrap: wrap; font-size: 14px; }
+.example-cups .drink-visual { width: min(100%, 11rem); }
+.example-cups .drink-visual svg { width: 100%; max-height: 20dvh; }
+.example-cups .drink-visual-key { min-height: 2.5em; }
