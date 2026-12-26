@@ -15,6 +15,9 @@
     "DECISION_SCHEDULING": "guarded-overlap",
     "REQUIRE_TURN_RATE_LIMIT": "true"
   },
+  "kv_namespaces": [
+    {"binding": "SPEECH_SAMPLES", "id": "ed0a74ab44994ff2a4664ace7afb27a2"}
+  ],
   "ratelimits": [
     {
       "name": "TURN_RATE_LIMITER",

@@ -61,3 +61,73 @@ test('a standalone conjunction consumes no preparation attempt before the next d
  h.fire();
  assert.deepEqual(h.calls.map(call=>call.text),['and a mocha']);
 });
+
+test('incomplete ordering fragments never consume preview attempts or survive a correction',()=>{
+ const h=harness();
+ h.preparation.begin({revision:1});
+ for(const text of ['One','Please have.', 'Can I get a','one grande iced','a latte and','add an extra','a latte with oat milk and a','actually,']){
+  h.preparation.update(text);assert.equal(h.timers.size,0,text);
+ }
+ h.preparation.update('One latte');h.fire();
+ h.preparation.update('One latte with');
+ assert.equal(h.calls[0].signal.aborted,true);
+ assert.equal(h.timers.size,0);
+});
+
+function* schedules(remaining){
+  if(!remaining.length)yield [];
+  for(const event of remaining){
+    for(const rest of schedules(remaining.filter(next=>next!==event)))yield [event,...rest];
+  }
+}
+
+test('bounded race check adopts only the current transcript and revision at most once',async()=>{
+  let checked=0,adopted=0;
+  for(const events of schedules(['correct','firstReply','secondReply','cancel','final'])){
+    if(events.indexOf('secondReply')<events.indexOf('correct'))continue;
+    for(const text of ['latte','mocha'])for(const revision of [1,2]){
+      const pending=[deferred(),deferred()];
+      const h=harness(({text})=>pending[text==='latte'?0:1].promise);
+      const trace=JSON.stringify({events,text,revision});
+      let active='latte';
+      h.preparation.begin({revision:1});
+      h.preparation.update(active);
+      h.fire();
+      for(const event of events){
+        if(event==='correct'){
+          h.preparation.update('mocha');
+          if(active){
+            active='mocha';
+            h.fire();
+          }
+        }
+        if(event==='firstReply')pending[0].resolve({drink:'latte'});
+        if(event==='secondReply')pending[1].resolve({drink:'mocha'});
+        if(event==='cancel'){
+          h.preparation.cancel();
+          active=null;
+        }
+        if(event==='final'){
+          const result=h.preparation.take(text,revision);
+          assert.equal(Boolean(result),active===text && revision===1,trace);
+          if(result){
+            adopted++;
+            assert.equal(result.text,text,trace);
+            assert.equal(result.revision,revision,trace);
+          }
+          assert.equal(h.preparation.take(text,revision),null,trace);
+          active=null;
+        }
+        await flush();
+        const preview=h.previews.at(-1)?.[0];
+        if(preview)assert.equal(preview.drink,active,trace);
+        assert.ok(h.calls.length<=2,trace);
+      }
+      assert.equal(h.timers.size,0,trace);
+      h.preparation.dispose();
+      checked++;
+    }
+  }
+  assert.equal(checked,240);
+  assert.ok(adopted>0);
+});

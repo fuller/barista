@@ -1,6 +1,6 @@
 const orderLead = /^(?:(?:can i (?:get|have)|could i (?:get|have)|i(?:'d|’d| would) like|i want|make(?: (?:it|that))?|want|give me|please add|add) )?(?:(?:a|an|one|two|three|four|another|\d+) )?/i;
 const sizeError = /^(?:trent a|trend to|trenti)(?= (?:cold brews?|iced (?:coffees?|teas?)|pink drinks?)\b)/i;
-const macchiatoError = /^((?:(?:tall|grande|venti|hot|iced) ){0,2}caramel )(?:marshmallow|marshyato)(?=[.!?]?$| (?:to go|please|without|with (?:no|extra|an extra|vanilla|light|oat|almond|soy|whole|nonfat|half))\b)/i;
+const macchiatoError = /^((?:(?:tall|grande|venti|hot|iced) ){0,2}caramel )(?:marshmallow|marshyato)(?=[.!?]?$| (?:to go|please|thanks|thank you|without|with (?:no|extra|an extra|vanilla|light|oat|almond|soy|whole|nonfat|half))\b)/i;
 const milkEdit = /^((?:actually|please),? |(?:could|can|would) you (?:please )?)?(have|half|hard) the milk(?: (?:in my latte|for me))?(?:,? please)?[.!]?$/i;
 
 function singleMilkDrink(order,text) {

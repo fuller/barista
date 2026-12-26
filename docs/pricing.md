@@ -14,7 +14,9 @@ Store search is a small cached proxy for a fixed public Starbucks location endpo
 
 Opening the page and confirming a store create no pricing session. The first uncached cart quote creates an HttpOnly caller cookie and initializes an isolated anonymous upstream cookie jar. The service owns those jars in memory, serializes each caller's requests and cookie updates, and reuses guest state. Pending quotes, including active work, are limited to four per caller and 32 globally. Excess work returns a bounded retry hint; cancelled queued requests immediately release capacity, and disconnects abort abandoned upstream work. Restarting the service discards sessions. Secrets and cookies never reach client responses or logs.
 
-Starbucks can reject guest creation or pricing, including HTTP 429. The service honors cooldowns and performs no automatic retries or access-control workarounds. Such failures retain demo estimates. A healthy service establishes process availability, not upstream pricing access.
+Starbucks can reject guest creation or pricing, including HTTP 429. The service honors cooldowns and performs no automatic retries. When the quote API returns 429, the browser pauses live requests across cart edits and disables **Refresh prices**. It honors `Retry-After` from one second to one hour, defaulting to one minute. Fresh verified prices for the exact cart and store stay visible until expiry. Other carts show demo estimates.
+
+When the pause ends, the browser checks the current nonempty cart once if live pricing is enabled and it needs a quote. A second 429 pauses requests again. After that wait, use **Refresh prices** to retry the same cart.
 
 ## Quote integrity and coverage
 

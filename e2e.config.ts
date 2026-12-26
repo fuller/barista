@@ -21,6 +21,7 @@ export default {
       },
     },
   ],
+  cleanupTimeout: 60000,
   retries: 0,
   workers: 1,
 } satisfies E2EConfig;

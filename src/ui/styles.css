@@ -310,3 +310,10 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 28px
  .cart[data-empty=false] .drink-overview .drink-visual { width: min(100%, 280px); }
  .cart[data-empty=false] .drink:last-child { border-bottom: 0; }
 }
+
+.speech-sharing { padding-bottom: 12px; border-bottom: 1px solid #bbc9b6; color: #294d3c; }
+.speech-sharing p { margin: 0 0 8px; font-size: 13px; }
+.speech-sharing ol { margin: 8px 0; padding: 12px 12px 12px 32px; border-radius: 8px; background: #fffdf7; overflow-wrap: anywhere; }
+.speech-sharing .share-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.counter-details .speech-sharing button[data-slot="button"] { min-height: 40px; height: auto; font-size: 14px; padding: 8px 12px; }
+.counter-details .speech-sharing .share-actions button:first-child { background: #163f32; color: white; border-radius: 12px; text-decoration: none; }

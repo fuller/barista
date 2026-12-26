@@ -1,0 +1,2373 @@
+[
+  {
+    "id": "orders-01",
+    "turns": [
+      [
+        "Can I get a grande iced vanilla latte?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "407:Iced",
+            "size": "Grande",
+            "instructions": [
+              "vanilla syrup"
+            ]
+          }
+        ]
+      ],
+      [
+        "That's it, thanks.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-02",
+    "turns": [
+      [
+        "Just a black coffee, medium.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "480:Hot",
+            "size": "Grande"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-03",
+    "turns": [
+      [
+        "Hi, two bacon egg and goudas and a tall cold brew.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "369:Single",
+            "quantity": 2
+          },
+          {
+            "type": "add-menu",
+            "identity": "2121255:Iced",
+            "size": "Tall"
+          }
+        ]
+      ],
+      [
+        "Make that a grande actually.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-2",
+            "changes": {
+              "size": "Grande"
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-04",
+    "turns": [
+      [
+        "Large pink drink with light ice.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2122275:Iced",
+            "size": "Venti",
+            "instructions": [
+              "light ice"
+            ]
+          }
+        ]
+      ],
+      [
+        "And a cake pop.",
+        null
+      ]
+    ]
+  },
+  {
+    "id": "orders-05",
+    "turns": [
+      [
+        "A venti iced caramel macchiato please.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "413:Iced",
+            "size": "Venti"
+          }
+        ]
+      ],
+      [
+        "Can you do oat milk in that?",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "oat milk"
+              ]
+            }
+          }
+        ]
+      ],
+      [
+        "I'm all set.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-06",
+    "turns": [
+      [
+        "Small cappuccino to go.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "409:Hot",
+            "size": "Tall"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-07",
+    "turns": [
+      [
+        "Can I do the brown sugar oatmilk shaken espresso, grande?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2123431:Iced",
+            "size": "Grande"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-08",
+    "turns": [
+      [
+        "I'll have a medium hot latte.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "407:Hot",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "Add an extra shot please.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "extra shot"
+              ]
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-09",
+    "turns": [
+      [
+        "Venti Pike with a splash of milk.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "480:Hot",
+            "size": "Venti",
+            "instructions": [
+              "light milk"
+            ]
+          }
+        ]
+      ],
+      [
+        "That's all.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-10",
+    "turns": [
+      [
+        "A grande mocha and a butter croissant please.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "408:Hot",
+            "size": "Grande"
+          },
+          {
+            "type": "add-menu",
+            "identity": "1033:Single"
+          }
+        ]
+      ],
+      [
+        "Oh sorry, chocolate croissant instead.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-2",
+            "changes": {
+              "identity": "1028:Single"
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-11",
+    "turns": [
+      [
+        "Could I get a grande chai with soy?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "466:Hot",
+            "size": "Grande",
+            "instructions": [
+              "soy milk"
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-12",
+    "turns": [
+      [
+        "Two large iced coffees, both black.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2123863:Iced",
+            "size": "Venti",
+            "quantity": 2
+          }
+        ]
+      ],
+      [
+        "That's everything.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-13",
+    "turns": [
+      [
+        "Tall flat white.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "565:Hot",
+            "size": "Tall"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-14",
+    "turns": [
+      [
+        "I'll take a small hot chocolate.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "471:Hot",
+            "size": "Tall"
+          }
+        ]
+      ],
+      [
+        "And a blueberry muffin.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2123882:Single"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-15",
+    "turns": [
+      [
+        "A grande iced matcha latte with almond milk.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "468:Iced",
+            "size": "Grande",
+            "instructions": [
+              "almond milk"
+            ]
+          }
+        ]
+      ],
+      [
+        "Actually can we do coconut milk?",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "coconut milk"
+              ]
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-16",
+    "turns": [
+      [
+        "Medium coffee, room for cream.",
+        null
+      ]
+    ]
+  },
+  {
+    "id": "orders-17",
+    "turns": [
+      [
+        "Hey can I get a strawberry acai refresher with lemonade?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2122677:Iced"
+          }
+        ]
+      ],
+      [
+        "A large.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "size": "Venti"
+            }
+          }
+        ]
+      ],
+      [
+        "Yep that's it.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-18",
+    "turns": [
+      [
+        "Double espresso please.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "410:Hot",
+            "size": "Double"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-19",
+    "turns": [
+      [
+        "One venti vanilla sweet cream cold brew.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2121859:Iced",
+            "size": "Venti"
+          }
+        ]
+      ],
+      [
+        "Light ice on that.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "light ice"
+              ]
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-20",
+    "turns": [
+      [
+        "I need a spinach feta wrap and a grande americano.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "371:Single"
+          },
+          {
+            "type": "add-menu",
+            "identity": "406:Hot",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "Never mind the wrap.",
+        [
+          {
+            "type": "remove",
+            "itemId": "menu-1"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-21",
+    "turns": [
+      [
+        "Can I have a small coffee with milk?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "480:Hot",
+            "size": "Tall",
+            "instructions": [
+              "milk"
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-22",
+    "turns": [
+      [
+        "Grande latte please.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "407:Hot",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "And one more just like it.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "quantity": 2
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-23",
+    "turns": [
+      [
+        "Venti iced white mocha, no whip.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "420:Iced",
+            "size": "Venti",
+            "instructions": [
+              "no whipped cream"
+            ]
+          }
+        ]
+      ],
+      [
+        "Add vanilla cold foam.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "no whipped cream",
+                "vanilla sweet cream cold foam"
+              ]
+            }
+          }
+        ]
+      ],
+      [
+        "That's it for me.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-24",
+    "turns": [
+      [
+        "A tall caramel frappuccino.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "424:Iced",
+            "size": "Tall"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-25",
+    "turns": [
+      [
+        "Can I get a medium iced latte and an everything bagel?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "407:Iced",
+            "size": "Grande"
+          },
+          {
+            "type": "add-menu",
+            "identity": "324:Single"
+          }
+        ]
+      ],
+      [
+        "Cream cheese too.",
+        null
+      ]
+    ]
+  },
+  {
+    "id": "orders-26",
+    "turns": [
+      [
+        "Hot tea please.",
+        null
+      ]
+    ]
+  },
+  {
+    "id": "orders-27",
+    "turns": [
+      [
+        "A large cold brew with oat milk.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2121255:Iced",
+            "size": "Venti",
+            "instructions": [
+              "oat milk"
+            ]
+          }
+        ]
+      ],
+      [
+        "Actually make it medium.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "oat milk"
+              ],
+              "size": "Grande"
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-28",
+    "turns": [
+      [
+        "Grande skinny vanilla latte.",
+        null
+      ]
+    ]
+  },
+  {
+    "id": "orders-29",
+    "turns": [
+      [
+        "A sausage cheddar sandwich please.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "367:Single"
+          }
+        ]
+      ],
+      [
+        "And a small Pike.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "480:Hot",
+            "size": "Tall"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-30",
+    "turns": [
+      [
+        "Hi just a venti iced americano.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "406:Iced",
+            "size": "Venti"
+          }
+        ]
+      ],
+      [
+        "I'm good thanks.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-31",
+    "turns": [
+      [
+        "I'd like a mango dragonfruit lemonade with no ice.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2122726:Iced",
+            "instructions": [
+              "no ice"
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-32",
+    "turns": [
+      [
+        "Tall latte and a banana loaf.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "407:Hot",
+            "size": "Tall"
+          },
+          {
+            "type": "add-menu",
+            "identity": "1256:Single"
+          }
+        ]
+      ],
+      [
+        "Make the latte with soy.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "soy milk"
+              ]
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-33",
+    "turns": [
+      [
+        "Grande nitro cold brew.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2121912:Iced",
+            "size": "Grande"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-34",
+    "turns": [
+      [
+        "Can I get a large caramel macchiato hot?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "413:Hot",
+            "size": "Venti"
+          }
+        ]
+      ],
+      [
+        "With extra caramel drizzle please.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "extra caramel drizzle"
+              ]
+            }
+          }
+        ]
+      ],
+      [
+        "That'll do it.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-35",
+    "turns": [
+      [
+        "Medium drip, black.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "480:Hot",
+            "size": "Grande"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-36",
+    "turns": [
+      [
+        "An iced chai, grande.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "466:Iced",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "Can you add two shots?",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "2 shots"
+              ]
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-37",
+    "turns": [
+      [
+        "A grande mocha cookie crumble frappuccino.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "956:Iced",
+            "size": "Grande"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-38",
+    "turns": [
+      [
+        "Can I grab two chocolate cake pops?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "1015:Single",
+            "quantity": 2
+          }
+        ]
+      ],
+      [
+        "And a kids hot chocolate.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "471:Hot",
+            "size": "Kids"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-39",
+    "turns": [
+      [
+        "A grande hot coffee and a venti cold brew.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "480:Hot",
+            "size": "Grande"
+          },
+          {
+            "type": "add-menu",
+            "identity": "2121255:Iced",
+            "size": "Venti"
+          }
+        ]
+      ],
+      [
+        "Scratch the hot coffee.",
+        [
+          {
+            "type": "remove",
+            "itemId": "menu-1"
+          }
+        ]
+      ],
+      [
+        "Actually put it back.",
+        [
+          {
+            "type": "undo"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-40",
+    "turns": [
+      [
+        "An iced latte with sugar free vanilla, large.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "407:Iced",
+            "size": "Venti",
+            "instructions": [
+              "sugar free vanilla syrup"
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-41",
+    "turns": [
+      [
+        "Can I get a venti strawberry acai with water?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2121342:Iced",
+            "size": "Venti"
+          }
+        ]
+      ],
+      [
+        "No berries please.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "no strawberry inclusions"
+              ]
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-42",
+    "turns": [
+      [
+        "Small blonde roast.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "873068625:Hot",
+            "size": "Tall"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-43",
+    "turns": [
+      [
+        "I'll do a grande latte with whole milk.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "407:Hot",
+            "size": "Grande",
+            "instructions": [
+              "whole milk"
+            ]
+          }
+        ]
+      ],
+      [
+        "And a ham and swiss croissant.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2122132:Single"
+          }
+        ]
+      ],
+      [
+        "All done.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-44",
+    "turns": [
+      [
+        "Venti iced shaken espresso, light ice.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2123425:Iced",
+            "size": "Venti",
+            "instructions": [
+              "light ice"
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-45",
+    "turns": [
+      [
+        "A medium peppermint mocha.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "496:Hot",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "No whipped cream.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "no whipped cream"
+              ]
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-46",
+    "turns": [
+      [
+        "One turkey bacon sandwich and a black coffee.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "368:Single"
+          },
+          {
+            "type": "add-menu",
+            "identity": "480:Hot"
+          }
+        ]
+      ],
+      [
+        "Tall please.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-2",
+            "changes": {
+              "size": "Tall"
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-47",
+    "turns": [
+      [
+        "Can you make me something sweet?",
+        null
+      ]
+    ]
+  },
+  {
+    "id": "orders-48",
+    "turns": [
+      [
+        "Grande caramel ribbon crunch, please.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "1044:Iced",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "And a bottle of Dasani.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2123597:Packaged"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-49",
+    "turns": [
+      [
+        "Two tall lattes.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "407:Hot",
+            "size": "Tall",
+            "quantity": 2
+          }
+        ]
+      ],
+      [
+        "Actually just one.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "quantity": 1
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-50",
+    "turns": [
+      [
+        "I need a large iced green tea unsweetened.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "459:Iced",
+            "size": "Venti"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-51",
+    "turns": [
+      [
+        "Can I get a cheese danish and a grande vanilla latte?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "1040:Single"
+          },
+          {
+            "type": "add-menu",
+            "identity": "407:Hot",
+            "size": "Grande",
+            "instructions": [
+              "vanilla syrup"
+            ]
+          }
+        ]
+      ],
+      [
+        "Make that iced.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-2",
+            "changes": {
+              "instructions": [
+                "vanilla syrup"
+              ],
+              "identity": "407:Iced"
+            }
+          }
+        ]
+      ],
+      [
+        "That's all thanks.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-52",
+    "turns": [
+      [
+        "Medium hot chocolate with extra whip.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "471:Hot",
+            "size": "Grande",
+            "instructions": [
+              "extra whipped cream"
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-53",
+    "turns": [
+      [
+        "A grande iced coffee with a splash of whole milk.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2123863:Iced",
+            "size": "Grande",
+            "instructions": [
+              "light whole milk"
+            ]
+          }
+        ]
+      ],
+      [
+        "Three pumps of caramel too.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "light whole milk",
+                "3 pumps caramel syrup"
+              ]
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-54",
+    "turns": [
+      [
+        "Tall London fog please.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "477:Hot",
+            "size": "Tall"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-55",
+    "turns": [
+      [
+        "A venti cold brew.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2121255:Iced",
+            "size": "Venti"
+          }
+        ]
+      ],
+      [
+        "Can you make that the vanilla sweet cream one?",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "identity": "2121859:Iced"
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-56",
+    "turns": [
+      [
+        "Just a plain bagel.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "321:Single"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-57",
+    "turns": [
+      [
+        "Grande coffee with two sugars.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "480:Hot",
+            "size": "Grande",
+            "instructions": [
+              "2 packets sugar"
+            ]
+          }
+        ]
+      ],
+      [
+        "And a coffee cake.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "1021:Single"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-58",
+    "turns": [
+      [
+        "Can I have a small mocha with oat milk?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "408:Hot",
+            "size": "Tall",
+            "instructions": [
+              "oat milk"
+            ]
+          }
+        ]
+      ],
+      [
+        "Actually a medium with oat milk.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "oat milk"
+              ],
+              "size": "Grande"
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-59",
+    "turns": [
+      [
+        "Large iced caramel macchiato with almond milk.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "413:Iced",
+            "size": "Venti",
+            "instructions": [
+              "almond milk"
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-60",
+    "turns": [
+      [
+        "I want a refresher.",
+        null
+      ]
+    ]
+  },
+  {
+    "id": "orders-61",
+    "turns": [
+      [
+        "One bacon sausage egg wrap.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2123181:Single"
+          }
+        ]
+      ],
+      [
+        "A venti black Pike too.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "480:Hot",
+            "size": "Venti"
+          }
+        ]
+      ],
+      [
+        "That's it.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-62",
+    "turns": [
+      [
+        "Grande iced oat milk latte.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "407:Iced",
+            "size": "Grande",
+            "instructions": [
+              "oat milk"
+            ]
+          }
+        ]
+      ],
+      [
+        "Add a shot.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "oat milk",
+                "extra shot"
+              ]
+            }
+          }
+        ]
+      ],
+      [
+        "Actually forget the extra shot.",
+        [
+          {
+            "type": "undo"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-63",
+    "turns": [
+      [
+        "Two grande strawberry acai lemonades.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2122677:Iced",
+            "size": "Grande",
+            "quantity": 2
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-64",
+    "turns": [
+      [
+        "Can I do a tall americano with a little whole milk?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "406:Hot",
+            "size": "Tall",
+            "instructions": [
+              "light whole milk"
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-65",
+    "turns": [
+      [
+        "Medium vanilla bean frappuccino.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "440:Iced",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "And a grilled cheese.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2123039:Single"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-66",
+    "turns": [
+      [
+        "Just a grande cappuccino, dry.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "409:Hot",
+            "size": "Grande",
+            "instructions": [
+              "extra foam"
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-67",
+    "turns": [
+      [
+        "A venti iced chai with brown sugar syrup.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "466:Iced",
+            "size": "Venti",
+            "instructions": [
+              "brown sugar syrup"
+            ]
+          }
+        ]
+      ],
+      [
+        "Light ice please.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "brown sugar syrup",
+                "light ice"
+              ]
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-68",
+    "turns": [
+      [
+        "Can I get a small coffee and a chocolate chip cookie?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "480:Hot",
+            "size": "Tall"
+          },
+          {
+            "type": "add-menu",
+            "identity": "2122714:Single"
+          }
+        ]
+      ],
+      [
+        "Make the coffee a large.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "size": "Venti"
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-69",
+    "turns": [
+      [
+        "I'd like a grande iced peach green tea lemonade.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2123074:Iced",
+            "size": "Grande"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-70",
+    "turns": [
+      [
+        "Large latte, extra foam.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "407:Hot",
+            "size": "Venti",
+            "instructions": [
+              "extra foam"
+            ]
+          }
+        ]
+      ],
+      [
+        "That's everything.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-71",
+    "turns": [
+      [
+        "Grande iced white chocolate mocha.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "420:Iced",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "Can you make that a regular mocha instead?",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "identity": "408:Iced"
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-72",
+    "turns": [
+      [
+        "A tall cold brew and a grande cold brew.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2121255:Iced",
+            "size": "Tall"
+          },
+          {
+            "type": "add-menu",
+            "identity": "2121255:Iced",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "Can you add oat milk to the bigger one?",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-2",
+            "changes": {
+              "instructions": [
+                "oat milk"
+              ]
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-73",
+    "turns": [
+      [
+        "Can I have the egg bites?",
+        null
+      ]
+    ]
+  },
+  {
+    "id": "orders-74",
+    "turns": [
+      [
+        "Venti iced coffee with caramel syrup and milk.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2123863:Iced",
+            "size": "Venti",
+            "instructions": [
+              "caramel syrup",
+              "milk"
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-75",
+    "turns": [
+      [
+        "Grande matcha latte with oat milk.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "468:Hot",
+            "size": "Grande",
+            "instructions": [
+              "oat milk"
+            ]
+          }
+        ]
+      ],
+      [
+        "Iced please.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "oat milk"
+              ],
+              "identity": "468:Iced"
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-76",
+    "turns": [
+      [
+        "An espresso frappuccino, medium.",
+        null
+      ]
+    ]
+  },
+  {
+    "id": "orders-77",
+    "turns": [
+      [
+        "Small decaf Pike.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "481:Hot",
+            "size": "Tall"
+          }
+        ]
+      ],
+      [
+        "And a croissant please.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "1033:Single"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-78",
+    "turns": [
+      [
+        "I'll have a venti iced passion tea lemonade.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "462:Iced",
+            "size": "Venti"
+          }
+        ]
+      ],
+      [
+        "No ice.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "no ice"
+              ]
+            }
+          }
+        ]
+      ],
+      [
+        "That's all.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-79",
+    "turns": [
+      [
+        "Just a tall vanilla latte.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "407:Hot",
+            "size": "Tall",
+            "instructions": [
+              "vanilla syrup"
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-80",
+    "turns": [
+      [
+        "Can I get a medium blonde vanilla latte iced?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2122164:Iced",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "Add a birthday cake pop.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "784:Single"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-81",
+    "turns": [
+      [
+        "Grande black coffee.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "480:Hot",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "Actually make that a cold brew.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "identity": "2121255:Iced"
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-82",
+    "turns": [
+      [
+        "A venti dragon drink with light ice.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2122756:Iced",
+            "size": "Venti",
+            "instructions": [
+              "light ice"
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-83",
+    "turns": [
+      [
+        "Can I have a tall chai latte and a grande hot chocolate?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "466:Hot",
+            "size": "Tall"
+          },
+          {
+            "type": "add-menu",
+            "identity": "471:Hot",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "No whip on the hot chocolate.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-2",
+            "changes": {
+              "instructions": [
+                "no whipped cream"
+              ]
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-84",
+    "turns": [
+      [
+        "Large iced americano with an extra shot.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "406:Iced",
+            "size": "Venti",
+            "instructions": [
+              "extra shot"
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-85",
+    "turns": [
+      [
+        "A medium latte with almond milk.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "407:Hot",
+            "size": "Grande",
+            "instructions": [
+              "almond milk"
+            ]
+          }
+        ]
+      ],
+      [
+        "Can you switch that to oat?",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "oat milk"
+              ]
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-86",
+    "turns": [
+      [
+        "I'll take a spinach and feta wrap.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "371:Single"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-87",
+    "turns": [
+      [
+        "A grande caramel macchiato.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "413:Hot",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "And a grande iced mocha.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "408:Iced",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "That's it, thank you.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-88",
+    "turns": [
+      [
+        "Can I get an iced coffee, medium, with milk?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2123863:Iced",
+            "size": "Grande",
+            "instructions": [
+              "milk"
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-89",
+    "turns": [
+      [
+        "Small hot chocolate and a chocolate croissant.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "471:Hot",
+            "size": "Tall"
+          },
+          {
+            "type": "add-menu",
+            "identity": "1028:Single"
+          }
+        ]
+      ],
+      [
+        "Actually skip the croissant.",
+        [
+          {
+            "type": "remove",
+            "itemId": "menu-2"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-90",
+    "turns": [
+      [
+        "Two venti cold brews please.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2121255:Iced",
+            "size": "Venti",
+            "quantity": 2
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-91",
+    "turns": [
+      [
+        "A grande iced latte with two pumps of vanilla.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "407:Iced",
+            "size": "Grande",
+            "instructions": [
+              "2 pumps vanilla syrup"
+            ]
+          }
+        ]
+      ],
+      [
+        "Make it three pumps.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "3 pumps vanilla syrup"
+              ]
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-92",
+    "turns": [
+      [
+        "Can I do a grande honey citrus mint tea?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2122274:Hot",
+            "size": "Grande"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-93",
+    "turns": [
+      [
+        "Large strawberry creme frappuccino.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2122724:Iced",
+            "size": "Venti"
+          }
+        ]
+      ],
+      [
+        "No whipped cream on that.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "instructions": [
+                "no whipped cream"
+              ]
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-94",
+    "turns": [
+      [
+        "A medium coffee and an order of bacon egg bites.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "480:Hot",
+            "size": "Grande"
+          },
+          {
+            "type": "add-menu",
+            "identity": "2122116:Single"
+          }
+        ]
+      ],
+      [
+        "All set.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-95",
+    "turns": [
+      [
+        "Can I get the usual?",
+        null
+      ]
+    ]
+  },
+  {
+    "id": "orders-96",
+    "turns": [
+      [
+        "Grande iced brown sugar shaken espresso.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2123431:Iced",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "Actually venti.",
+        [
+          {
+            "type": "update-menu",
+            "itemId": "menu-1",
+            "changes": {
+              "size": "Venti"
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-97",
+    "turns": [
+      [
+        "One tall mocha, one tall latte.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "408:Hot",
+            "size": "Tall"
+          },
+          {
+            "type": "add-menu",
+            "identity": "407:Hot",
+            "size": "Tall"
+          }
+        ]
+      ],
+      [
+        "Drop the latte.",
+        [
+          {
+            "type": "remove",
+            "itemId": "menu-2"
+          }
+        ]
+      ],
+      [
+        "That's it.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-98",
+    "turns": [
+      [
+        "A venti iced caramel macchiato upside down.",
+        null
+      ]
+    ]
+  },
+  {
+    "id": "orders-99",
+    "turns": [
+      [
+        "Can I get a small flat white with oat milk?",
+        [
+          {
+            "type": "add-menu",
+            "identity": "565:Hot",
+            "size": "Tall",
+            "instructions": [
+              "oat milk"
+            ]
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "orders-100",
+    "turns": [
+      [
+        "Just a medium iced coffee.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2123863:Iced",
+            "size": "Grande"
+          }
+        ]
+      ],
+      [
+        "And a blueberry muffin actually.",
+        [
+          {
+            "type": "add-menu",
+            "identity": "2123882:Single"
+          }
+        ]
+      ],
+      [
+        "That's everything thanks.",
+        [
+          {
+            "type": "confirm"
+          }
+        ]
+      ]
+    ]
+  }
+]

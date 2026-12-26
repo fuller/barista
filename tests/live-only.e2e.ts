@@ -32,3 +32,22 @@ test('live failure preserves the existing cart and never substitutes another int
  const turns:TurnRequest[]=[];await browser.route('**/api/config',route=>route.fulfill({json:{liveAvailable:true,provider:'Mocked',model:'fixture'}}));await browser.route('**/api/turn',route=>{turns.push(JSON.parse(route.request.postData??'{}') as TurnRequest);return route.fulfill({status:503,json:{error:'Live service is unavailable. Retry your request.'}});});
  await app.open('/');await chooseStore(screen);await screen.getByRole('button',{name:'Add Caffè Latte',exact:true}).click();await screen.getByRole('textbox',{name:'Tell us your order'}).fill('make it iced');await screen.getByRole('button',{name:'Send order'}).click();await expect(screen.getByRole('alert')).toContainText('Live service is unavailable');const cart=screen.getByRole('complementary',{name:'Your order'});await expect(cart.getByRole('heading',{name:'Caffè Latte'})).toBeVisible();await expect(cart.getByRole('region',{name:'Order ticket'}).getByText('1 item',{exact:true})).toBeVisible();expect(turns.length).toBe(1);expect(Object.hasOwn(turns[0],'mode')).toBe(false);
 });
+
+test('local ordering stays available without a remote provider and rejects an unsupported edit safely',async({app,screen,browser})=>{
+ let turns=0;
+ await browser.route('**/api/config',r=>r.fulfill({json:{liveAvailable:false,localDecisions:true,provider:'decider',pricing:{available:false}}}));
+ await browser.route('**/api/turn',r=>{turns++;return r.fulfill({status:503,json:{}});});
+ await app.open('/');
+ await chooseStore(screen,{browse:false});
+ const cart=screen.getByRole('complementary',{name:'Your order'});
+ const submit=async(text:string)=>{
+  await screen.getByRole('textbox',{name:'Tell us your order'}).fill(text);
+  await screen.getByRole('button',{name:'Send order'}).click();
+ };
+ await submit('A grande iced oat milk latte with an extra shot');
+ await expect(cart.getByText('$6.50',{exact:true}).first()).toBeVisible();
+ await submit('make this one taste like the last order');
+ await expect(screen.getByText(/Try a simpler order or edit the item/i)).toBeVisible();
+ await expect(cart.getByText('$6.50',{exact:true}).first()).toBeVisible();
+ expect(turns).toBe(0);
+});

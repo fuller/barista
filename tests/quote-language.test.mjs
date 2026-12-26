@@ -88,3 +88,20 @@ test('common size aliases require the matching selected size',async()=>{
   assert.equal((await resolve(mismatched)).unpriced[0].reason,'unsupported_instructions');
  }
 });
+
+test('plain locally matched coffee orders keep manual pricing eligibility and spoken feedback',async()=>{
+ const {interpretLocal}=await import('../src/domain/local-interpreter.mjs');
+ const {modifierFeedback}=await import('../src/application/modifier-feedback.mjs');
+ for(const [text,identity,size] of [['coffee','480:Hot',null],['a latte to go','407:Hot',null],['large black coffee','480:Hot','Venti'],['a hot mocha','408:Hot',null]]){
+  const order=createOrder(),commands=interpretLocal({order,text},directory);
+  const spoken=applyCommands(order,commands);
+  const manual=cart(add(identity,size?{size}:{}));
+  assert.equal(quoteConfiguration(spoken),quoteConfiguration(manual),text);
+  assert.equal(modifierFeedback(order,spoken,commands),'',text);
+  assert.deepEqual(await resolve(spoken),await resolve(manual),text);
+ }
+ for(const text of ['coffee with milk','two black coffees','venti black coffee','iced coffee','black coffee with syrup']){
+  const spoken=cart(add('480:Hot',{instructions:[text]}));
+  assert.notEqual(quoteConfiguration(spoken),quoteConfiguration(cart(add('480:Hot'))),text);
+ }
+});

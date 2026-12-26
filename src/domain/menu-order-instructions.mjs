@@ -1,3 +1,4 @@
+import {menuProductNames} from './menu-addition.mjs';
 const numberWords = {
   a:1, an:1, one:1, two:2, three:3, four:4, five:5, six:6,
   seven:7, eight:8, nine:9, ten:10, eleven:11, twelve:12,
@@ -35,14 +36,19 @@ function requestBody(text) {
 
 const sizeAliases=new Map([['tall','small'],['grande','medium'],['venti','large'],['trenta','trenti']]);
 
+const languages=new WeakMap();
 function productLanguage(product) {
-  const names = [normalize(product.name), ...(aliases[product.identity] ?? [])];
+  const cached=languages.get(product);
+  if(cached)return cached;
+  const names = [...menuProductNames(product), ...(aliases[product.identity] ?? [])];
   const sizes = product.sizes.flatMap(({sizeCode}) => {
     const size = normalize(sizeCode);
     const alias = sizeAliases.get(size);
     return alias ? [[size, sizeCode], [alias, sizeCode]] : [[size, sizeCode]];
   });
-  return {names, sizes};
+  const language={names,sizes};
+  languages.set(product,language);
+  return language;
 }
 
 function namedOrder(value, sizes) {
@@ -84,8 +90,11 @@ function matchesStructuredEdit(value, shape, product, language) {
     matchesName(order.name, language.names, shape.quantity);
 }
 
+export const blackCoffee = product => ['480:Hot','481:Hot','479:Hot','873068625:Hot','2121912:Iced','406:Hot','406:Iced','2123863:Iced','2121255:Iced'].includes(product.identity);
+
 function matchesPlainOrder(value, shape, product, language) {
-  const order = namedOrder(value.replace(adding, '').replace(please, ''), language.sizes);
+  if(blackCoffee(product))value=value.replace(/,? black$/,'').replace(/\bblack americano$/,'americano');
+  const order = namedOrder(value.replace(adding, '').replace(please, '').replace(/,? to go$/, ''), language.sizes);
   return (order.quantity ?? 1) === shape.quantity &&
     (order.size ?? product.defaultSize?.displayName ?? null) === effectiveMenuSize(shape, product) &&
     matchesName(order.name, language.names, shape.quantity);

@@ -1,3 +1,4 @@
+import {createStructuredDecisionAdapter} from './structured-decision.mjs';
 import {createMenuDeciderAdapter} from './menu-decider.mjs';
 
 const decider={
@@ -6,7 +7,7 @@ const decider={
 };
 
 export function createRegistry(factories={}){
- const providers={decider,...factories};
+ const providers={decider,structured:{configure:decider.configure,create:createStructuredDecisionAdapter},...factories};
  const has=provider=>Object.hasOwn(providers,provider);
  return {
   has,

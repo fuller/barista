@@ -2,6 +2,10 @@ import type {Order,Quote} from '../contracts.ts';
 import type {Store} from './StorePicker.tsx';
 export type VerifiedQuote=Quote&{revision:number;source:'starbucks';storeId:string;storeNumber:string;expiresAt:number|string;cacheScope?:string};
 export function pricingAvailable(config:unknown):boolean;
+export class QuoteRateLimitError extends Error{
+ constructor(retryAfter:string|null,now?:number);
+ retryAt:number;
+}
 export function expiryTime(value:number|string):number;
 export function quoteConfiguration(order:Order):string;
 export function quoteKey(order:Order,store:Store|null,cacheScope?:string|null):Array<string|null>;

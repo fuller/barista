@@ -27,7 +27,9 @@ Open http://127.0.0.1:4173. Restart after source or configuration changes. Keep 
 
 With `VOICE_STREAMING=true` and an OpenRouter key, tapping the mic sends audio through the app server to Inworld via OpenRouter. Turn off **Stream audio to Inworld via OpenRouter** under conversation settings to use browser recognition where available. Unsupported browsers use native speech when possible. If streaming disconnects, the next tap uses browser speech if available. Repeat the interrupted request. No audio is replayed to the fallback. You can always type.
 
-Conversational ordering uses OpenRouter and sends text and relevant cart context to the configured model. The default is `perplexity/pplx-decider-v1.3:free`; provider calls can incur charges. Without a configured provider, manual menu controls remain available.
+The browser handles exact menu names and common edits locally. Try “one latte,” “add an extra shot,” “halve the milk,” and “remove the foam.” The same cup updates with each turn. Debug mode shows the decision route, elapsed time, request count and reported model cost. Audio transcription and store pricing run separately.
+
+More complex orders send text and cart context to the configured model. The default is `perplexity/pplx-decider-v1.3:free`. Without a key, local orders, browser speech where supported and menu controls remain available. The optional backup model is off by default.
 
 Set `DECISION_MODEL` to switch compatible models. For a different provider, [register a decision adapter](docs/architecture.md#decision-engine-configuration) and set `DECISION_PROVIDER`. Restart after changing either setting.
 
@@ -39,7 +41,8 @@ Set `DECISION_MODEL` to switch compatible models. For a different provider, [reg
 - Stored illustrative USD prices appear immediately. Verified store quotes are requested automatically through an optional HTTP service; unavailable live quotes retain clearly labeled demo estimates. See [pricing setup](docs/pricing.md).
 - One tap starts a voice conversation. After an accepted order, the barista asks “Anything else?” and listens. Five quiet seconds trigger a price readback and end the conversation; speech pauses the timer until it ends. Recognition pauses during final interpretation and replies; leaving the page or a speech error stops it. Browser speech recognition depends on browser and service availability. Stable interim text may be interpreted before speech finishes; only final matching speech can update the cart. Audio is not stored by this application.
 - Speech transcripts, speculative previews, request history and diagnostics are hidden by default. Enable **Debug mode** in **Conversation settings & details** to inspect them. Follow-up questions, errors, price readback and editable order controls remain accessible. Checkout requests can be expanded for review.
-- An illustrated barista follows the conversation state. Drink sketches distinguish typical espresso, milk, and foam layers; they are illustrative, not verified recipes. New drinks fill in stages. Structured ingredient edits and clear accepted requests such as “extra shot,” “half the milk,” or “no foam” adjust the matching layers. Later explicit corrections take precedence; unsupported or ambiguous requests remain textual. These symbolic amounts do not establish a verified café recipe or price. All animation respects reduced motion.
+- The microphone shows when the app is listening. Animated cups illustrate recipe proportions and reflect accepted changes. Reduced motion is supported.
+- Where enabled, **Help improve voice ordering** lets you review and share filtered voice transcripts for [private speech evaluations](docs/evaluation.md#private-speech-evaluations). Sharing starts off for each order.
 - Ordering starts immediately while the default store loads in the background. Change store is optional; demo prices and checkout work even when store lookup fails. Demo checkout reviews the cart, available price and optional store. Only **Simulate payment** creates a demo receipt; no card details, real charge, or café submission are involved. Confirming an order does not mark it paid.
 - The cart lives in browser memory. Reloading clears it. Confirmation only confirms the simulated cart.
 
@@ -51,6 +54,9 @@ npm run check
 npm run build
 npm run test:e2e
 npm run eval:menu
+npm run benchmark:everyday
+npm run benchmark:everyday -- --sample 20261215
+npm run eval:replay
 ```
 
 Tests use deterministic fixtures. `eval:menu` validates evaluation cases without inference; live evaluations require explicit `--live`.

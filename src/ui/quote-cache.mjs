@@ -55,6 +55,15 @@ export function acceptQuote(order,value,store,now=Date.now()){
  return {...value,items:resolved,unpricedItemCount:missing,pricedSubtotalCents:resolved.reduce((sum,line)=>sum+(line.totalCents??0),0),...(missing?{subtotalCents:null,taxCents:null,totalCents:null}:{})};
 }
 
+export class QuoteRateLimitError extends Error{
+ constructor(retryAfter,now=Date.now()){
+  super('Live pricing unavailable');
+  const raw=retryAfter?.trim()??'';
+  const delay=/^\d+$/.test(raw)?Number(raw)*1000:raw.endsWith(' GMT')?Date.parse(raw)-now:NaN;
+  this.retryAt=now+(Number.isNaN(delay)?60000:Math.min(3600000,Math.max(1000,delay)));
+ }
+}
+
 export async function requestQuote(order,store,signal,options={}){
  const {cacheScope=null,refresh=false}=options;
  signal?.throwIfAborted();
@@ -66,6 +75,10 @@ export async function requestQuote(order,store,signal,options={}){
   body:JSON.stringify({order:currentOrder,storeId:store.storeId,selectionToken:store.selectionToken}),signal,
  });
  if(!response.ok){
+  if(response.status===429){
+   void response.body?.cancel().catch(()=>{});
+   throw new QuoteRateLimitError(response.headers.get('Retry-After'));
+  }
   let failure=null;
   try{failure=await response.json();}catch{}
   throw new Error(failure?.code==='store_selection_required'?'Choose your store again to refresh live prices.':'Live pricing unavailable');

@@ -1,0 +1,9 @@
+{
+  "latte": {"final":"One latte.","hash":"01e1ce3ec570b16da7a7db20b2744757822bcc931029cfd8d7a419b293cee7e9"},
+  "shot": {"final":"Add an extra shot.","hash":"654e94ecf271a93547e98edaa0fce2fb16ac85f55cfb3ab84b01843654716bd2"},
+  "gb-halve-cafe": {"final":"Could you have the milk, please?","hash":"8d091dda0e092072a524a7a3aad147de64786d7a94b6e1024049516e9475e28d"},
+  "in-halve-cafe": {"final":"Please half the milk in my latte.","hash":"345fb70e372abed874f17f2b03b916a0627f60b0bf8380ac4b72b8de85be3674"},
+  "au-halve-cafe": {"final":"Actually, hard the milk for me.","hash":"199a9502f342070bdc7d3d7d6de94c537f96dfd6e1a4c59b5dfe7e6867b3d08b"},
+  "foam": {"final":"Remove the foam.","hash":"dbdd5188d457879de27199bdc8f211fa52c08fcaf17b9ae7e604bc0aed6b8ec9"},
+  "finish": {"final":"No thanks, that's everything.","hash":"9eaa18f43c0b5e98d7ffe5d0bc109b6db83c81d3eb80840b6639cdac81da1028"}
+}

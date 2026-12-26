@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {handleApi} from '../src/server/api.mjs';
+import {createApiHandler} from '../src/server/api.mjs';
 import {createOrder} from '../src/domain/order.mjs';
 
 for(const [kind,status,expected] of [
@@ -14,7 +14,7 @@ for(const [kind,status,expected] of [
   return new Response(text,{status,headers:{'Retry-After':'12','content-type':'application/json'}});
  });
  const body={turnId:'outage',baseRevision:0,text:'one latte',order:createOrder()};
- const result=await handleApi(new Request('https://local.invalid/api/turn',{
+ const result=await createApiHandler()(new Request('https://local.invalid/api/turn',{
   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
  }),{OPENROUTER_API_KEY:'fixture',DECISION_SCHEDULING:'sequential'});
  assert.equal(result.status,expected);

@@ -1,0 +1,197 @@
+[
+  {
+    "id": "morning-wrap",
+    "turns": [
+      ["Hey, can I get a grande iced latte with oat milk and a spinach feta wrap?",[{"type":"add-menu","identity":"407:Iced","size":"Grande","instructions":["oat milk"]},{"type":"add-menu","identity":"371:Single"}]],
+      ["Can you put an extra shot in the latte?",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["oat milk","extra shot"]}}]],
+      ["Actually just the drink, skip the wrap.",[{"type":"remove","itemId":"menu-2"}]]
+    ]
+  },
+  {
+    "id": "pike-run",
+    "turns": [
+      ["Two tall Pike Place coffees, please.",[{"type":"add-menu","identity":"480:Hot","size":"Tall","quantity":2}]],
+      ["Sorry, I need three of those.",[{"type":"update-menu","itemId":"menu-1","changes":{"quantity":3}}]]
+    ]
+  },
+  {
+    "id": "after-school",
+    "turns": [
+      ["A tall pink drink and two birthday cake pops.",[{"type":"add-menu","identity":"2122275:Iced","size":"Tall"},{"type":"add-menu","identity":"784:Single","quantity":2}]],
+      ["Light ice on the pink drink please.",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["light ice"]}}]],
+      ["Which of the cake pops are safe for a kid with a nut allergy?",null]
+    ]
+  },
+  {
+    "id": "midday-americano",
+    "turns": [
+      ["I'll do a venti Americano with an extra shot.",[{"type":"add-menu","identity":"406:Hot","size":"Venti","instructions":["extra shot"]}]],
+      ["Wait, make that a grande.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Grande"}}]],
+      ["Yeah, that's everything.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "cocoa-snack",
+    "turns": [
+      ["Could we do two kids hot chocolates, both without whipped cream?",[{"type":"add-menu","identity":"471:Hot","size":"Kids","instructions":["no whipped cream"],"quantity":2}]],
+      ["And one chocolate chip cookie for them to split.",[{"type":"add-menu","identity":"2122714:Single"}]]
+    ]
+  },
+  {
+    "id": "oat-shaken",
+    "turns": [
+      ["Grande brown sugar oat milk shaken espresso, light ice.",[{"type":"add-menu","identity":"2123431:Iced","size":"Grande","instructions":["light ice"]}]],
+      ["Actually can we do regular ice?",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["regular ice"]}}]]
+    ]
+  },
+  {
+    "id": "tea-lemonade",
+    "turns": [
+      ["Let me have a venti iced peach green tea.",[{"type":"add-menu","identity":"2123077:Iced","size":"Venti"}]],
+      ["I meant the peach green tea lemonade.",[{"type":"update-menu","itemId":"menu-1","changes":{"identity":"2123074:Iced"}}]],
+      ["And throw in a grilled cheese.",[{"type":"add-menu","identity":"2123039:Single"}]]
+    ]
+  },
+  {
+    "id": "macchiatos",
+    "turns": [
+      ["One grande hot caramel macchiato and one grande iced caramel macchiato.",[{"type":"add-menu","identity":"413:Hot","size":"Grande"},{"type":"add-menu","identity":"413:Iced","size":"Grande"}]],
+      ["Can I get almond milk in the iced one?",[{"type":"update-menu","itemId":"menu-2","changes":{"instructions":["almond milk"]}}]],
+      ["Make one of those a venti.",null]
+    ]
+  },
+  {
+    "id": "bacon-breakfast",
+    "turns": [
+      ["Just a bacon gouda sandwich and a tall cappuccino.",[{"type":"add-menu","identity":"369:Single"},{"type":"add-menu","identity":"409:Hot","size":"Tall"}]],
+      ["Make it a double smoked bacon sandwich instead.",[{"type":"update-menu","itemId":"menu-1","changes":{"identity":"2121219:Single"}}]]
+    ]
+  },
+  {
+    "id": "late-start",
+    "turns": [
+      ["A cold brew please.",[{"type":"add-menu","identity":"2121255:Iced"}]],
+      ["Venti, with two pumps of vanilla.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Venti","instructions":["2 pumps vanilla"]}}]],
+      ["Actually just one pump of vanilla.",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["1 pump vanilla"]}}]]
+    ]
+  },
+  {
+    "id": "frap-stop",
+    "turns": [
+      ["Could I do a tall caramel frappuccino, no whip?",[{"type":"add-menu","identity":"424:Iced","size":"Tall","instructions":["no whipped cream"]}]],
+      ["Plus a grande vanilla bean creme frappuccino.",[{"type":"add-menu","identity":"440:Iced","size":"Grande"}]]
+    ]
+  },
+  {
+    "id": "tea-break",
+    "turns": [
+      ["Can I have an Earl Grey tea and a butter croissant?",[{"type":"add-menu","identity":"450:Hot"},{"type":"add-menu","identity":"1033:Single"}]],
+      ["Make the tea a tall, please.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Tall"}}]],
+      ["Does that croissant have any eggs in it?",null]
+    ]
+  },
+  {
+    "id": "white-mocha",
+    "turns": [
+      ["Venti iced white mocha with light ice and no whip, thanks.",[{"type":"add-menu","identity":"420:Iced","size":"Venti","instructions":["light ice","no whipped cream"]}]],
+      ["On second thought I do want whipped cream.",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["light ice","whipped cream"]}}]]
+    ]
+  },
+  {
+    "id": "desk-coffees",
+    "turns": [
+      ["I need a grande nitro cold brew, a tall flat white and a cheese danish.",[{"type":"add-menu","identity":"2121912:Iced","size":"Grande"},{"type":"add-menu","identity":"565:Hot","size":"Tall"},{"type":"add-menu","identity":"1040:Single"}]],
+      ["Scratch the flat white.",[{"type":"remove","itemId":"menu-2"}]],
+      ["Undo that, he just texted me back.",[{"type":"undo"}]]
+    ]
+  },
+  {
+    "id": "chai-and-muffin",
+    "turns": [
+      ["Can I get a hot chai latte with soy milk?",[{"type":"add-menu","identity":"466:Hot","instructions":["soy milk"]}]],
+      ["Make that a grande and add a blueberry streusel muffin.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Grande"}},{"type":"add-menu","identity":"2123882:Single"}]]
+    ]
+  },
+  {
+    "id": "matcha",
+    "turns": [
+      ["A grande iced matcha latte with coconut milk, please.",[{"type":"add-menu","identity":"468:Iced","size":"Grande","instructions":["coconut milk"]}]],
+      ["Could you leave out the classic syrup?",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["coconut milk","no classic syrup"]}}]],
+      ["Actually oat milk instead of coconut.",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["oat milk","no classic syrup"]}}]]
+    ]
+  },
+  {
+    "id": "afternoon-refresher",
+    "turns": [
+      ["Can I do a trenta strawberry acai lemonade refresher with extra ice?",[{"type":"add-menu","identity":"2122677:Iced","size":"Trenta","instructions":["extra ice"]}]],
+      ["And a tall iced black tea, no ice.",[{"type":"add-menu","identity":"457:Iced","size":"Tall","instructions":["no ice"]}]]
+    ]
+  },
+  {
+    "id": "commute",
+    "turns": [
+      ["I'll have a tall latte with whole milk.",[{"type":"add-menu","identity":"407:Hot","size":"Tall","instructions":["whole milk"]}]],
+      ["Can you make it iced instead?",[{"type":"update-menu","itemId":"menu-1","changes":{"identity":"407:Iced"}}]],
+      ["All set, go ahead and place the order.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "espresso-counter",
+    "turns": [
+      ["A double espresso and a plain bagel please.",[{"type":"add-menu","identity":"410:Hot","size":"Double"},{"type":"add-menu","identity":"321:Single"}]],
+      ["Sorry, a quad espresso.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Quad"}}]]
+    ]
+  },
+  {
+    "id": "study-session",
+    "turns": [
+      ["Grande iced coffee, two pumps of hazelnut.",[{"type":"add-menu","identity":"2123863:Iced","size":"Grande","instructions":["2 pumps hazelnut"]}]],
+      ["And a venti iced green tea.",[{"type":"add-menu","identity":"459:Iced","size":"Venti"}]],
+      ["Can you make mine a large?",null]
+    ]
+  },
+  {
+    "id": "cold-weather",
+    "turns": [
+      ["Could I get a short peppermint mocha?",[{"type":"add-menu","identity":"496:Hot","size":"Short"}]],
+      ["Nonfat milk and no whip please.",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["nonfat milk","no whipped cream"]}}]]
+    ]
+  },
+  {
+    "id": "lemon-loaf",
+    "turns": [
+      ["A tall vanilla sweet cream cold brew and a slice of iced lemon loaf.",[{"type":"add-menu","identity":"2121859:Iced","size":"Tall"},{"type":"add-menu","identity":"1254:Single"}]],
+      ["Can you make that two slices?",[{"type":"update-menu","itemId":"menu-2","changes":{"quantity":2}}]],
+      ["Oh, never mind, undo that.",[{"type":"undo"}]]
+    ]
+  },
+  {
+    "id": "early-shift",
+    "turns": [
+      ["A grande latte, three pumps of caramel and an extra shot.",[{"type":"add-menu","identity":"407:Hot","size":"Grande","instructions":["3 pumps caramel syrup","extra shot"]}]],
+      ["Just two pumps of caramel actually.",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["2 pumps caramel syrup","extra shot"]}}]]
+    ]
+  },
+  {
+    "id": "lunch-pickup",
+    "turns": [
+      ["Can I get a tomato mozzarella on focaccia and a grande passion tango iced tea?",[{"type":"add-menu","identity":"573:Single"},{"type":"add-menu","identity":"461:Iced","size":"Grande"}]],
+      ["Drop the tea and add a bottle of Dasani instead.",[{"type":"remove","itemId":"menu-2"},{"type":"add-menu","identity":"2123597:Packaged"}]]
+    ]
+  },
+  {
+    "id": "weekend",
+    "turns": [
+      ["Two grande iced chais with oat milk.",[{"type":"add-menu","identity":"466:Iced","size":"Grande","instructions":["oat milk"],"quantity":2}]],
+      ["Actually make both of those ventis.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Venti"}}]],
+      ["And one order of bacon and gruyere egg bites.",[{"type":"add-menu","identity":"2122116:Single"}]]
+    ]
+  },
+  {
+    "id": "decaf-run",
+    "turns": [
+      ["Can you do a venti decaf Pike Place?",[{"type":"add-menu","identity":"481:Hot","size":"Venti"}]],
+      ["And a tall hot mocha with no whipped cream.",[{"type":"add-menu","identity":"408:Hot","size":"Tall","instructions":["no whipped cream"]}]]
+    ]
+  }
+]

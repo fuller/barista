@@ -29,6 +29,70 @@ Reports retain interim text, raw finals, clip and vocabulary hashes, exact match
 
 These small synthetic sets measure transcription. Test real speakers and hardware separately. The Chromium checks in `tests/streaming-flow.e2e.ts` use a synthetic microphone with controlled transcripts and decisions to verify corrections, cup layers, prices, checkout and native fallback.
 
+## Everyday conversations
+
+The offline suite grades each spoken turn against an expected cart, including item targets, quantities, preparation, ingredients, cup layers, demo line prices, subtotal and confirmation. A `null` expectation requires deferral. The real cart carries forward after a correct local action. A missed or incorrect action resets the next turn to the expected cart so one error cannot hide another.
+
+| Command | What it measures |
+| --- | --- |
+| `npm run benchmark:everyday` | 2,507 turns in 1,281 hand-written synthetic visits across `evals/everyday-*.json`. Use `-- --dev --verbose` to list misses on older sets or `-- --recent` for the latest two. |
+| `npm run benchmark:everyday -- --sample 20261215` | 500 seeded visits. Openings exclude normalized duplicates from the written sets and development seed 20261214. A new seed tests new combinations within the same grammar. |
+| `npm run eval:counter` | Correction, negation, background speech, ambiguity, modifier, pricing and undo tests, including 1,263 counter scenarios. |
+| `npm run eval:replay` | Silent Chromium replay of saved speech finals through checkout. Checks microphone handoff, cup volumes, prices, frame timing and zero remote decisions. Set `CAFE_REPLAY_AUDIO=1` to require matching local audio from both voice generation commands, or `0` for transcripts alone. |
+| `npm run eval:shadow` | Reproducible sample of synthetic local commits. For a paid comparison, set `OPENROUTER_API_KEY` and append `-- --live --max-requests 20`. The cap counts physical calls. |
+
+CI requires zero wrong local actions and at least 85% correct local turns overall, on the recent pair and on the seeded sample. Every turn counts, including required deferrals. `precisionPct` measures correctness among accepted turns. `whole` counts visits completed entirely locally. The new-phrasing count ignores case, punctuation and whitespace. Both written sets and fixed seeds become regression tests once inspected. Measure unfamiliar speech with separately authored visits collected before examining parser behavior. Record first-pass results separately from reruns.
+
+Timings cover the client decision and applying commands after transcription. Append `--loopback` to include an immediate local HTTP reply on deferred turns. Use `--baseline work/before` with a trusted prior tree containing `work/before/src` to compare both versions on the same inputs. The benchmark requires every previously correct turn to remain local. Deferred turns can entail multiple provider requests. Timings exclude capture, model inference, rendering and store lookup. The replay measures saved final to the frame after a cup changes, including any UI scheduling delay.
+
+## Private speech evaluations
+
+Bind a dedicated private Cloudflare KV namespace as `SPEECH_SAMPLES` in the Worker. Forks must replace the namespace ID or remove the binding. The option stays hidden without KV. To try it locally, build and run `npx wrangler dev --local` with the Worker configuration.
+
+Before the first order, turn on **Help improve voice ordering** in conversation settings. Speak the order, end the conversation, then select **Review voice example**. Check every turn for names and private details. Choose **Share example** or **Discard**. Starting over clears the draft. The app never submits an example automatically.
+
+The browser filters final microphone transcripts before contextual correction. Typed edits, mixed input, unrecognized words, suspicious numbers or more than 12 turns block sharing the entire example. Each turn is limited to 300 characters. The Worker revalidates the filtered text and stores only the turns, consent flag and format version under a random key for 30 days. No audio, cart, store, IP or customer identifier goes into the sample. Network services still see connection metadata and normal voice and decision processing is unchanged. Filtering cannot guarantee anonymity. Treat all examples as private.
+
+### Review and score
+
+1. On an authorized private workstation, run `npm run speech:pull -- --remote` after deployment, or use `--local` for local KV. This deduplicates into `work/speech/inbox/` and prepares one label file per conversation in `work/speech/review/`. For previously imported samples, run `npm run speech:review -- prepare`.
+2. Inspect each pending file. Set `status` to `discard` for private, unclear or unusable examples. The next preparation or build erases matching local inbox text and replaces the label with a discard marker to block reimport. KV copies expire separately. Leave unfinished reviews pending.
+3. Label each turn from the customer's words independently of the parser. Keep the text and order intact. Use menu identities from [the catalog](../src/catalog/data/starbucks-menu-directory.json) and include all remaining instructions on edits. Use `null` only on a final turn where the app must defer. Set `status` to `approved` once the whole conversation has been checked.
+
+Example label for two turns
+
+```json
+{
+  "status": "approved",
+  "turns": [
+    {"text": "one latte", "expected": [{"type": "add-menu", "identity": "407:Hot"}]},
+    {"text": "add an extra shot", "expected": [{"type": "update-menu", "itemId": "menu-1", "changes": {"instructions": ["extra shot"]}}]}
+  ]
+}
+```
+
+```sh
+npm run speech:review -- build
+npm run eval:speech -- dev
+npm run eval:speech -- holdout
+```
+
+Each score rebuilds the approved splits. Normalized opening phrases stay together in an approximate 80/20 split. Tune on dev only. Inspect private `work/speech/dev-failures.json` before the next import, build or score clears it. Reserve holdout for a release check. Keep all local copies private and delete them when no longer needed. The KV expiry does not delete local files. Never commit, upload, or paste examples into issues.
+
+The offline replay checks actions, ingredients, cup composition and demo prices after each turn. It restores the labeled cart after a miss to isolate the next turn. The console reports aggregates only. Require zero incorrect local actions and at least 85% correct local turns, counting deferrals in the denominator. Track whole conversations separately. An empty split cannot pass. These results describe unique, filtered, voluntarily shared transcripts. They cannot establish microphone transcription accuracy or coverage across all customers.
+
+## Routing and backup models
+
+Run `npm run benchmark:routing` offline. It grades local commits against the menu corpora and counts deferred cases separately. Any wrong local commit fails the check. The timing sample includes local request handling and applying commands to the cart. It excludes transcription, networking, rendering and live pricing.
+
+For a live backup comparison, set `OPENROUTER_API_KEY` on the server. Replace both model IDs below with eligible chat models. The command can incur charges. It stops testing each candidate on its first provider error or timeout.
+
+```sh
+npm run benchmark:backup -- --live --max-requests 20 --model vendor/model-a --model vendor/model-b
+```
+
+Each model gets four rejection controls and up to ten positive cases. Check the number actually completed before comparing latency and cost. The grader checks identity, size, quantity, literal instructions, resolved ingredient changes and demo subtotal. A missing cost means the provider did not report a complete cost. The offline tests use fixture responses and cannot establish real model accuracy.
+
 ## Menu decisions
 
 Eight authored corpora exercise full-menu identity, size, quantity, literal requests, prior history and atomic clarification:

@@ -1,4 +1,4 @@
-import {assign,enqueueActions,fromCallback,fromPromise,setup} from 'xstate';
+import {assign,emit,enqueueActions,fromCallback,fromPromise,setup} from 'xstate';
 import type {ActorRefFrom,SnapshotFrom} from 'xstate';
 import type {Command,DecisionMetrics,Order,PendingClarification,TurnResponse} from '../contracts.ts';
 import {applyCommands,createOrder} from '../domain/order.mjs';
@@ -30,11 +30,12 @@ type Runtime={callbacks?:VoiceCallbacks;voice:ReturnType<typeof createVoiceInput
 const preparedCommits=new WeakMap<Runtime,Order>();
 type BaristaNotice={kind:'question'|'price'|'change';text:string};
 export type OrderingContext={notice:BaristaNotice|null;conversation:boolean;closeoutArmed:boolean;finishAfterFrame:boolean;closeoutQuote:CloseoutQuote|null;reply:string|null;storeId:string|null;order:Order;change:{before:Order;after:Order;diff:ReturnType<typeof diffOrder>}|null;pending:PendingClarification|null;messages:{role:'assistant'|'user';text:string}[];error:string;metrics:DecisionMetrics|null;interim:string;voiceLead:string;preview:Preview;voiceSupported:boolean;streaming:boolean;replies:boolean;localTiming:LocalTurnTiming|null;pendingFrame:{id:string;revision:number}|null;connection:{ready:boolean;available:boolean;error:string};voiceRevision:number|null;submission:Submission|null;input:OrderingInput;timing:Timing;runtime:Runtime};
+export type SampleEvent={type:'sample';kind:'final';text:string}|{type:'sample';kind:'mixed'|'reset'};
 export type OrderingEvent=
  |{type:'STORE.CHANGED';storeId:string|null}
  |{type:'STORE.RESOLVED';storeId:string}
  |{type:'CONNECTION.CHANGED';ready:boolean;available:boolean;error:string}
- |{type:'ORDER.SUBMIT';text:string}|{type:'VOICE.FINAL';text:string}
+ |{type:'ORDER.SUBMIT';text:string}|{type:'VOICE.FINAL';text:string;microphone?:true}
  |{type:'CONVERSATION.START'}|{type:'CONVERSATION.END'}|{type:'REPLY.ENDED'}|{type:'REPLY.ERROR'}|{type:'VOICE.START'}|{type:'VOICE.FINISH'}|{type:'VOICE.INTERIM';text:string}
  |{type:'VOICE.CONFIGURE';streaming:boolean}
  |{type:'VOICE.ERROR';message:string;reason?:'silence'|'transport'}|{type:'VOICE.SPEECH_STARTED'}|{type:'VOICE.SPEECH_ENDED'}|{type:'VOICE.READY';supported:boolean}
@@ -88,7 +89,7 @@ function beginListening(context:OrderingContext){
 }
 
 export const orderingMachine=setup({
- types:{context:{} as OrderingContext,input:{} as OrderingInput,events:{} as OrderingEvent|{type:'ORDER.COMMIT.APPLIED';next:Order},tags:{} as 'busy'|'listening'|'preparing'|'speaking'},
+ types:{context:{} as OrderingContext,emitted:{} as SampleEvent,input:{} as OrderingInput,events:{} as OrderingEvent|{type:'ORDER.COMMIT.APPLIED';next:Order},tags:{} as 'busy'|'listening'|'preparing'|'speaking'},
  delays:{silence:({context})=>context.input.silenceMs??5000},
  actors:{
   resources:fromCallback<OrderingEvent,{context:OrderingContext}>(({input,sendBack})=>{
@@ -98,12 +99,12 @@ export const orderingMachine=setup({
     ...context.input.preparationOptions,makeId:context.input.makeId,
     request:({turnId,text,revision,order,pending,signal})=>{
      const trace=r.traces.get(turnId);
-     return (context.input.request??requestTurn)({turnId,baseRevision:revision,text,order,pending},{signal,onTiming:(name:string)=>trace?.mark(name)});
+     return (context.input.request??requestTurn)({turnId,baseRevision:revision,text,order,pending},{signal,preview:true,onTiming:(name:string)=>trace?.mark(name)});
     },
     onEvent:(name,candidate)=>{if(!candidate)return;if(name==='preparationStarted'){r.traces.set(candidate.turnId,context.timing.fork());sendBack({type:'PREPARATION.STARTED'});}r.traces.get(candidate.turnId)?.mark(name);},
     onPreview:(response,candidate)=>sendBack({type:'PREPARATION.PREVIEW',response,candidate}),
    });
-   r.callbacks={onTranscript:text=>sendBack({type:'VOICE.FINAL',text}),onInterimTranscript:text=>sendBack({type:'VOICE.INTERIM',text}),onError:(message,reason)=>sendBack({type:'VOICE.ERROR',message,reason}),onState:()=>{},onTiming:name=>{context.timing.mark(name);if(name==='speechStart')sendBack({type:'VOICE.SPEECH_STARTED'});if(name==='speechEnd')sendBack({type:'VOICE.SPEECH_ENDED'});}};
+   r.callbacks={onTranscript:text=>sendBack({type:'VOICE.FINAL',text,microphone:true}),onInterimTranscript:text=>sendBack({type:'VOICE.INTERIM',text}),onError:(message,reason)=>sendBack({type:'VOICE.ERROR',message,reason}),onState:()=>{},onTiming:name=>{context.timing.mark(name);if(name==='speechStart')sendBack({type:'VOICE.SPEECH_STARTED'});if(name==='speechEnd')sendBack({type:'VOICE.SPEECH_ENDED'});}};
    r.voice=(context.input.createVoiceInput??createVoiceInput)(r.callbacks);
    sendBack({type:'VOICE.READY',supported:r.voice.supported});
    return ()=>{r.preparation?.dispose();r.traces.clear();r.voice?.dispose();r.output?.stop();context.timing.cancel();};
@@ -116,7 +117,12 @@ export const orderingMachine=setup({
    const s=input.submission;
    const abort=()=>s.controller.abort();signal.addEventListener('abort',abort,{once:true});
    try{
-    const data:TurnResponse=await(s.prepared?s.prepared.promise:input.request({turnId:s.id,baseRevision:s.revision,text:s.text,order:s.order,pending:s.pending},{signal:s.controller.signal,onTiming:(name:string)=>input.timing.mark(name,s.id)}));
+    const finalRequest=()=>input.request({turnId:s.id,baseRevision:s.revision,text:s.text,order:s.order,pending:s.pending},{signal:s.controller.signal,onTiming:(name:string)=>input.timing.mark(name,s.id)});
+    const data:TurnResponse=await(s.prepared?s.prepared.promise.catch(error=>{
+     s.controller.signal.throwIfAborted();
+     if(!error?.retryFinal)throw error;
+     return finalRequest();
+    }):finalRequest());
     s.controller.signal.throwIfAborted();
     if(data?.turnId!==s.id||data?.baseRevision!==s.revision)throw new Error('Response did not match this order. Please try again.');
     if(!Array.isArray(data.commands))throw new Error('Invalid order response. Please try again.');
@@ -138,6 +144,10 @@ export const orderingMachine=setup({
  },
  actions:{
   clear:assign(({context})=>{clearResources(context);return {...cleared,localTiming:context.localTiming};}),
+  sample:emit(({event}):SampleEvent=>{
+   if(event.type==='VOICE.FINAL' && event.microphone)return {type:'sample',kind:'final',text:event.text};
+   return {type:'sample',kind:event.type==='ORDER.RESET'?'reset':'mixed'};
+  }),
   submit:assign(({context,event})=>{
    if(event.type!=='ORDER.SUBMIT'&&event.type!=='VOICE.FINAL')return {};
    const spoken=event.type==='VOICE.FINAL';
@@ -157,6 +167,7 @@ export const orderingMachine=setup({
    try{
     const next=applyCommands(context.order,event.commands) as Order;
     preparedCommits.set(context.runtime,next);
+    if(event.commands.length!==1||event.commands[0].type!=='confirm')enqueue.emit({type:'sample',kind:'mixed'});
     enqueue.raise({type:'ORDER.COMMIT.APPLIED',next});
    }catch(error){
     enqueue.assign({error:errorText(error,'Could not update the order.')});
@@ -211,10 +222,10 @@ export const orderingMachine=setup({
   'CONNECTION.CHANGED':[{guard:({context,event})=>context.conversation&&(!event.ready||!event.available),target:'.idle',actions:['clear',assign(({event})=>({connection:{ready:event.ready,available:event.available,error:event.error},error:event.error}))]},{actions:assign(({context,event})=>({connection:{ready:event.ready,available:event.available,error:event.error},error:context.error==='Connecting to live ordering…'&&event.ready?'':context.error}))}],
   'ERROR.CHANGED':{actions:assign(({event})=>({error:event.message}))},
   'REPLIES.CHANGED':{actions:assign(({context,event})=>{if(!event.enabled)context.runtime.output?.stop();return {replies:event.enabled};})},
-  'ORDER.SUBMIT':[{guard:'validSubmit',target:'.submitting',actions:'submit'},{actions:'rejectSubmit'}],
+  'ORDER.SUBMIT':[{guard:'validSubmit',target:'.submitting',actions:['submit','sample']},{actions:'rejectSubmit'}],
   'ORDER.COMMIT':{actions:'prepareCommit'},
   'ORDER.COMMIT.APPLIED':{guard:'ownsPreparedCommit',target:'.idle',actions:'commit'},
-  'ORDER.RESET':[{guard:'validReset',target:'.idle',actions:'reset'},{actions:'invalidReset'}],
+  'ORDER.RESET':[{guard:'validReset',target:'.idle',actions:['reset','sample']},{actions:'invalidReset'}],
   'CONVERSATION.START':{guard:({context})=>!context.conversation&&canListen(context),target:'.listening',actions:'startVoice'},
   'CONVERSATION.END':{guard:({context})=>context.conversation,target:'.idle',actions:'clear'},
   'VOICE.START':{guard:'voiceAllowed',target:'.listening',actions:'startVoice'},
@@ -230,7 +241,7 @@ export const orderingMachine=setup({
     active:{tags:['listening'],initial:'capturing',on:{
      'VOICE.FINISH':{actions:({context})=>context.runtime.voice?.finish()},
      'VOICE.INTERIM':{actions:'interim'},
-     'VOICE.FINAL':[{guard:'validSubmit',target:'#ordering.submitting',actions:'submit'},{target:'#ordering.idle',actions:['rejectSubmit','clear']}],
+     'VOICE.FINAL':[{guard:'validSubmit',target:'#ordering.submitting',actions:['submit','sample']},{target:'#ordering.idle',actions:['rejectSubmit','clear']}],
      'VOICE.ERROR':[{guard:({context,event})=>context.streaming&&event.reason==='transport',target:'#ordering.failed',actions:['clear',assign(({context})=>{
       const fallback=selectVoice(context,false);
       return {...fallback,error:fallback.voiceSupported?'Inworld disconnected. Tap the mic to repeat using browser speech.':'Voice disconnected. Type your order instead.'};

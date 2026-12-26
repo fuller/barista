@@ -1,20 +1,23 @@
-import {useEffect,useLayoutEffect,useMemo,useState} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {useActorRef,useSelector} from '@xstate/react';
 import type {Command,Order} from '../contracts';
+import {requestTurn} from '../application/turn-client.mjs';
 import {createOrder} from '../domain/order.mjs';
 import {defaultCatalogService} from '../catalog/service.mjs';
-import {orderingMachine,type CloseoutQuote} from '../application/ordering-machine.ts';
+import {orderingMachine,type CloseoutQuote,type SampleEvent} from '../application/ordering-machine.ts';
 
-export function useOrdering(connection:{ready:boolean;available:boolean;error:string},streaming=false){
+export function useOrdering(connection:{ready:boolean;available:boolean;error:string},streaming=false,localDecisions=false){
  const [initialOrder]=useState(()=>createOrder(defaultCatalogService.version));
- const actor=useActorRef(orderingMachine,{input:{order:initialOrder}});
+ const routing=useRef({local:localDecisions,remote:connection.available});
+ useLayoutEffect(()=>{routing.current={local:localDecisions,remote:connection.available};},[localDecisions,connection.available]);
+ const actor=useActorRef(orderingMachine,{input:{order:initialOrder,request:(input,options)=>requestTurn(input,{...options,...routing.current})}});
  const snapshot=useSelector(actor,state=>state);
  useLayoutEffect(()=>{
   actor.send({type:'VOICE.CONFIGURE',streaming});
  },[actor,streaming]);
  useLayoutEffect(()=>{
-  actor.send({type:'CONNECTION.CHANGED',...connection});
- },[actor,connection.ready,connection.available,connection.error]);
+  actor.send({type:'CONNECTION.CHANGED',...connection,available:connection.available||localDecisions});
+ },[actor,connection.ready,connection.available,connection.error,localDecisions]);
  useEffect(()=>{
   const end=()=>{if(actor.getSnapshot().context.conversation)actor.send({type:'CONVERSATION.END'});};
   const hidden=()=>{if(document.hidden)end();};
@@ -23,6 +26,10 @@ export function useOrdering(connection:{ready:boolean;available:boolean;error:st
   return ()=>{document.removeEventListener('visibilitychange',hidden);window.removeEventListener('pagehide',end);};
  },[actor]);
  const actions=useMemo(()=>({
+  subscribeSamples(listener:(event:SampleEvent)=>void){
+   const subscription=actor.on('sample',listener);
+   return ()=>subscription.unsubscribe();
+  },
   setCloseoutQuote(quote:CloseoutQuote|null){actor.send({type:'PRICE.CHANGED',quote});},
   changeStore(storeId:string|null){actor.send({type:'STORE.CHANGED',storeId});},
   resolveStore(storeId:string){actor.send({type:'STORE.RESOLVED',storeId});},

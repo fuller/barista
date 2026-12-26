@@ -1,3 +1,4 @@
+import {SpeechSharing} from './SpeechSharing';
 import {loadMaterials} from './drink-textures.mjs';
 import {GuidedExamples} from './GuidedExamples';
 import {menuTargetLabel} from '../domain/menu-target.mjs';
@@ -43,11 +44,11 @@ export default function App(){
  const [checkout,setCheckout]=useState<ReviewedOrder|null>(null),[demoReceipt,setDemoReceipt]=useState<DemoReceipt|null>(null);
  const [configReady,setConfigReady]=useState(false);
  const [connectionAttempt,setConnectionAttempt]=useState(0),[connectionError,setConnectionError]=useState('');
- const [config,setConfig]=useState({voiceStreaming:false,liveAvailable:false,model:'',provider:'',pricingAvailable:false,cacheScope:null as string|null});
- const workflow=useOrdering({ready:configReady,available:config.liveAvailable,error:connectionError},config.voiceStreaming);
+ const [config,setConfig]=useState({speechSharing:false,localDecisions:false,voiceStreaming:false,liveAvailable:false,model:'',provider:'',pricingAvailable:false,cacheScope:null as string|null});
+ const workflow=useOrdering({ready:configReady,available:config.liveAvailable,error:connectionError},config.voiceStreaming,config.localDecisions);
  const {notice,order,change,pending,messages,error,busy,listening,voiceSupported,replies,metrics,interim,preparing,preview,localTiming,commit,cancel,cancelQuestion,setReplies,setError,conversation,speaking,startConversation,endConversation}=workflow;
  useEffect(()=>{if(conversation)void loadMaterials();},[conversation]);
- const liveReady=configReady&&config.liveAvailable;
+ const liveReady=configReady&&(config.liveAvailable||config.localDecisions);
  const setOrderingStore=workflow.changeStore,resolveOrderingStore=workflow.resolveStore;
  const resolveDefaultStore=useCallback((next:Store)=>{
   resolveOrderingStore(next.storeId);setStore(next);
@@ -87,8 +88,8 @@ export default function App(){
   fetch('/api/config',{signal:controller.signal}).then(async response=>{
    if(!response.ok)throw new Error('Connection failed');const data=await response.json();if(controller.signal.aborted)return;
    if(typeof data.liveAvailable!=='boolean')throw new Error('Invalid connection response');
-   setConfig({voiceStreaming:data.voiceStreaming===true,liveAvailable:data.liveAvailable,model:typeof data.model==='string'?data.model:'',provider:typeof data.provider==='string'?data.provider:'',pricingAvailable:pricingAvailable(data),cacheScope:typeof data.pricing?.cacheScope==='string'?data.pricing.cacheScope:null});
-   if(!data.liveAvailable)setConnectionError('Voice and typed ordering are unavailable. You can still add items from the menu.');
+   setConfig({speechSharing:data.speechSharing===true,localDecisions:data.localDecisions===true,voiceStreaming:data.voiceStreaming===true,liveAvailable:data.liveAvailable,model:typeof data.model==='string'?data.model:'',provider:typeof data.provider==='string'?data.provider:'',pricingAvailable:pricingAvailable(data),cacheScope:typeof data.pricing?.cacheScope==='string'?data.pricing.cacheScope:null});
+   if(!data.liveAvailable&&!data.localDecisions)setConnectionError('Voice and typed ordering are unavailable. You can still add items from the menu.');
   }).catch(()=>{if(!controller.signal.aborted)setConnectionError('Could not reach your barista. Try again, or add items from the menu.');}).finally(()=>{
    window.clearTimeout(timer);if(!controller.signal.aborted){setConfigReady(true);setError(current=>current==='Connecting to live ordering…'?'':current);}
   });
@@ -165,11 +166,12 @@ export default function App(){
    <div className="counter-tools">
     <div className="counter-alternatives"><Button type="button" aria-expanded={typing} aria-controls="typed-order" onClick={toggleTyping}>{typing?'Hide typing':'Type instead'}</Button><span aria-hidden="true">·</span><Button type="button" ref={menuTrigger} aria-controls="browse-menu" aria-expanded={menuOpen} onClick={openMenu}>Browse menu</Button>{!conversation&&!busy&&<><span aria-hidden="true">·</span><GuidedExamples/></>}</div>
     <details className="counter-details"><summary>Conversation settings & details</summary>
+     {config.speechSharing&&voiceSupported&&<SpeechSharing subscribe={workflow.subscribeSamples} active={conversation||busy||listening||speaking} canStart={order.revision===0&&!pending}/>}
      {config.voiceStreaming&&streamingSupported()&&<label className="spoken-replies">
       <Checkbox checked={workflow.streaming} disabled={conversation||busy} onCheckedChange={checked=>workflow.selectStreaming(checked===true)}><CheckboxIndicator/></Checkbox>
       Stream audio to Inworld via OpenRouter
      </label>}
-     <label className="spoken-replies"><Checkbox checked={replies} onCheckedChange={checked=>setReplies(checked===true)}><CheckboxIndicator/></Checkbox> Spoken replies</label><label className="spoken-replies"><Checkbox checked={demoOnly} onCheckedChange={checked=>setDemoOnly(checked===true)}><CheckboxIndicator/></Checkbox> Use demo prices only</label><label className="spoken-replies"><Checkbox checked={debug} onCheckedChange={checked=>setDebug(checked===true)}><CheckboxIndicator/></Checkbox> Debug mode</label>{debug&&<><div className="conversation-history">{messages.map((message,index)=><p key={index}><strong>{message.role==='assistant'?'barista':'You'}</strong> {message.text}</p>)}</div>{localTiming&&<details className="diagnostics" aria-label="Local voice timing"><summary>Local voice timing</summary><p>Milliseconds from microphone click to the next animation callback.</p><pre>{JSON.stringify(localTiming)}</pre></details>}{metrics&&<details className="diagnostics"><summary>Turn diagnostics</summary><p>{metrics.totalRequests} requests · {Math.round(metrics.totalMs)} ms</p></details>}<p>Decision engine · {config.provider} · {config.model}</p><p>Menu version {order.catalogVersion}</p></>}<Button type="button" onClick={startNewOrder}>Start new order</Button></details>
+     <label className="spoken-replies"><Checkbox checked={replies} onCheckedChange={checked=>setReplies(checked===true)}><CheckboxIndicator/></Checkbox> Spoken replies</label><label className="spoken-replies"><Checkbox checked={demoOnly} onCheckedChange={checked=>setDemoOnly(checked===true)}><CheckboxIndicator/></Checkbox> Use demo prices only</label><label className="spoken-replies"><Checkbox checked={debug} onCheckedChange={checked=>setDebug(checked===true)}><CheckboxIndicator/></Checkbox> Debug mode</label>{debug&&<><div className="conversation-history">{messages.map((message,index)=><p key={index}><strong>{message.role==='assistant'?'barista':'You'}</strong> {message.text}</p>)}</div>{localTiming&&<details className="diagnostics" aria-label="Local voice timing"><summary>Local voice timing</summary><p>Milliseconds from microphone click to the next animation callback.</p><pre>{JSON.stringify(localTiming)}</pre></details>}{metrics&&<details className="diagnostics"><summary>Turn diagnostics</summary><p>{metrics.route??'primary'} · {metrics.totalRequests} requests · {Math.round(metrics.totalMs)} ms · {metrics.costUsd==null?'Cost unavailable':'Reported cost $'+metrics.costUsd.toFixed(6)}</p></details>}<p>Decision engine · {config.provider} · {config.model}</p><p>Menu version {order.catalogVersion}</p></>}<Button type="button" onClick={startNewOrder}>Start new order</Button></details>
    <div className="counter-location"><span>{store?store.name:'Default café'}<span className="location-detail"> · {store?[store.address.city,store.address.region].filter(Boolean).join(', '):'Demo prices'}</span></span><Button type="button" onClick={changeStore}>Change store</Button></div>
    {storeError&&<p className="pricing-note" role="status">{storeError}</p>}
     {!workflow.streaming&&!conversation&&!busy&&voiceSupported&&<p id="voice-status" className="voice-state" role="status">{voiceState}</p>}

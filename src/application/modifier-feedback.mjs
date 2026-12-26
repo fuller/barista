@@ -1,3 +1,4 @@
+import {warmed} from '../domain/food-preparation.mjs';
 import directory from '../catalog/data/starbucks-menu-directory.json' with {type:'json'};
 import {unverifiedMenuInstructions} from '../domain/menu-order-instructions.mjs';
 import {resolveDrinkModifierChange} from '../domain/drink-ingredients.mjs';
@@ -9,6 +10,7 @@ function describe({label,quantity,unit,amount}){
 }
 
 export function activeModifierLabels(item){
+ if(warmed(item))return ['Warmed'];
  return resolveDrinkModifierChange(undefined,item).changes.map(describe);
 }
 
@@ -19,6 +21,10 @@ export function modifierFeedback(before,after,commands){
   if(previous){
    if(!commands.some(command=>command.type==='update-menu'&&command.itemId===item.id&&command.changes.instructions))continue;
   }else if(!commands.some(command=>command.type==='add-menu'&&command.identity===item.identity))continue;
+  if(warmed(item)){
+   if(!previous || !warmed(previous))feedback.push(item.name+' — Warmed.');
+   continue;
+  }
   const outcome=resolveDrinkModifierChange(previous,item);
   if(outcome.status==='none')continue;
   if(outcome.status==='unresolved'&&!outcome.changes.length){

@@ -1,6 +1,61 @@
 import {expect,test} from 'e2e';
 import {chooseStore} from './store-fixture';
 
+test('a quote cooldown survives edits and refresh, keeps cached prices and recovers only the current cart',async({app,screen,browser})=>{
+ const carts:string[][]=[];
+ let limitedAt=0;
+ await browser.route('**/api/config',route=>route.fulfill({json:{liveAvailable:true,pricing:{available:true,cacheScope:'cooldown'}}}));
+ await browser.route('**/api/quote',route=>{
+  const {order,storeId}=JSON.parse(route.request.postData??'{}');
+  carts.push(order.menuItems.map(item=>item.name));
+  if(carts.length===2){
+   limitedAt=Date.now();
+   return route.fulfill({status:429,headers:{'Retry-After':'3'},json:{}});
+  }
+  const items=order.menuItems.map(item=>({itemId:item.id,quantity:1,unitCents:777,totalCents:777,lines:[{label:'Store drink',amountCents:777}]}));
+  const total=items.length*777;
+  return route.fulfill({json:{cacheScope:'cooldown',source:'starbucks',estimated:false,storeId,storeNumber:'85278-313836',revision:order.revision,currency:'USD',expiresAt:Date.now()+60000,items,subtotalCents:total,taxCents:0,totalCents:total}});
+ });
+ await app.open('/');
+ await chooseStore(screen);
+ const cart=screen.getByRole('complementary',{name:'Your order'});
+ const add=(name:string)=>screen.getByRole('button',{name:'Add '+name,exact:true}).click();
+ await add('Caffè Latte');
+ await expect(cart.getByText('$7.77',{exact:true}).first()).toBeVisible();
+ await add('Cold Brew');
+ await expect(cart.getByText(/live pricing unavailable/i)).toBeVisible();
+ await cart.getByRole('button',{name:'Undo',exact:true}).click();
+ await expect(cart.getByText('$7.77',{exact:true}).first()).toBeVisible();
+ await cart.getByRole('button',{name:'Clear order',exact:true}).click();
+ await add('Cold Brew');
+ await expect(cart.getByText('Demo estimate',{exact:true})).toBeVisible();
+ await expect(cart.getByRole('button',{name:'Refresh prices',exact:true})).toBeDisabled();
+ expect(carts.length).toBe(2);
+ await expect(cart.getByText('$7.77',{exact:true}).first()).toBeVisible();
+ expect(Date.now()-limitedAt).toBeGreaterThanOrEqual(3000);
+ expect(carts).toEqual([['Caffè Latte'],['Caffè Latte','Cold Brew'],['Cold Brew']]);
+});
+
+test('a second 429 waits for manual refresh after its own cooldown',async({app,screen,browser})=>{
+ let calls=0;
+ await browser.route('**/api/config',route=>route.fulfill({json:{liveAvailable:true,pricing:{available:true,cacheScope:'busy'}}}));
+ await browser.route('**/api/quote',route=>{
+  calls++;
+  return calls<=2?route.fulfill({status:429,headers:{'Retry-After':'1'},json:{}}):route.fulfill({status:503,json:{}});
+ });
+ await app.open('/');
+ await chooseStore(screen);
+ await screen.getByRole('button',{name:'Add Cold Brew',exact:true}).click();
+ const cart=screen.getByRole('complementary',{name:'Your order'});
+ const refresh=cart.getByRole('button',{name:'Refresh prices',exact:true});
+ await expect(cart.getByText(/Refresh prices to try again/i)).toBeVisible();
+ await expect(refresh).toBeEnabled();
+ expect(calls).toBe(2);
+ await refresh.click();
+ await expect.poll(()=>calls).toBe(3);
+ await expect(cart.getByText('Demo estimate',{exact:true})).toBeVisible();
+});
+
 test('fresh exact-cart prices survive undo and changed line IDs without extra requests; refresh bypasses cache',async({app,screen,browser})=>{
  let calls=0,unitCents=500,prepares=0;
  await browser.route('**/api/config',route=>route.fulfill({json:{liveAvailable:true,pricing:{available:true,cacheScope:'price-scope-a'}}}));

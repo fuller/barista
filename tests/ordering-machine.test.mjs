@@ -536,3 +536,54 @@ test('brief recognition drift retains only a corroborated opening, never a previ
  assert.equal(h.calls.length,1);
  assert.equal(h.calls[0].input.text,'Make it a grande caramel macchiato with no drizzle.');
 });
+
+test('a rate-limited preview adopted in flight can use the final route exactly once',async t=>{
+ const work=deferred();
+ const h=harness(input=>h.calls.length===1?work.promise:Promise.resolve(response(input)));
+ t.after(()=>h.actor.stop());
+ h.actor.send({type:'VOICE.START'});
+ h.voice.onInterimTranscript('iced oat milk latte');h.fire();
+ assert.equal(h.calls[0].options.preview,true);
+ h.voice.onTranscript('iced oat milk latte');
+ work.reject(Object.assign(new Error('busy'),{retryFinal:true}));
+ await flush();
+ assert.equal(h.calls.length,2);
+ assert.equal(h.calls[1].options.preview,undefined);
+ assert.equal(h.context().order.revision,1);
+});
+
+test('speech example events distinguish actual finals from navigation, manual, typed and synthetic events',async t=>{
+ const h=harness(async input=>response(input));
+ t.after(()=>h.actor.stop());
+ const events=[];
+ h.actor.on('sample',e=>events.push(e));
+ h.actor.send({type:'VOICE.START'});
+ h.voice.onInterimTranscript('private interim');
+ assert.deepEqual(events,[]);
+ h.voice.onTranscript('One American and one cold brew');
+ h.voice.onTranscript('stale result');
+ await flush();
+ assert.deepEqual(events,[{type:'sample',kind:'final',text:'One American and one cold brew'}]);
+ h.actor.send({type:'ORDER.SUBMIT',text:'typed data'});
+ await flush();
+ h.actor.send({type:'VOICE.START'});
+ h.actor.send({type:'VOICE.FINAL',text:'item 1'});
+ await flush();
+ h.actor.send({type:'ORDER.COMMIT',commands:[{type:'add',productId:'latte'}]});
+ h.actor.send({type:'ORDER.RESET',catalogVersion:createOrder().catalogVersion});
+ assert.deepEqual(events.slice(1).map(e=>e.kind),['mixed','mixed','mixed','reset']);
+ assert.ok(events.slice(1).every(e=>!('text' in e)));
+});
+
+test('demo confirmation keeps an otherwise voice-only example reviewable',async t=>{
+ const h=harness(async input=>response(input));
+ t.after(()=>h.actor.stop());
+ const events=[];
+ h.actor.on('sample',e=>events.push(e.kind));
+ h.actor.send({type:'VOICE.START'});
+ h.voice.onTranscript('one latte');
+ await flush();
+ h.actor.send({type:'ORDER.COMMIT',commands:[{type:'confirm'}]});
+ assert.ok(h.context().order.confirmed);
+ assert.deepEqual(events,['final']);
+});

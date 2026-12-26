@@ -20,6 +20,9 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run eval:menu -- --validate-all
+      - run: npm run benchmark:routing
+      - run: npm run benchmark:everyday
+      - run: npm run benchmark:everyday -- --sample 20261215
       - run: npm run release:check
   browser:
     runs-on: ubuntu-latest

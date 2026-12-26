@@ -5,7 +5,7 @@ const inflightDecisions=createInflightDecisions();
 const record=value=>value&&typeof value==='object'&&!Array.isArray(value);
 
 export function createDecisionTransport({apiKey,model,questionProfile,cache=null,fetchImpl=fetch,threshold=.85,margin=.15,clock=()=>performance.now(),menuVersion,metrics={},admissions=[]}={}){
- let attempts=0;
+ let attempts=0,reportedRequests=0,costUsd=0;
  for(const key of ['totalRequests','extractionRequests','decisionRequests','extractionMs','decisionMs'])metrics[key]??=0;
  if(cache){metrics.cacheHits??=0;metrics.inflightHits??=0;}
  const cacheable=(response,questions)=>{
@@ -57,12 +57,17 @@ export function createDecisionTransport({apiKey,model,questionProfile,cache=null
     const status=response.status===429?429:503;
     const seconds=Number(response.headers?.get('Retry-After'));
     const retryAfter=Number.isSafeInteger(seconds)&&seconds>0?Math.min(seconds,3600):undefined;
-    throw new Error(`Decision service unavailable (${response.status}). Your order has not changed.`,{cause:{source:'decision',status,retryAfter}});
+    throw new Error(`Decision service unavailable (${response.status}). Your order has not changed.`,{cause:{source:'decision',status,retryAfter,upstreamStatus:response.status}});
    }
    let decoded;
    try{decoded=response.body?await readLimitedJson(response,1024*1024):await response.json();}
    catch{upstreamSignal.throwIfAborted();throw new Error('Invalid decision response',{cause:{source:'decision',status:502}});}
-   upstreamSignal.throwIfAborted();return decoded;
+   upstreamSignal.throwIfAborted();
+   const cost=decoded?.usage?.cost;
+   if(Number.isFinite(cost)&&cost>=0){reportedRequests++;costUsd+=cost;}
+   if(reportedRequests===metrics.totalRequests)metrics.costUsd=costUsd;
+   else delete metrics.costUsd;
+   return decoded;
   };
   try{
    let decoded;

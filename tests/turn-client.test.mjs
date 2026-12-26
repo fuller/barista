@@ -25,3 +25,22 @@ test('oversized UTF-8 carts fail before dispatch and retain the full local order
  assert.equal(calls,0);
  assert.deepEqual(order,before);
 });
+
+test('local decisions validate the original cart without allocating a second transport snapshot',async()=>{
+ const clone=globalThis.structuredClone;
+ let snapshots=0;
+ const original=input();
+ try{
+  globalThis.structuredClone=(value,...args)=>{
+   if(value?.turnId===original.turnId)snapshots++;
+   return clone(value,...args);
+  };
+  const answer=await requestTurn(original,{local:true,remote:false});
+  assert.equal(answer.source,'local');
+  assert.equal(snapshots,0);
+  assert.deepEqual(original,input());
+  await assert.rejects(requestTurn({...original,baseRevision:4},{local:true}),/Invalid order revision/);
+  const order={...original.order,history:[{items:[],confirmed:'no'},{items:[],confirmed:false}]};
+  await assert.rejects(requestTurn({...original,order},{local:true}),/Invalid history/);
+ }finally{globalThis.structuredClone=clone;}
+});

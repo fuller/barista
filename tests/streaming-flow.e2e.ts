@@ -9,10 +9,10 @@ type StreamHarness = {
 };
 declare global {interface Window {streamFixture:StreamHarness}}
 
-async function install(browser:Browser){
+async function install(browser:Browser,localDecisions=false){
   await installStoreFixture(browser);
   await browser.route('https://cloudassets.starbucks.com/**',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'}));
-  await browser.route('**/api/config',r=>r.fulfill({json:{voiceStreaming:true,liveAvailable:true,pricing:{available:false}}}));
+  await browser.route('**/api/config',r=>r.fulfill({json:{localDecisions,voiceStreaming:true,liveAvailable:true,pricing:{available:false}}}));
   await browser.addInitScript(()=>{
     const h:StreamHarness=window.streamFixture={frames:0,malformed:0,audible:false,captures:0,sockets:0,closed:0,nativeStarts:0,
       replies:[],overlaps:0,tracks:[],emit(){},disconnect(){},complete(){}};
@@ -62,12 +62,13 @@ async function install(browser:Browser){
   });
 }
 
-for(const [heard,edit] of [
+for(const [heard,edit,local] of [
+  ['Halve the milk.','Halve the milk.',true],
   ['Have the milk.','Halve the milk.'],
   ['Please half the milk in my latte.','Please halve the milk in my latte.'],
   ['Actually, hard the milk for me.','Actually, halve the milk for me.'],
-])test(`streamed latte edit “${heard}” halves the milk and reaches checkout after five quiet seconds`,async({browser,app,screen})=>{
-  await install(browser);
+] as const)test(`streamed latte edit “${heard}” halves the milk and reaches checkout after five quiet seconds`,async({browser,app,screen})=>{
+  await install(browser,local);
   const phrases=['one hot latte','add an extra shot',edit,'no foam'];
   const received:string[]=[];
   await browser.route('**/api/turn',route=>{
@@ -123,7 +124,7 @@ for(const [heard,edit] of [
   await expect(review.getByText('$6.50',{exact:true})).toBeVisible();
   await review.getByRole('button',{name:'Simulate payment'}).click();
   await expect(cart.getByText('Simulated receipt only. No payment taken or café order placed.')).toBeVisible();
-  expect(received).toEqual(phrases);
+  expect(received).toEqual(local?[]:phrases);
   expect(await browser.evaluate(()=>{const h=window.streamFixture;return [h.sockets,h.closed,h.overlaps,h.nativeStarts];})).toEqual([1,1,0,0]);
 });
 

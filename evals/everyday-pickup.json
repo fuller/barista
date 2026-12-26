@@ -1,0 +1,398 @@
+[
+  {
+    "id": "pickup-01",
+    "turns": [
+      ["Morning! Can I do a grande iced latte with oat milk?",[{"type":"add-menu","identity":"407:Iced","size":"Grande","instructions":["oat milk"]}]],
+      ["And the spinach feta wrap, please.",[{"type":"add-menu","identity":"371:Single"}]],
+      ["That's everything.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "pickup-02",
+    "turns": [
+      ["Just a tall Pike Place for me.",[{"type":"add-menu","identity":"480:Hot","size":"Tall"}]]
+    ]
+  },
+  {
+    "id": "pickup-03",
+    "turns": [
+      ["I'll take two bacon goudas and a venti cold brew.",[{"type":"add-menu","identity":"369:Single","quantity":2},{"type":"add-menu","identity":"2121255:Iced","size":"Venti"}]],
+      ["Oh, light ice in the cold brew.",[{"type":"update-menu","itemId":"menu-2","changes":{"instructions":["light ice"]}}]]
+    ]
+  },
+  {
+    "id": "pickup-04",
+    "turns": [
+      ["Could I get a small cappuccino?",[{"type":"add-menu","identity":"409:Hot","size":"Tall"}]],
+      ["Sorry, make it a medium.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Grande"}}]],
+      ["That's it, thanks.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "pickup-05",
+    "turns": [
+      ["Which one of the breakfast sandwiches has the least sodium?",null]
+    ]
+  },
+  {
+    "id": "pickup-06",
+    "turns": [
+      ["Hey, grande brown sugar oat milk shaken espresso with an extra shot, please.",[{"type":"add-menu","identity":"2123431:Iced","size":"Grande","instructions":["extra shot"]}]],
+      ["Actually I'll take that in a venti.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Venti"}}]]
+    ]
+  },
+  {
+    "id": "pickup-07",
+    "turns": [
+      ["Can we get a pink drink and a birthday cake pop?",[{"type":"add-menu","identity":"2122275:Iced"},{"type":"add-menu","identity":"784:Single"}]],
+      ["Make it three birthday cake pops.",[{"type":"update-menu","itemId":"menu-2","changes":{"quantity":3}}]]
+    ]
+  },
+  {
+    "id": "pickup-08",
+    "turns": [
+      ["A large hot Americano, please.",[{"type":"add-menu","identity":"406:Hot","size":"Venti"}]],
+      ["Can you add a butter croissant?",[{"type":"add-menu","identity":"1033:Single"}]],
+      ["Yep, all done.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "pickup-09",
+    "turns": [
+      ["Um, the iced white chocolate mocha, grande, no whip.",[{"type":"add-menu","identity":"420:Iced","size":"Grande","instructions":["no whip"]}]],
+      ["And could you put caramel drizzle on that?",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["no whip","caramel drizzle"]}}]]
+    ]
+  },
+  {
+    "id": "pickup-10",
+    "turns": [
+      ["Two tall flat whites.",[{"type":"add-menu","identity":"565:Hot","size":"Tall","quantity":2}]],
+      ["Actually, just one.",[{"type":"update-menu","itemId":"menu-1","changes":{"quantity":1}}]]
+    ]
+  },
+  {
+    "id": "pickup-11",
+    "turns": [
+      ["I'd like a grande chai latte with almond milk and a slice of lemon loaf.",[{"type":"add-menu","identity":"466:Hot","size":"Grande","instructions":["almond milk"]},{"type":"add-menu","identity":"1254:Single"}]],
+      ["Never mind the loaf.",[{"type":"remove","itemId":"menu-2"}]],
+      ["That's all.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "pickup-12",
+    "turns": [
+      ["Do you guys still have that one drink with the crunchies on top?",null]
+    ]
+  },
+  {
+    "id": "pickup-13",
+    "turns": [
+      ["Let me get an iced coffee, venti, with two pumps of vanilla syrup.",[{"type":"add-menu","identity":"2123863:Iced","size":"Venti","instructions":["2 pumps vanilla syrup"]}]],
+      ["A chocolate croissant too.",[{"type":"add-menu","identity":"1028:Single"}]]
+    ]
+  },
+  {
+    "id": "pickup-14",
+    "turns": [
+      ["Hi, a medium hot chocolate and a small hot chocolate please.",[{"type":"add-menu","identity":"471:Hot","size":"Grande"},{"type":"add-menu","identity":"471:Hot","size":"Tall"}]],
+      ["No whipped cream on the small one.",[{"type":"update-menu","itemId":"menu-2","changes":{"instructions":["no whip"]}}]],
+      ["All set.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "pickup-15",
+    "turns": [
+      ["Doppio espresso please.",[{"type":"add-menu","identity":"410:Hot","size":"Double"}]],
+      ["Actually I need a triple.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Triple"}}]]
+    ]
+  },
+  {
+    "id": "pickup-16",
+    "turns": [
+      ["Can I have a strawberry acai lemonade refresher, venti?",[{"type":"add-menu","identity":"2122677:Iced","size":"Venti"}]],
+      ["Light ice, if you could.",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["light ice"]}}]]
+    ]
+  },
+  {
+    "id": "pickup-17",
+    "turns": [
+      ["Grande hot latte with whole milk.",[{"type":"add-menu","identity":"407:Hot","size":"Grande","instructions":["whole milk"]}]],
+      ["Oh wait, iced please.",[{"type":"update-menu","itemId":"menu-1","changes":{"identity":"407:Iced"}}]],
+      ["That's it.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "pickup-18",
+    "turns": [
+      ["I'll get the ham and Swiss croissant and a tall decaf Pike.",[{"type":"add-menu","identity":"2122132:Single"},{"type":"add-menu","identity":"481:Hot","size":"Tall"}]]
+    ]
+  },
+  {
+    "id": "pickup-19",
+    "turns": [
+      ["One vanilla sweet cream cold brew, medium.",[{"type":"add-menu","identity":"2121859:Iced","size":"Grande"}]],
+      ["And a grande iced matcha latte.",[{"type":"add-menu","identity":"468:Iced","size":"Grande"}]],
+      ["Can you make one of those a large?",null]
+    ]
+  },
+  {
+    "id": "pickup-20",
+    "turns": [
+      ["Hi could I please get a grande mocha with no whip and an extra shot?",[{"type":"add-menu","identity":"408:Hot","size":"Grande","instructions":["no whip","extra shot"]}]],
+      ["Actually, undo that.",[{"type":"undo"}]],
+      ["I'll do a grande black Americano.",[{"type":"add-menu","identity":"406:Hot","size":"Grande"}]]
+    ]
+  },
+  {
+    "id": "pickup-21",
+    "turns": [
+      ["Venti iced caramel macchiato, light ice.",[{"type":"add-menu","identity":"413:Iced","size":"Venti","instructions":["light ice"]}]],
+      ["And can I get the bacon and gruyere egg bites with it?",[{"type":"add-menu","identity":"2122116:Single"}]],
+      ["That's all I need.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "pickup-22",
+    "turns": [
+      ["Two chocolate chip cookies, please.",[{"type":"add-menu","identity":"2122714:Single","quantity":2}]],
+      ["Throw in a cheese danish too.",[{"type":"add-menu","identity":"1040:Single"}]]
+    ]
+  },
+  {
+    "id": "pickup-23",
+    "turns": [
+      ["Hey can I do a large iced black tea?",[{"type":"add-menu","identity":"457:Iced","size":"Venti"}]],
+      ["No ice in that.",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["no ice"]}}]]
+    ]
+  },
+  {
+    "id": "pickup-24",
+    "turns": [
+      ["Could I have a tall hot latte, uh, make that a grande hot latte with oat milk.",[{"type":"add-menu","identity":"407:Hot","size":"Grande","instructions":["oat milk"]}]],
+      ["Can I do two pumps of caramel syrup in there?",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["oat milk","2 pumps caramel syrup"]}}]]
+    ]
+  },
+  {
+    "id": "pickup-25",
+    "turns": [
+      ["I want the caramel Frappuccino.",[{"type":"add-menu","identity":"424:Iced"}]],
+      ["Tall please.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Tall"}}]],
+      ["That's it thank you!",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "pickup-26",
+    "turns": [
+      ["What's the difference between a cold brew and an iced coffee?",null]
+    ]
+  },
+  {
+    "id": "pickup-27",
+    "turns": [
+      ["Give me a grande pumpkin spice latte and a blueberry muffin, please.",[{"type":"add-menu","identity":"418:Hot","size":"Grande"},{"type":"add-menu","identity":"2123882:Single"}]],
+      ["Make the pumpkin spice latte a tall.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Tall"}}]]
+    ]
+  },
+  {
+    "id": "pickup-28",
+    "turns": [
+      ["Hi there, just a grande nitro cold brew.",[{"type":"add-menu","identity":"2121912:Iced","size":"Grande"}]]
+    ]
+  },
+  {
+    "id": "pickup-29",
+    "turns": [
+      ["I'd like a grande hot chai and a tall iced chai.",[{"type":"add-menu","identity":"466:Hot","size":"Grande"},{"type":"add-menu","identity":"466:Iced","size":"Tall"}]],
+      ["Can I get oat milk in the hot one?",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["oat milk"]}}]],
+      ["Yep that's everything.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "pickup-30",
+    "turns": [
+      ["A trenta cold brew with vanilla sweet cream cold foam.",[{"type":"add-menu","identity":"2121255:Iced","size":"Trenta","instructions":["vanilla sweet cream cold foam"]}]],
+      ["Can I add an everything bagel?",[{"type":"add-menu","identity":"324:Single"}]]
+    ]
+  },
+  {
+    "id": "pickup-31",
+    "turns": [
+      ["Morning, two grande Pike Place coffees and an impossible breakfast sandwich.",[{"type":"add-menu","identity":"480:Hot","size":"Grande","quantity":2},{"type":"add-menu","identity":"2123236:Single"}]],
+      ["Actually take off the sandwich.",[{"type":"remove","itemId":"menu-2"}]],
+      ["Wait, undo that.",[{"type":"undo"}]]
+    ]
+  },
+  {
+    "id": "pickup-32",
+    "turns": [
+      ["Can you do a venti iced americano with an extra shot?",[{"type":"add-menu","identity":"406:Iced","size":"Venti","instructions":["extra shot"]}]],
+      ["Sorry I meant a grande.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Grande"}}]]
+    ]
+  },
+  {
+    "id": "pickup-33",
+    "turns": [
+      ["Just the tomato mozzarella on focaccia, thanks.",[{"type":"add-menu","identity":"573:Single"}]]
+    ]
+  },
+  {
+    "id": "pickup-34",
+    "turns": [
+      ["A tall peppermint mocha with no whipped cream, please.",[{"type":"add-menu","identity":"496:Hot","size":"Tall","instructions":["no whip"]}]],
+      ["And a chocolate cake pop.",[{"type":"add-menu","identity":"1015:Single"}]],
+      ["Yep, that's it.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "pickup-35",
+    "turns": [
+      ["I think I'll have a grande iced peach green tea lemonade.",[{"type":"add-menu","identity":"2123074:Iced","size":"Grande"}]],
+      ["Could you do that with extra ice?",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["extra ice"]}}]]
+    ]
+  },
+  {
+    "id": "pickup-36",
+    "turns": [
+      ["Hey, can I get the bacon gouda sandwich and the sausage cheddar sandwich?",[{"type":"add-menu","identity":"369:Single"},{"type":"add-menu","identity":"367:Single"}]],
+      ["Does that come with coffee?",null]
+    ]
+  },
+  {
+    "id": "pickup-37",
+    "turns": [
+      ["Make mine a venti iced blonde vanilla latte with oat milk.",[{"type":"add-menu","identity":"2122164:Iced","size":"Venti","instructions":["oat milk"]}]],
+      ["And light ice please.",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["oat milk","light ice"]}}]],
+      ["That's all, thanks.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "pickup-38",
+    "turns": [
+      ["Can I have a short flat white and a butter croissant?",[{"type":"add-menu","identity":"565:Hot","size":"Short"},{"type":"add-menu","identity":"1033:Single"}]],
+      ["Actually two butter croissants.",[{"type":"update-menu","itemId":"menu-2","changes":{"quantity":2}}]]
+    ]
+  },
+  {
+    "id": "pickup-39",
+    "turns": [
+      ["A medium matcha latte with soy milk, please.",[{"type":"add-menu","identity":"468:Hot","size":"Grande","instructions":["soy milk"]}]],
+      ["Oh and a plain bagel.",[{"type":"add-menu","identity":"321:Single"}]]
+    ]
+  },
+  {
+    "id": "pickup-40",
+    "turns": [
+      ["Two venti iced coffees please.",[{"type":"add-menu","identity":"2123863:Iced","size":"Venti","quantity":2}]],
+      ["And one grande cold brew with two pumps of hazelnut syrup.",[{"type":"add-menu","identity":"2121255:Iced","size":"Grande","instructions":["2 pumps hazelnut syrup"]}]],
+      ["That'll do it.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "pickup-41",
+    "turns": [
+      ["What can I get that's sweet but doesn't have much caffeine?",null]
+    ]
+  },
+  {
+    "id": "pickup-42",
+    "turns": [
+      ["I'll have a grande caramel macchiato, hot.",[{"type":"add-menu","identity":"413:Hot","size":"Grande"}]],
+      ["Can I get an extra shot in it?",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["extra shot"]}}]]
+    ]
+  },
+  {
+    "id": "pickup-43",
+    "turns": [
+      ["A tall London fog latte, thanks.",[{"type":"add-menu","identity":"477:Hot","size":"Tall"}]],
+      ["Sorry, can you make that iced?",[{"type":"update-menu","itemId":"menu-1","changes":{"identity":"477:Iced"}}]]
+    ]
+  },
+  {
+    "id": "pickup-44",
+    "turns": [
+      ["Hi, I need a grande iced latte, a grande iced mocha and a banana walnut loaf.",[{"type":"add-menu","identity":"407:Iced","size":"Grande"},{"type":"add-menu","identity":"408:Iced","size":"Grande"},{"type":"add-menu","identity":"1256:Single"}]],
+      ["Hold the whip on the mocha.",[{"type":"update-menu","itemId":"menu-2","changes":{"instructions":["no whip"]}}]],
+      ["That's everything, thank you.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "pickup-45",
+    "turns": [
+      ["Venti mango dragonfruit refresher please.",[{"type":"add-menu","identity":"2122725:Iced","size":"Venti"}]],
+      ["Can you change that to the mango dragonfruit lemonade refresher?",[{"type":"update-menu","itemId":"menu-1","changes":{"identity":"2122726:Iced"}}]]
+    ]
+  },
+  {
+    "id": "pickup-46",
+    "turns": [
+      ["Can I do a large hot coffee, Pike Place?",[{"type":"add-menu","identity":"480:Hot","size":"Venti"}]],
+      ["And a cheese danish.",[{"type":"add-menu","identity":"1040:Single"}]],
+      ["Actually scratch the whole order.",[{"type":"clear"}]]
+    ]
+  },
+  {
+    "id": "pickup-47",
+    "turns": [
+      ["One tall vanilla bean creme frappuccino and two birthday cake pops.",[{"type":"add-menu","identity":"440:Iced","size":"Tall"},{"type":"add-menu","identity":"784:Single","quantity":2}]],
+      ["Oh can we get no whip on the Frappuccino?",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["no whip"]}}]]
+    ]
+  },
+  {
+    "id": "pickup-48",
+    "turns": [
+      ["Grande iced shaken espresso with an extra shot and light ice.",[{"type":"add-menu","identity":"2123425:Iced","size":"Grande","instructions":["extra shot","light ice"]}]],
+      ["Yes, that's it.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "pickup-49",
+    "turns": [
+      ["Could I get a cappuccino and a chocolate croissant?",[{"type":"add-menu","identity":"409:Hot"},{"type":"add-menu","identity":"1028:Single"}]],
+      ["A tall for the cappuccino.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Tall"}}]]
+    ]
+  },
+  {
+    "id": "pickup-50",
+    "turns": [
+      ["Do you have anything gluten free in the pastry case?",null]
+    ]
+  },
+  {
+    "id": "pickup-51",
+    "turns": [
+      ["Can I get a grande hot latte with two pumps of vanilla syrup?",[{"type":"add-menu","identity":"407:Hot","size":"Grande","instructions":["2 pumps vanilla syrup"]}]],
+      ["Sorry, three pumps of vanilla syrup instead.",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["3 pumps vanilla syrup"]}}]],
+      ["And a tall Americano.",[{"type":"add-menu","identity":"406:Hot","size":"Tall"}]]
+    ]
+  },
+  {
+    "id": "pickup-52",
+    "turns": [
+      ["I'd like a venti iced chai with oat milk and light ice.",[{"type":"add-menu","identity":"466:Iced","size":"Venti","instructions":["oat milk","light ice"]}]],
+      ["Make that a grande.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Grande"}}]],
+      ["That'll be all.",[{"type":"confirm"}]]
+    ]
+  },
+  {
+    "id": "pickup-53",
+    "turns": [
+      ["Just a grande honey citrus mint tea.",[{"type":"add-menu","identity":"2122274:Hot","size":"Grande"}]]
+    ]
+  },
+  {
+    "id": "pickup-54",
+    "turns": [
+      ["We're gonna do a grande mocha frappuccino and a tall hot chocolate.",[{"type":"add-menu","identity":"426:Iced","size":"Grande"},{"type":"add-menu","identity":"471:Hot","size":"Tall"}]],
+      ["Can you add a double chocolate brownie?",[{"type":"add-menu","identity":"1130:Single"}]],
+      ["Actually drop the hot chocolate.",[{"type":"remove","itemId":"menu-2"}]]
+    ]
+  },
+  {
+    "id": "pickup-55",
+    "turns": [
+      ["Hi, could I get a grande cold brew and a spinach feta wrap?",[{"type":"add-menu","identity":"2121255:Iced","size":"Grande"},{"type":"add-menu","identity":"371:Single"}]],
+      ["Add two pumps of caramel syrup to the cold brew.",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["2 pumps caramel syrup"]}}]],
+      ["All done, thanks.",[{"type":"confirm"}]]
+    ]
+  }
+]

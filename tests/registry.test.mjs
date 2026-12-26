@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createRegistry} from '../src/adapters/registry.mjs';
-test('production registry defaults to decider only and cannot resolve demo',()=>{
- const registry=createRegistry();assert.equal(registry.has('decider'),true);assert.equal(registry.has('demo'),false);assert.throws(()=>registry.resolve('demo',{apiKey:'fake'}),/Unknown decision provider/);
+test('production registry provides decider and structured adapters and cannot resolve demo',()=>{
+ const registry=createRegistry();assert.equal(registry.has('decider'),true);assert.equal(registry.has('structured'),true);assert.equal(registry.has('demo'),false);assert.throws(()=>registry.resolve('demo',{apiKey:'fake'}),/Unknown decision provider/);
 });
 test('explicit provider factories remain replaceable without a local fallback',async()=>{
  const registry=createRegistry({fixture:()=>({interpretTurn:async()=>({commands:[],source:'fixture'})})});assert.equal((await registry.resolve('fixture',{}).interpretTurn()).source,'fixture');assert.equal(registry.has('demo'),false);

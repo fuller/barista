@@ -1,12 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {quoteKey,acceptQuote,unknownQuote,partialQuoteStatus} from '../src/ui/quote-cache.mjs';
-import {pricingAvailable} from '../src/ui/quote-cache.mjs';
+import {quoteKey,acceptQuote,unknownQuote,partialQuoteStatus,pricingAvailable,requestQuote} from '../src/ui/quote-cache.mjs';
 import {createOrder,applyCommands} from '../src/domain/order.mjs';
 import {createQuoteApi} from '../src/server/quote-api.mjs';
 test('configured pricing is enabled only from explicit public availability',()=>{assert.equal(pricingAvailable({pricing:{available:true}}),true);for(const value of [{},{pricing:{}},{pricing:{available:false}},{pricing:{available:'true'}}])assert.equal(pricingAvailable(value),false);});
 const order={revision:2,catalogVersion:'v1',items:[],menuItems:[{id:'menu-1',quantity:1,size:'grande',instructions:[]}]};
 const store={storeId:'store-a',sourceStoreNumber:'85278-313836',selectionToken:'token-a'};
+test('429 sets a bounded retry deadline without exposing the response body or treating a generic 503 as a rate limit',async t=>{
+ const now=Date.UTC(2026,0,1);
+ t.mock.method(Date,'now',()=>now);
+ for(const [header,delay] of [['7',7000],['Thu, 01 Jan 2026 00:00:18 GMT',18000],['0',1000],['123456',3600000],['invalid',60000],[null,60000]]){
+  const fetch=t.mock.method(globalThis,'fetch',async()=>new Response('private upstream',{status:429,headers:header?{'Retry-After':header}:{}}));
+  await assert.rejects(requestQuote(order,store),{message:'Live pricing unavailable',retryAt:now+delay});
+  fetch.mock.restore();
+ }
+ t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:503,headers:{'Retry-After':'1'}}));
+ await assert.rejects(requestQuote(order,store),error=>error.message==='Live pricing unavailable'&&!('retryAt' in error));
+});
 const quote={storeId:'store-a',revision:2,source:'starbucks',storeNumber:'85278-313836',expiresAt:Date.now()+60000,items:[{itemId:'menu-1',quantity:1,unitCents:500,totalCents:500,lines:[{label:'Drink',amountCents:500}]}],subtotalCents:500,taxCents:44,totalCents:544};
 test('cache reuses semantic carts while partitioning catalog, configuration and caller scope',()=>{assert.deepEqual(quoteKey(order,store,'scope-a'),quoteKey({...order,revision:3,history:[{anything:true}],nextId:99,confirmed:true,menuItems:[{...order.menuItems[0],id:'menu-99'}]},store,'scope-a'));for(const next of [{...order,catalogVersion:'v2'},{...order,menuItems:[{...order.menuItems[0],instructions:['extra hot']}]}])assert.notDeepEqual(quoteKey(order,store,'scope-a'),quoteKey(next,store,'scope-a'));assert.notDeepEqual(quoteKey(order,store,'scope-a'),quoteKey(order,store,'scope-b'));});
 test('manual and originally plain text orders share a quote key after edits',()=>{

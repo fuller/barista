@@ -65,3 +65,13 @@ test('cached logical attempts still enforce the twenty-request budget',async()=>
  assert.equal(f.transport.attemptsUsed,20);assert.equal(f.metrics.totalRequests,0);
  await assert.rejects(f.transport.post('decisions',packet()),/budget exhausted/);assert.equal(f.transport.attemptsUsed,20);
 });
+
+test('reported charges count each physical request once, with incomplete usage left unknown',async()=>{
+ let reporting=true;
+ const {transport,metrics}=fixture({fetchImpl:async()=>Response.json({...answer(),...(reporting?{usage:{cost:.00004}}:{})})});
+ for(let i=0;i<2;i++)await transport.post('decisions',packet());
+ assert.equal(metrics.costUsd,.00008);
+ reporting=false;
+ await transport.post('decisions',packet());
+ assert.equal(metrics.costUsd,undefined);
+});
