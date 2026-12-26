@@ -158,9 +158,26 @@ test('quota hands the existing conversation to native speech without another tap
   expect(await browser.evaluate(()=>Array.from(document.querySelectorAll('aside [data-item-price]'),node=>node.textContent))).toEqual(['$6.50']);
   await browser.evaluate(()=>{window.streamFixture.complete();return null;});
   await expect.poll(()=>browser.evaluate(()=>window.streamFixture.nativeStarts)).toBe(3);
+  await browser.evaluate(()=>{window.streamFixture.nativeFinal('could you have the milk please');return null;});
+  await expect.poll(()=>browser.evaluate(()=>window.streamFixture.replies.length)).toBe(3);
+  await browser.evaluate(()=>{window.streamFixture.complete();return null;});
+  await expect.poll(()=>browser.evaluate(()=>window.streamFixture.nativeStarts)).toBe(4);
+  await browser.evaluate(()=>{window.streamFixture.nativeFinal('remove the phone please');return null;});
+  await expect.poll(()=>browser.evaluate(()=>window.streamFixture.replies.length)).toBe(4);
+  const cup=await browser.evaluate(()=>{
+    const line=document.querySelector('aside [data-item-id]')!;
+    const ml=(layer:string)=>Number(line.querySelector('[data-layer="'+layer+'"]')?.getAttribute('data-volume-ml'));
+    return {espresso:ml('espresso'),milk:ml('milk'),foam:ml('foam'),price:line.querySelector('[data-item-price]')?.textContent};
+  });
+  expect(cup.espresso).toBeCloseTo(66.54,2);
+  expect(cup.milk).toBeCloseTo(169.46,2);
+  expect(cup.foam).toBe(0);
+  expect(cup.price).toBe('$6.50');
+  await browser.evaluate(()=>{window.streamFixture.complete();return null;});
+  await expect.poll(()=>browser.evaluate(()=>window.streamFixture.nativeStarts)).toBe(5);
   await screen.getByRole('button',{name:'End conversation'}).click();
   await browser.evaluate(()=>{window.streamFixture.nativeFinal('One mocha.');return null;});
-  expect(await browser.evaluate(()=>{const h=window.streamFixture;return [h.nativeStarts,h.sockets,h.closed,h.overlaps,document.querySelectorAll('aside [data-item-id]').length];})).toEqual([3,1,1,0,1]);
+  expect(await browser.evaluate(()=>{const h=window.streamFixture;return [h.nativeStarts,h.sockets,h.closed,h.overlaps,document.querySelectorAll('aside [data-item-id]').length];})).toEqual([5,1,1,0,1]);
 });
 
 test('quota between turns waits for the barista, keeps the cart and closes out on silence',async({app,browser,screen})=>{

@@ -7,6 +7,24 @@ const latte=applyCommands(empty,[{type:'add-menu',identity:'407:Hot',size:'Grand
 const structured=applyCommands(empty,[{type:'add',productId:'latte'}]);
 const multiple=applyCommands(latte,[{type:'add',productId:'latte'}]);
 
+test('native speech can mistake foam for phone only on a single foamy hot drink',()=>{
+ const heard='remove the phone please';
+ const edited=applyCommands(latte,[{type:'update-menu',itemId:'menu-1',changes:{instructions:['extra shot','light milk']}}]);
+ assert.equal(correctTranscript(heard,edited),'remove the foam please');
+ assert.equal(correctTranscript('Remove the phone, please.',latte),'Remove the foam, please.');
+ const without=applyCommands(edited,[{type:'update-menu',itemId:'menu-1',changes:{instructions:['extra shot','light milk','no foam']}}]);
+ for(const order of [empty,multiple,without,{...latte,confirmed:true},
+   applyCommands(empty,[{type:'add-menu',identity:'407:Hot',quantity:2}]),
+   applyCommands(empty,[{type:'add-menu',identity:'407:Iced'}]),
+   applyCommands(empty,[{type:'add-menu',identity:'406:Hot'}])]){
+  assert.equal(correctTranscript(heard,order),heard);
+ }
+ assert.equal(correctTranscript(heard,latte,true),heard);
+ for(const text of ['Remove the phone number','remove my phone','remove the phone from the counter','Remove the phone?','do not remove the phone']){
+  assert.equal(correctTranscript(text,latte),text);
+ }
+});
+
 test('speech repairs preserve surrounding quantities, instructions and punctuation and are idempotent',()=>{
  for(const [heard,wanted] of [
   ['One Trent a cold brew and a shaken espresso with half the syrup.','One trenta cold brew and a shaken espresso with half the syrup.'],

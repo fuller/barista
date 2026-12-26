@@ -1,3 +1,5 @@
+import {resolveDrinkModifierChange} from '../domain/drink-ingredients.mjs';
+
 const orderLead = /^(?:(?:can i (?:get|have)|could i (?:get|have)|i(?:'d|’d| would) like|i want|make(?: (?:it|that))?|want|give me|please add|add) )?(?:(?:a|an|one|two|three|four|another|\d+) )?/i;
 const sizeError = /^(?:trent a|trend to|trenti)(?= (?:cold brews?|iced (?:coffees?|teas?)|pink drinks?)\b)/i;
 const macchiatoError = /^((?:(?:tall|grande|venti|hot|iced) ){0,2}caramel )(?:marshmallow|marshyato)(?=[.!?]?$| (?:to go|please|thanks|thank you|without|with (?:no|extra|an extra|vanilla|light|oat|almond|soy|whole|nonfat|half))\b)/i;
@@ -26,6 +28,14 @@ export function speechLead(text,previous=''){
 
 export function correctTranscript(text,order,clarifying=false,previous='') {
   if(clarifying || !text || text.length>600)return text;
+  if(/^remove the phone(?:,? please)?[.!]?$/i.test(text) && singleMilkDrink(order,text)){
+    const item=order.menuItems?.[0];
+    if(!item?.identity.endsWith(':Hot'))return text;
+    const removal=resolveDrinkModifierChange(item,{...item,instructions:[...item.instructions,'no foam']});
+    if(removal.status==='applied' && removal.changes.some(change=>change.group==='milkFoam' && change.previousQuantity>0)){
+      return text.replace(/phone/i,'foam');
+    }
+  }
   if(/\b(?:have|half|hard) the milk\b/i.test(text) && singleMilkDrink(order,text)){
     const command=text.replace(/^(?=(?:could|can|would) you )(.+)\?$/i,'$1');
     const match=milkEdit.exec(command);
