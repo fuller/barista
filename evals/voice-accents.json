@@ -1,0 +1,170 @@
+[
+  {
+    "id": "us-trenta",
+    "cohort": "order",
+    "text": "Can I get a trenta cold brew please",
+    "critical": "trenta cold brew",
+    "voice": "Samantha",
+    "locale": "en_US",
+    "rate": 185
+  },
+  {
+    "id": "us-milk-side",
+    "cohort": "edit",
+    "text": "Can I have the milk on the side",
+    "critical": "have the milk on the side",
+    "voice": "Samantha",
+    "locale": "en_US",
+    "rate": 175,
+    "context": "latte"
+  },
+  {
+    "id": "us-pair",
+    "cohort": "multi",
+    "text": "Two cappuccinos and a decaf Americano",
+    "critical": "two cappuccinos and a decaf americano",
+    "voice": "Samantha",
+    "locale": "en_US",
+    "rate": 170
+  },
+  {
+    "id": "gb-caramel",
+    "cohort": "order",
+    "text": "Could I get an iced caramel macchiato",
+    "critical": "iced caramel macchiato",
+    "voice": "Daniel",
+    "locale": "en_GB",
+    "rate": 180
+  },
+  {
+    "id": "gb-halve",
+    "cohort": "edit",
+    "text": "Could you halve the milk please",
+    "critical": "halve the milk",
+    "voice": "Daniel",
+    "locale": "en_GB",
+    "rate": 165,
+    "context": "latte"
+  },
+  {
+    "id": "gb-syrup",
+    "cohort": "order",
+    "text": "A hot chocolate with marshmallow syrup",
+    "critical": "marshmallow syrup",
+    "voice": "Daniel",
+    "locale": "en_GB",
+    "rate": 190
+  },
+  {
+    "id": "ie-trenta",
+    "cohort": "order",
+    "text": "A trenta cold brew with light ice",
+    "critical": "trenta cold brew with light ice",
+    "voice": "Moira",
+    "locale": "en_IE",
+    "rate": 170
+  },
+  {
+    "id": "ie-foam",
+    "cohort": "edit",
+    "text": "Leave the foam on please",
+    "critical": "leave the foam on",
+    "voice": "Moira",
+    "locale": "en_IE",
+    "rate": 185,
+    "context": "latte"
+  },
+  {
+    "id": "ie-caramel",
+    "cohort": "order",
+    "text": "One tall caramel macchiato to go",
+    "critical": "tall caramel macchiato",
+    "voice": "Moira",
+    "locale": "en_IE",
+    "rate": 175
+  },
+  {
+    "id": "in-halve",
+    "cohort": "edit",
+    "text": "Please halve the milk in my latte",
+    "critical": "halve the milk",
+    "voice": "Rishi",
+    "locale": "en_IN",
+    "rate": 180,
+    "context": "latte"
+  },
+  {
+    "id": "in-tea",
+    "cohort": "order",
+    "text": "One iced chai with oat milk",
+    "critical": "iced chai with oat milk",
+    "voice": "Rishi",
+    "locale": "en_IN",
+    "rate": 165
+  },
+  {
+    "id": "in-caramel",
+    "cohort": "order",
+    "text": "Make it a grande caramel macchiato with no drizzle",
+    "critical": "grande caramel macchiato with no drizzle",
+    "voice": "Rishi",
+    "locale": "en_IN",
+    "rate": 175
+  },
+  {
+    "id": "za-trenta",
+    "cohort": "order",
+    "text": "One trenta cold brew without ice please",
+    "critical": "trenta cold brew without ice",
+    "voice": "Tessa",
+    "locale": "en_ZA",
+    "rate": 190
+  },
+  {
+    "id": "za-milk",
+    "cohort": "edit",
+    "text": "Can I have the milk steamed",
+    "critical": "have the milk steamed",
+    "voice": "Tessa",
+    "locale": "en_ZA",
+    "rate": 170,
+    "context": "latte"
+  },
+  {
+    "id": "za-pair",
+    "cohort": "multi",
+    "text": "A flat white and a double espresso",
+    "critical": "flat white and a double espresso",
+    "voice": "Tessa",
+    "locale": "en_ZA",
+    "rate": 180
+  },
+  {
+    "id": "au-halve",
+    "cohort": "edit",
+    "text": "Actually halve the milk for me",
+    "critical": "halve the milk",
+    "voice": "Karen",
+    "locale": "en_AU",
+    "rate": 185,
+    "context": "latte"
+  },
+  {
+    "id": "au-caramel",
+    "cohort": "order",
+    "text": "A caramel macchiato with an extra shot please",
+    "critical": "caramel macchiato with an extra shot",
+    "voice": "Karen",
+    "locale": "en_AU",
+    "rate": 175
+  },
+  {
+    "id": "au-syrup",
+    "cohort": "order",
+    "text": "A shaken espresso with half the syrup",
+    "critical": "shaken espresso with half the syrup",
+    "voice": "Karen",
+    "locale": "en_AU",
+    "rate": 165
+  }
+]

@@ -1,0 +1,154 @@
+import {expect,test} from 'e2e';
+import type {Browser} from '@e2e-dev/web';
+import {installStoreFixture} from './store-fixture';
+
+type StreamHarness = {
+  frames:number; malformed:number; audible:boolean; captures:number; sockets:number; closed:number; nativeStarts:number;
+  replies:string[]; overlaps:number; tracks:MediaStreamTrack[];
+  emit(type:string,text?:string):void; disconnect():void; complete():void;
+};
+declare global {interface Window {streamFixture:StreamHarness}}
+
+async function install(browser:Browser){
+  await installStoreFixture(browser);
+  await browser.route('https://cloudassets.starbucks.com/**',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg"/>'}));
+  await browser.route('**/api/config',r=>r.fulfill({json:{voiceStreaming:true,liveAvailable:true,pricing:{available:false}}}));
+  await browser.addInitScript(()=>{
+    const h:StreamHarness=window.streamFixture={frames:0,malformed:0,audible:false,captures:0,sockets:0,closed:0,nativeStarts:0,
+      replies:[],overlaps:0,tracks:[],emit(){},disconnect(){},complete(){}};
+    let speaking=false;
+    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
+      if(speaking)h.overlaps++;
+      const audio=new AudioContext();
+      const tone=audio.createOscillator();
+      const dest=audio.createMediaStreamDestination();
+      tone.connect(dest);tone.start();await audio.resume();
+      const track=dest.stream.getAudioTracks()[0],stop=track.stop.bind(track);
+      track.stop=()=>{stop();tone.stop();void audio.close();};
+      h.captures++;h.tracks.push(track);
+      return dest.stream;
+    }});
+    class Socket {
+      readyState=1;bufferedAmount=0;onmessage?: (event:{data:string})=>void;onerror?:()=>void;
+      constructor(url:URL){
+        if(new URL(url).pathname!=='/api/voice')throw Error('Unexpected voice endpoint');
+        h.sockets++;
+        h.emit=(type,text)=>this.onmessage?.({data:JSON.stringify({type,text})});
+        h.disconnect=()=>this.onerror?.();
+        queueMicrotask(()=>h.emit('ready'));
+      }
+      send(frame:unknown){
+        if(frame==='finish')return;
+        if(speaking)h.overlaps++;
+        if(!(frame instanceof ArrayBuffer)||frame.byteLength!==1600){h.malformed++;return;}
+        h.frames++;
+        if(new Int16Array(frame).some(x=>Math.abs(x)>100))h.audible=true;
+      }
+      close(){this.readyState=3;h.closed++;}
+    }
+    Object.defineProperty(window,'WebSocket',{configurable:true,value:Socket});
+    Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:class{
+      start(){h.nativeStarts++;}
+      abort(){}
+    }});
+    Object.defineProperty(window,'SpeechSynthesisUtterance',{configurable:true,value:class{constructor(public text:string){}}});
+    Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
+      speak(u:{text:string;onend:()=>void}){
+        if(h.tracks.some(track=>track.readyState==='live'))h.overlaps++;
+        h.replies.push(u.text);speaking=true;h.complete=()=>{speaking=false;u.onend();};
+      },
+      cancel(){speaking=false;},
+    }});
+  });
+}
+
+for(const [heard,edit] of [
+  ['Have the milk.','Halve the milk.'],
+  ['Please half the milk in my latte.','Please halve the milk in my latte.'],
+  ['Actually, hard the milk for me.','Actually, halve the milk for me.'],
+])test(`streamed latte edit “${heard}” halves the milk and reaches checkout after five quiet seconds`,async({browser,app,screen})=>{
+  await install(browser);
+  const phrases=['one hot latte','add an extra shot',edit,'no foam'];
+  const received:string[]=[];
+  await browser.route('**/api/turn',route=>{
+    const input=JSON.parse(route.request.postData!);
+    expect(input.text).toBe(phrases[received.length]);
+    received.push(input.text);
+    const item=input.order.menuItems?.[0];
+    const commands=item?[{type:'update-menu',itemId:item.id,changes:{instructions:[...item.instructions,input.text]}}]:
+      [{type:'add-menu',identity:'407:Hot',size:'Grande'}];
+    return route.fulfill({json:{turnId:input.turnId,baseRevision:input.baseRevision,commands,pending:null,clarification:null}});
+  });
+  await app.open('/');
+  const cart=screen.getByRole('complementary',{name:'Your order'});
+  await screen.getByRole('button',{name:'Talk to barista'}).click();
+  let baselineMilk=0,previousFrames=0;
+  for(const [index,phrase] of phrases.entries()){
+    await expect.poll(()=>browser.evaluate(()=>window.streamFixture.frames)).toBeGreaterThan(previousFrames);
+    await expect.poll(()=>browser.evaluate(()=>window.streamFixture.audible)).toBe(true);
+    await browser.evaluate(phrase=>{
+      const h=window.streamFixture;
+      h.emit('start');h.emit('partial',phrase.split(' ')[0]);h.emit('final',phrase);
+      return null;
+    },index===2?heard:phrase);
+    await expect.poll(()=>browser.evaluate(()=>window.streamFixture.replies.length)).toBe(index+1);
+    await expect(cart.getByRole('heading',{name:'Caffè Latte',exact:true})).toHaveCount(1);
+    const cup=await browser.evaluate(()=>{
+      const line=document.querySelector('aside [data-item-id]')!;
+      const volume=(layer:string)=>Number(line.querySelector('[data-layer="'+layer+'"]')?.getAttribute('data-volume-ml'));
+      return {price:line.querySelector('[data-item-price]')?.textContent,espresso:volume('espresso'),milk:volume('milk'),foam:volume('foam')};
+    });
+    expect(cup.price).toBe(index===0?'$5.25':'$6.50');
+    expect(cup.espresso).toBeCloseTo((index===0?2:3)*22.180147,3);
+    if(index===1)baselineMilk=cup.milk;
+    if(index>=2)expect(cup.milk).toBeCloseTo(baselineMilk/2,3);
+    expect(cup.milk).toBeGreaterThan(0);
+    if(index===3)expect(cup.foam).toBe(0);
+    else expect(cup.foam).toBeGreaterThan(0);
+    const paused=await browser.evaluate(()=>{
+      const h=window.streamFixture;
+      h.emit('partial','barista echo');h.emit('final','barista echo');
+      return {frames:h.frames,active:h.tracks.some(t=>t.readyState==='live'),malformed:h.malformed,audible:h.audible};
+    });
+    previousFrames=paused.frames;
+    expect(paused.active).toBe(false);expect(paused.malformed).toBe(0);expect(paused.audible).toBe(true);
+    await browser.evaluate(()=>{window.streamFixture.complete();return null;});
+  }
+  await expect.poll(()=>browser.evaluate(()=>window.streamFixture.replies.length),{timeout:12000}).toBe(5);
+  expect(await browser.evaluate(()=>window.streamFixture.replies.at(-1))).toContain('$6.50');
+  await browser.evaluate(()=>{window.streamFixture.complete();return null;});
+  await expect(screen.getByRole('button',{name:'Talk to barista'})).toBeVisible();
+  await cart.getByRole('button',{name:'Review order'}).click();
+  const review=screen.getByRole('dialog');
+  await expect(review.getByText('$6.50',{exact:true})).toBeVisible();
+  await review.getByRole('button',{name:'Simulate payment'}).click();
+  await expect(cart.getByText('Simulated receipt only. No payment taken or café order placed.')).toBeVisible();
+  expect(received).toEqual(phrases);
+  expect(await browser.evaluate(()=>{const h=window.streamFixture;return [h.sockets,h.closed,h.overlaps,h.nativeStarts];})).toEqual([1,1,0,0]);
+});
+
+test('stream disconnect requires another tap for native fallback and End releases the microphone',async({app,browser,screen})=>{
+  await install(browser);
+  let requests=0;
+  await browser.route('**/api/turn',route=>{requests++;return route.fulfill({status:400,json:{error:'unexpected turn'}});});
+  await app.open('/');
+  const talk=screen.getByRole('button',{name:'Talk to barista'});
+  const end=screen.getByRole('button',{name:'End conversation'});
+  await talk.click();
+  await expect.poll(()=>browser.evaluate(()=>window.streamFixture.frames)).toBeGreaterThan(0);
+  await end.click();
+  await expect(talk).toBeVisible();
+  await browser.evaluate(()=>{window.streamFixture.emit('final','late order');return null;});
+  expect(await browser.evaluate(()=>window.streamFixture.closed)).toBe(1);
+  await talk.click();
+  await expect.poll(()=>browser.evaluate(()=>window.streamFixture.captures)).toBe(2);
+  await browser.evaluate(()=>{window.streamFixture.disconnect();return null;});
+  await expect(screen.getByText(/tap the mic to repeat using browser speech/i)).toBeVisible();
+  expect(await browser.evaluate(()=>{const h=window.streamFixture;return [h.nativeStarts,h.tracks.filter(t=>t.readyState==='live').length];})).toEqual([0,0]);
+  await talk.click();
+  await expect.poll(()=>browser.evaluate(()=>window.streamFixture.nativeStarts)).toBe(1);
+  await end.click();
+  await expect(talk).toBeVisible();
+  expect(await browser.evaluate(()=>document.querySelectorAll('aside [data-item-id]').length)).toBe(0);
+  expect(requests).toBe(0);
+});

@@ -25,6 +25,8 @@ npm run dev
 
 Open http://127.0.0.1:4173. Restart after source or configuration changes. Keep credentials on the server; never commit `.env`.
 
+With `VOICE_STREAMING=true` and an OpenRouter key, tapping the mic sends audio through the app server to Inworld via OpenRouter. Turn off **Stream audio to Inworld via OpenRouter** under conversation settings to use browser recognition where available. Unsupported browsers use native speech when possible. If streaming disconnects, the next tap uses browser speech if available. Repeat the interrupted request. No audio is replayed to the fallback. You can always type.
+
 Conversational ordering uses OpenRouter and sends text and relevant cart context to the configured model. The default is `perplexity/pplx-decider-v1.3:free`; provider calls can incur charges. Without a configured provider, manual menu controls remain available.
 
 Set `DECISION_MODEL` to switch compatible models. For a different provider, [register a decision adapter](docs/architecture.md#decision-engine-configuration) and set `DECISION_PROVIDER`. Restart after changing either setting.

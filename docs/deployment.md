@@ -41,6 +41,12 @@ The container runs Node as a non-root user. No Chrome or display service is inst
 
 The `standard-1` instance stops after 15 minutes of inactivity. Version changes replace it once and discard guest sessions. Authenticated `/health` reports process availability; `/status` reports safe HTTP session counters. Neither guarantees that Starbucks accepts guest creation or quotes. Store lookup uses public HTTP without guest setup. Demo estimates remain available when upstream pricing fails or the service sleeps.
 
+## Voice relay
+
+`VOICE_STREAMING=true` enables `/api/voice` when the OpenRouter key and WebSocket upgrade support are present. The checked-in Worker and example environment opt in. For an existing checkout use `VOICE_STREAMING=true npm run dev`. Set it to `false` and restart or redeploy to disable new connections. The Node server and Worker both require same-origin upgrades. Reverse proxies must forward upgrades and preserve the browser origin. Use HTTPS outside localhost.
+
+The server connects only to `inworld/inworld-stt-1.5-realtime:free` through the [OpenRouter realtime API](https://openrouter.ai/docs/guides/overview/multimodal/realtime). Model availability can change. There is no paid speech fallback. The app holds up to five seconds of unsent PCM in browser memory and stores no customer audio. Check provider data policies before use with customers. The relay limits session starts per IP separately from decision requests, caps each frame at 8 KiB and closes after 30 seconds without client frames or five minutes overall.
+
 ## Public endpoint limits
 
 Speculative voice preparation uses the same API and rate-limit quota as final submissions. Each microphone session permits at most two preparation attempts, with one active candidate. Matching final text reuses that request; a mismatch or failed preparation may require one ordinary final turn, for at most three HTTP turns per microphone session.

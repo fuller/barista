@@ -1,0 +1,122 @@
+[
+  {
+    "id": "latte",
+    "cohort": "order",
+    "text": "One latte",
+    "critical": "one latte",
+    "voice": "Samantha",
+    "rate": 190
+  },
+  {
+    "id": "shot",
+    "cohort": "edit",
+    "text": "Add an extra shot",
+    "critical": "extra shot",
+    "voice": "Daniel",
+    "rate": 170
+  },
+  {
+    "id": "milk",
+    "cohort": "edit",
+    "text": "Halve the milk",
+    "critical": "halve the milk",
+    "voice": "Samantha",
+    "rate": 170
+  },
+  {
+    "id": "foam",
+    "cohort": "edit",
+    "text": "Remove the foam",
+    "critical": "remove the foam",
+    "voice": "Daniel",
+    "rate": 190
+  },
+  {
+    "id": "coffee",
+    "cohort": "order",
+    "text": "I want a large black coffee",
+    "critical": "large black coffee",
+    "voice": "Samantha",
+    "rate": 170
+  },
+  {
+    "id": "pair",
+    "cohort": "multi",
+    "text": "One Americano and one cold brew",
+    "critical": "one americano and one cold brew",
+    "voice": "Daniel",
+    "rate": 170
+  },
+  {
+    "id": "oat",
+    "cohort": "order",
+    "text": "A grande iced oat milk latte with an extra shot",
+    "critical": "grande iced oat milk latte with an extra shot",
+    "voice": "Samantha",
+    "rate": 190
+  },
+  {
+    "id": "drizzle",
+    "cohort": "order",
+    "text": "A caramel macchiato with no vanilla and extra caramel drizzle",
+    "critical": "caramel macchiato with no vanilla and extra caramel drizzle",
+    "voice": "Daniel",
+    "rate": 170
+  },
+  {
+    "id": "syrup",
+    "cohort": "multi",
+    "text": "One trenta cold brew and a shaken espresso with half the syrup",
+    "critical": "one trenta cold brew and a shaken espresso with half the syrup",
+    "voice": "Samantha",
+    "rate": 170
+  },
+  {
+    "id": "sizes",
+    "cohort": "multi",
+    "text": "A tall hot latte and a venti iced latte",
+    "critical": "tall hot latte and a venti iced latte",
+    "voice": "Daniel",
+    "rate": 190
+  },
+  {
+    "id": "target",
+    "cohort": "edit",
+    "text": "Make the second one decaf",
+    "critical": "second one decaf",
+    "voice": "Samantha",
+    "rate": 170
+  },
+  {
+    "id": "mocha",
+    "cohort": "order",
+    "text": "A mocha with two pumps of vanilla and cold foam",
+    "critical": "mocha with two pumps of vanilla and cold foam",
+    "voice": "Daniel",
+    "rate": 170
+  },
+  {
+    "id": "four",
+    "cohort": "multi",
+    "text": "A latte with oat milk and an Americano and a cold brew with vanilla and a cappuccino",
+    "critical": "latte with oat milk and an americano and a cold brew with vanilla and a cappuccino",
+    "voice": "Samantha",
+    "rate": 190
+  },
+  {
+    "id": "resize",
+    "cohort": "edit",
+    "text": "Actually make that a medium",
+    "critical": "make that a medium",
+    "voice": "Daniel",
+    "rate": 170
+  },
+  {
+    "id": "finish",
+    "cohort": "close",
+    "text": "No thanks that's everything",
+    "critical": "no thanks thats everything",
+    "voice": "Samantha",
+    "rate": 170
+  }
+]

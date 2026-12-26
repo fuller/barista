@@ -11,6 +11,7 @@
     "test:e2e": "E2E_TELEMETRY_DISABLED=1 e2e run --no-cache",
     "check": "tsc --noEmit",
     "eval": "node scripts/evaluate-menu.mjs",
+    "eval:voice": "node scripts/evaluate-voice.mjs",
     "eval:menu": "node scripts/evaluate-menu.mjs",
     "start": "node scripts/start.mjs",
     "benchmark:menu": "node scripts/benchmark-menu-latency.mjs",
@@ -30,6 +31,7 @@
     "@xstate/react": "6.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "ws": "8.21.0",
     "xstate": "5.33.4"
   },
   "devDependencies": {

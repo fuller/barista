@@ -8,10 +8,12 @@ import {diffOrder} from '../ui/order-diff.mjs';
 import {modifierFeedback} from './modifier-feedback.mjs';
 import {requestTurn} from './turn-client.mjs';
 import {buildTurnRequest} from './turn-request.mjs';
+import {correctTranscript,speechLead} from './transcript.mjs';
 import {buildVoicePreview} from './voice-preview.mjs';
 import {createVoicePreparation} from './voice-preparation.machine.ts';
 import type {PreparedVoiceCandidate} from './voice-preparation.machine.ts';
-import {createVoiceInput,createVoiceOutput} from '../adapters/voice.ts';
+import {createStreamingInput,streamingSupported} from '../adapters/streaming-input.ts';
+import {createVoiceInput,createVoiceOutput,type VoiceCallbacks} from '../adapters/voice.ts';
 import {createLocalTurnTiming} from '../ui/local-turn-timing.ts';
 import type {LocalTurnTiming} from '../ui/local-turn-timing.ts';
 
@@ -24,17 +26,18 @@ type Result={data:TurnResponse;next:Order;submission:Submission};
 type Preview=ReturnType<typeof buildVoicePreview>;
 export type CloseoutQuote={revision:number;storeId:string;expiresAt:number;totalCents:number};
 export type OrderingInput={order:Order;silenceMs?:number;request?:typeof requestTurn;createVoiceInput?:typeof createVoiceInput;createVoiceOutput?:typeof createVoiceOutput;timing?:Timing;makeId?:()=>string;preparationOptions?:Pick<Parameters<typeof createVoicePreparation>[0],'setTimer'|'clearTimer'|'delayMs'>};
-type Runtime={voice:ReturnType<typeof createVoiceInput>|null;output:ReturnType<typeof createVoiceOutput>|null;preparation:Preparation|null;traces:Map<string,ReturnType<Timing['fork']>>};
+type Runtime={callbacks?:VoiceCallbacks;voice:ReturnType<typeof createVoiceInput>|null;output:ReturnType<typeof createVoiceOutput>|null;preparation:Preparation|null;traces:Map<string,ReturnType<Timing['fork']>>};
 const preparedCommits=new WeakMap<Runtime,Order>();
 type BaristaNotice={kind:'question'|'price'|'change';text:string};
-export type OrderingContext={notice:BaristaNotice|null;conversation:boolean;closeoutArmed:boolean;finishAfterFrame:boolean;closeoutQuote:CloseoutQuote|null;reply:string|null;storeId:string|null;order:Order;change:{before:Order;after:Order;diff:ReturnType<typeof diffOrder>}|null;pending:PendingClarification|null;messages:{role:'assistant'|'user';text:string}[];error:string;metrics:DecisionMetrics|null;interim:string;preview:Preview;voiceSupported:boolean;replies:boolean;localTiming:LocalTurnTiming|null;pendingFrame:{id:string;revision:number}|null;connection:{ready:boolean;available:boolean;error:string};voiceRevision:number|null;submission:Submission|null;input:OrderingInput;timing:Timing;runtime:Runtime};
+export type OrderingContext={notice:BaristaNotice|null;conversation:boolean;closeoutArmed:boolean;finishAfterFrame:boolean;closeoutQuote:CloseoutQuote|null;reply:string|null;storeId:string|null;order:Order;change:{before:Order;after:Order;diff:ReturnType<typeof diffOrder>}|null;pending:PendingClarification|null;messages:{role:'assistant'|'user';text:string}[];error:string;metrics:DecisionMetrics|null;interim:string;voiceLead:string;preview:Preview;voiceSupported:boolean;streaming:boolean;replies:boolean;localTiming:LocalTurnTiming|null;pendingFrame:{id:string;revision:number}|null;connection:{ready:boolean;available:boolean;error:string};voiceRevision:number|null;submission:Submission|null;input:OrderingInput;timing:Timing;runtime:Runtime};
 export type OrderingEvent=
  |{type:'STORE.CHANGED';storeId:string|null}
  |{type:'STORE.RESOLVED';storeId:string}
  |{type:'CONNECTION.CHANGED';ready:boolean;available:boolean;error:string}
  |{type:'ORDER.SUBMIT';text:string}|{type:'VOICE.FINAL';text:string}
  |{type:'CONVERSATION.START'}|{type:'CONVERSATION.END'}|{type:'REPLY.ENDED'}|{type:'REPLY.ERROR'}|{type:'VOICE.START'}|{type:'VOICE.FINISH'}|{type:'VOICE.INTERIM';text:string}
- |{type:'VOICE.ERROR';message:string;reason?:'silence'}|{type:'VOICE.SPEECH_STARTED'}|{type:'VOICE.SPEECH_ENDED'}|{type:'VOICE.READY';supported:boolean}
+ |{type:'VOICE.CONFIGURE';streaming:boolean}
+ |{type:'VOICE.ERROR';message:string;reason?:'silence'|'transport'}|{type:'VOICE.SPEECH_STARTED'}|{type:'VOICE.SPEECH_ENDED'}|{type:'VOICE.READY';supported:boolean}
  |{type:'PRICE.CHANGED';quote:CloseoutQuote|null}
  |{type:'PREPARATION.STARTED'}|{type:'PREPARATION.PREVIEW';response:TurnResponse|null;candidate?:Candidate}
  |{type:'ORDER.COMMIT';commands:Command[]}|{type:'ORDER.RESET';catalogVersion:string}
@@ -44,9 +47,27 @@ export type OrderingEvent=
 const canListen=(context:OrderingContext)=>context.connection.ready&&context.connection.available&&context.voiceSupported;
 const errorText=(error:unknown,fallback='Could not reach the order service.')=>error instanceof Error?error.message:fallback;
 function preflight(context:OrderingContext,text:string){if(!text.trim())return '';if(!context.connection.ready)return 'Connecting to live ordering…';if(!context.connection.available)return context.connection.error||'Live ordering is unavailable. Configure the server API key, then retry connection.';if(text.trim().length>600)return 'Keep your order to 600 characters or fewer.';return '';}
-function clearResources(context:OrderingContext,preserveTiming=false){const r=context.runtime;r.preparation?.cancel();r.traces.clear();r.voice?.stop();r.output?.stop();context.submission?.controller.abort();if(!preserveTiming)context.timing.cancel();}
+function clearResources(context:OrderingContext,submittingSpeech=false){
+ const r=context.runtime;
+ r.preparation?.cancel();
+ r.traces.clear();
+ if(submittingSpeech&&context.conversation&&r.voice?.pauseTurn)r.voice.pauseTurn();
+ else r.voice?.stop();
+ r.output?.stop();
+ context.submission?.controller.abort();
+ if(!submittingSpeech)context.timing.cancel();
+}
+function selectVoice(context:OrderingContext,enabled:boolean){
+ const runtime=context.runtime;
+ if(!runtime.callbacks)return {};
+ const streaming=enabled&&streamingSupported();
+ if(streaming===context.streaming)return {};
+ runtime.voice?.dispose();
+ runtime.voice=(streaming?createStreamingInput:context.input.createVoiceInput??createVoiceInput)(runtime.callbacks);
+ return {streaming,voiceSupported:runtime.voice.supported};
+}
 function acceptOrder(context:OrderingContext,next:Order){return {order:next,change:{before:context.order,after:next,diff:diffOrder(context.order,next)}};}
-const cleared={conversation:false,closeoutArmed:false,finishAfterFrame:false,reply:null,interim:'',preview:null,voiceRevision:null,pendingFrame:null,localTiming:null,submission:null};
+const cleared={conversation:false,closeoutArmed:false,finishAfterFrame:false,reply:null,interim:'',voiceLead:'',preview:null,voiceRevision:null,pendingFrame:null,localTiming:null,submission:null};
 
 const hasItems=(order:Order)=>order.items.length+(order.menuItems?.length??0)>0;
 const canCloseout=(context:OrderingContext)=>context.conversation&&context.closeoutArmed&&!context.pending&&!context.order.confirmed&&hasItems(context.order);
@@ -63,7 +84,7 @@ function beginListening(context:OrderingContext){
  context.timing.begin(context.order.revision);
  context.runtime.preparation?.begin({revision:context.order.revision,order:buildTurnRequest({order:context.order}).order,pending:context.pending?.revision===context.order.revision?context.pending:null});
  context.runtime.voice?.start();
- return {error:'',interim:'',preview:null,voiceRevision:context.order.revision};
+ return {error:'',interim:'',voiceLead:'',preview:null,voiceRevision:context.order.revision};
 }
 
 export const orderingMachine=setup({
@@ -82,7 +103,8 @@ export const orderingMachine=setup({
     onEvent:(name,candidate)=>{if(!candidate)return;if(name==='preparationStarted'){r.traces.set(candidate.turnId,context.timing.fork());sendBack({type:'PREPARATION.STARTED'});}r.traces.get(candidate.turnId)?.mark(name);},
     onPreview:(response,candidate)=>sendBack({type:'PREPARATION.PREVIEW',response,candidate}),
    });
-   r.voice=(context.input.createVoiceInput??createVoiceInput)({onTranscript:text=>sendBack({type:'VOICE.FINAL',text}),onInterimTranscript:text=>sendBack({type:'VOICE.INTERIM',text}),onError:(message,reason)=>sendBack({type:'VOICE.ERROR',message,reason}),onState:()=>{},onTiming:name=>{context.timing.mark(name);if(name==='speechStart')sendBack({type:'VOICE.SPEECH_STARTED'});if(name==='speechEnd')sendBack({type:'VOICE.SPEECH_ENDED'});}});
+   r.callbacks={onTranscript:text=>sendBack({type:'VOICE.FINAL',text}),onInterimTranscript:text=>sendBack({type:'VOICE.INTERIM',text}),onError:(message,reason)=>sendBack({type:'VOICE.ERROR',message,reason}),onState:()=>{},onTiming:name=>{context.timing.mark(name);if(name==='speechStart')sendBack({type:'VOICE.SPEECH_STARTED'});if(name==='speechEnd')sendBack({type:'VOICE.SPEECH_ENDED'});}};
+   r.voice=(context.input.createVoiceInput??createVoiceInput)(r.callbacks);
    sendBack({type:'VOICE.READY',supported:r.voice.supported});
    return ()=>{r.preparation?.dispose();r.traces.clear();r.voice?.dispose();r.output?.stop();context.timing.cancel();};
   }),
@@ -118,14 +140,16 @@ export const orderingMachine=setup({
   clear:assign(({context})=>{clearResources(context);return {...cleared,localTiming:context.localTiming};}),
   submit:assign(({context,event})=>{
    if(event.type!=='ORDER.SUBMIT'&&event.type!=='VOICE.FINAL')return {};
-   const text=event.text.trim(),spoken=event.type==='VOICE.FINAL';
+   const spoken=event.type==='VOICE.FINAL';
+   const raw=event.text.trim();
+   const text=spoken?correctTranscript(raw,context.order,!!context.pending,context.voiceLead):raw;
 
    const prepared=spoken?context.runtime.preparation?.take(text,context.order.revision)??null:null;
    const trace=prepared?context.runtime.traces.get(prepared.turnId):undefined;
    clearResources(context,spoken);
    const id=prepared?.turnId??(context.input.makeId??(()=>crypto.randomUUID()))();
    if(spoken){context.timing.bind(id,context.order.revision);trace?.adopt(id);context.timing.mark('submit',id);}
-   return {...cleared,notice:null,localTiming:spoken?context.localTiming:null,conversation:spoken&&context.conversation,closeoutArmed:spoken&&context.closeoutArmed,error:'',messages:[...context.messages,{role:'user' as const,text}],submission:{id,revision:context.order.revision,order:context.order,pending:context.pending?.revision===context.order.revision?context.pending:null,text,spoken,prepared,controller:prepared?.controller??new AbortController()}};
+   return {...cleared,notice:null,localTiming:spoken?context.localTiming:null,conversation:spoken&&context.conversation,closeoutArmed:spoken&&context.closeoutArmed,error:'',messages:[...context.messages,{role:'user' as const,text:raw}],submission:{id,revision:context.order.revision,order:context.order,pending:context.pending?.revision===context.order.revision?context.pending:null,text,spoken,prepared,controller:prepared?.controller??new AbortController()}};
   }),
   rejectSubmit:assign(({context,event})=>event.type==='ORDER.SUBMIT'||event.type==='VOICE.FINAL'?{error:preflight(context,event.text)}:{}),
   prepareCommit:enqueueActions(({context,event,enqueue})=>{
@@ -152,18 +176,24 @@ export const orderingMachine=setup({
   }),
   stopCapture:assign(({context})=>{
    clearResources(context);
-   return {interim:'',preview:null,voiceRevision:null};
+   return {interim:'',voiceLead:'',preview:null,voiceRevision:null};
   }),
   closeout:assign(({context})=>{
+   context.runtime.voice?.stop();
    const answer=closeoutMessage(context);
    return {...cleared,notice:{kind:'price' as const,text:answer},conversation:true,localTiming:context.localTiming,reply:context.replies&&context.runtime.output?.supported?answer:null,messages:[...context.messages,{role:'assistant' as const,text:answer}]};
   }),
-  interim:assign(({context,event})=>{if(event.type!=='VOICE.INTERIM'||context.voiceRevision!==context.order.revision)return {};context.runtime.preparation?.update(event.text);return {interim:event.text};}),
+  interim:assign(({context,event})=>{
+   if(event.type!=='VOICE.INTERIM'||context.voiceRevision!==context.order.revision)return {};
+   const interim=correctTranscript(event.text.trim(),context.order,!!context.pending,context.voiceLead);
+   context.runtime.preparation?.update(interim);
+   return {interim,voiceLead:speechLead(interim,context.voiceLead)};
+  }),
   preview:assign(({context,event})=>event.type==='PREPARATION.PREVIEW'?{preview:event.response&&event.candidate&&context.voiceRevision===event.candidate.revision&&context.order.revision===event.candidate.revision?buildVoicePreview(context.order,event.response):null}:{}),
  },
 }).createMachine({
  id:'ordering',initial:'idle',
- context:({input})=>({notice:null,conversation:false,closeoutArmed:false,finishAfterFrame:false,closeoutQuote:null,reply:null,storeId:null,order:input.order,change:null,pending:null,messages:[greeting],error:'',metrics:null,interim:'',preview:null,voiceSupported:false,replies:true,localTiming:null,pendingFrame:null,connection:{ready:false,available:false,error:''},voiceRevision:null,submission:null,input,timing:input.timing??createLocalTurnTiming(),runtime:{voice:null,output:null,preparation:null,traces:new Map()}}),
+ context:({input})=>({notice:null,conversation:false,closeoutArmed:false,finishAfterFrame:false,closeoutQuote:null,reply:null,storeId:null,order:input.order,change:null,pending:null,messages:[greeting],error:'',metrics:null,interim:'',voiceLead:'',preview:null,voiceSupported:false,streaming:false,replies:true,localTiming:null,pendingFrame:null,connection:{ready:false,available:false,error:''},voiceRevision:null,submission:null,input,timing:input.timing??createLocalTurnTiming(),runtime:{voice:null,output:null,preparation:null,traces:new Map()}}),
  invoke:{id:'resources',src:'resources',input:({context})=>({context})},
  on:{
   'STORE.CHANGED':{target:'.idle',actions:['clear',assign(({event})=>({storeId:event.storeId,notice:null,closeoutQuote:null,pending:null,error:'',metrics:null}))]},
@@ -176,6 +206,7 @@ export const orderingMachine=setup({
    const notice=context.notice?.kind==='price'?{kind:'price' as const,text:closeoutMessage(context,closeoutQuote)}:context.notice;
    return {closeoutQuote,notice};
   })},
+  'VOICE.CONFIGURE':{guard:({context})=>!context.conversation&&context.voiceRevision===null,actions:assign(({context,event})=>selectVoice(context,event.streaming))},
   'VOICE.READY':{actions:assign(({event})=>({voiceSupported:event.supported}))},
   'CONNECTION.CHANGED':[{guard:({context,event})=>context.conversation&&(!event.ready||!event.available),target:'.idle',actions:['clear',assign(({event})=>({connection:{ready:event.ready,available:event.available,error:event.error},error:event.error}))]},{actions:assign(({context,event})=>({connection:{ready:event.ready,available:event.available,error:event.error},error:context.error==='Connecting to live ordering…'&&event.ready?'':context.error}))}],
   'ERROR.CHANGED':{actions:assign(({event})=>({error:event.message}))},
@@ -193,14 +224,17 @@ export const orderingMachine=setup({
   'UI.FRAME_PAINTED':{guard:'frameMatches',actions:assign(({context,event})=>{context.timing.mark('nextFrame',event.turnId);return {localTiming:context.timing.complete(event.turnId,event.revision),pendingFrame:null};})},
  },
  states:{
-  idle:{},clarifying:{},failed:{},
+  idle:{},clarifying:{},failed:{entry:({context})=>context.runtime.voice?.stop()},
   listening:{type:'parallel',states:{
    capture:{initial:'active',states:{
     active:{tags:['listening'],initial:'capturing',on:{
      'VOICE.FINISH':{actions:({context})=>context.runtime.voice?.finish()},
      'VOICE.INTERIM':{actions:'interim'},
      'VOICE.FINAL':[{guard:'validSubmit',target:'#ordering.submitting',actions:'submit'},{target:'#ordering.idle',actions:['rejectSubmit','clear']}],
-     'VOICE.ERROR':[{guard:({context,event})=>event.reason==='silence'&&canCloseout(context),target:'ended',actions:'stopCapture'},{target:'#ordering.failed',actions:['clear',assign(({event})=>({error:event.message}))]}],
+     'VOICE.ERROR':[{guard:({context,event})=>context.streaming&&event.reason==='transport',target:'#ordering.failed',actions:['clear',assign(({context})=>{
+      const fallback=selectVoice(context,false);
+      return {...fallback,error:fallback.voiceSupported?'Inworld disconnected. Tap the mic to repeat using browser speech.':'Voice disconnected. Type your order instead.'};
+     })]},{guard:({context,event})=>event.reason==='silence'&&canCloseout(context),target:'ended',actions:'stopCapture'},{target:'#ordering.failed',actions:['clear',assign(({event})=>({error:event.message}))]}],
      'PREPARATION.STARTED':{target:'.preparing'},
      'PREPARATION.PREVIEW':[{guard:({event})=>Boolean(event.response),target:'.preview',actions:'preview'},{target:'.capturing',actions:'preview'}],
     },states:{capturing:{},preparing:{tags:['preparing']},preview:{}}},

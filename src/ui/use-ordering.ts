@@ -5,10 +5,13 @@ import {createOrder} from '../domain/order.mjs';
 import {defaultCatalogService} from '../catalog/service.mjs';
 import {orderingMachine,type CloseoutQuote} from '../application/ordering-machine.ts';
 
-export function useOrdering(connection:{ready:boolean;available:boolean;error:string}){
+export function useOrdering(connection:{ready:boolean;available:boolean;error:string},streaming=false){
  const [initialOrder]=useState(()=>createOrder(defaultCatalogService.version));
  const actor=useActorRef(orderingMachine,{input:{order:initialOrder}});
  const snapshot=useSelector(actor,state=>state);
+ useLayoutEffect(()=>{
+  actor.send({type:'VOICE.CONFIGURE',streaming});
+ },[actor,streaming]);
  useLayoutEffect(()=>{
   actor.send({type:'CONNECTION.CHANGED',...connection});
  },[actor,connection.ready,connection.available,connection.error]);
@@ -43,6 +46,7 @@ export function useOrdering(connection:{ready:boolean;available:boolean;error:st
    if(state.hasTag('listening'))actor.send({type:'VOICE.FINAL',text});
    else actor.send({type:'ORDER.SUBMIT',text});
   },
+  selectStreaming(enabled:boolean){actor.send({type:'VOICE.CONFIGURE',streaming:enabled});},
   startConversation(){actor.send({type:'CONVERSATION.START'});},
   endConversation(){actor.send({type:'CONVERSATION.END'});},
   startVoice(){actor.send({type:'VOICE.START'});},

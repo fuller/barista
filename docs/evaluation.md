@@ -1,5 +1,36 @@
 # Evaluation
 
+## Streaming speech
+
+Run `npm run eval:voice` to check the 15 original reference cases offline. Use `--suite accents` for 18 additional utterances across six macOS English voices (US, UK, Ireland, India, South Africa and Australia). The `cafe` suite mixes the same 18 recordings with three synthetic conversations, equipment noise, steam and cup impacts. Each voice gets one example at 5, 10 and 15 dB whole-clip signal-to-noise ratio. Within each voice, each level uses a different phrase. Compare each noisy clip to its own clean recording.
+
+Generate once on macOS with the selected voices installed. The generator writes speech to WAV files. Live evaluation streams PCM from those files without opening the microphone or playing audio through speakers. Preserve the WAV files in ignored `work/voice-eval/` to repeat a comparison. The accents command generates the source and background files for both new suites. Only use approved synthetic audio, mono 16 kHz PCM16, at most ten seconds per clip.
+
+```sh
+npm run eval:voice -- --generate
+npm run eval:voice -- --suite accents --generate
+VOICE_STREAMING=true npm run dev
+```
+
+In a second terminal run each suite independently. Each sends at most 90 seconds through the relay on port 4173, including two seconds of trailing silence per turn. There are no decision calls.
+
+```sh
+npm run eval:voice -- --live
+npm run eval:voice -- --suite accents --live
+npm run eval:voice -- --suite cafe --live
+```
+
+Reports retain interim text, raw finals, clip and vocabulary hashes, exact matches, critical phrases, word error rate, timing and every correction. Both scores use the same provider output. The corrector sees only speech for the current turn and prior cart state. Older captures without partials can only replay final text. It runs on interim and final speech before request reuse. Typed text stays literal. Missing, split and premature finals fail. A nonzero exit is intentional if any corrected case misses or the transport fails. After a missing or split final, the runner can start one fresh connection for the remaining cases. It never retries a failed clip. Unplayed cases stay in the denominator.
+
+- Recheck local corrections offline with `npm run eval:voice -- --suite cafe --rescore path/to/report.json`.
+- Compare recorded corrected transcripts with `npm run eval:voice -- --suite cafe --compare-corrected before.json after.json`. This preserves the rules used during each run. Both comparison commands use original provider timing. Check the separate local processing times for any added delay.
+- Compare raw recognition releases with `npm run eval:voice -- --suite cafe --compare before.json after.json`. The comparator requires matching audio hashes, flags lost exact matches and compares latency on jointly correct clips.
+- Measure final latency from the last audible sample of the clean reference. This excludes connection setup. Partial timing starts at clip onset. Local processing time is measured separately and added to the paired estimate. At these sample counts, each suite’s p95 is its slowest valid final.
+
+These small synthetic sets measure transcription. Test real speakers and hardware separately. The Chromium checks in `tests/streaming-flow.e2e.ts` use a synthetic microphone with controlled transcripts and decisions to verify corrections, cup layers, prices, checkout and native fallback.
+
+## Menu decisions
+
 Eight authored corpora exercise full-menu identity, size, quantity, literal requests, prior history and atomic clarification:
 
 | Corpus | Cases | Role |

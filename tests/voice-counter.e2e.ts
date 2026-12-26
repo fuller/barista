@@ -16,11 +16,43 @@ for(const width of [1440,390])test(`voice counter starts quiet with inline order
  await expect(screen.getByLabel('Tell us your order',{exact:true})).toHaveCount(0);
  const cart=screen.getByRole('complementary',{name:'Your order',exact:true});await expect(cart).toBeVisible();
  expect(await browser.evaluate(()=>(window as unknown as {counterStarts:number}).counterStarts)).toBe(0);
+ expect(await browser.evaluate(()=>{
+  const mic=document.querySelector('.talk-button')!.getBoundingClientRect();
+  const order=document.querySelector('.counter-order')!.getBoundingClientRect();
+  const tools=document.querySelector('.counter-tools')!.getBoundingClientRect();
+  return mic.width===mic.height && Math.abs(mic.left+mic.width/2-document.documentElement.clientWidth/2)<1 &&
+   document.querySelector('button,a,input,summary')===document.querySelector('.talk-button') &&
+   mic.top<48 && order.top>=mic.bottom && tools.top>=order.bottom;
+ })).toBe(true);
  await app.screenshot(`voice-counter-default-${width}`);
+ const micAnimations=()=>browser.evaluate(()=>{
+  const mic=document.querySelector('.talk-button')!;
+  return [getComputedStyle(mic.querySelector('svg')!).animationName,getComputedStyle(mic,'::before').animationName,getComputedStyle(mic,'::after').animationName];
+ });
+ const still=['none','none','none'];
+ const micState=()=>browser.evaluate(()=>{
+  const button=document.querySelector('.talk-button')!;
+  return [button.getAttribute('aria-pressed'),button.querySelector('svg path')?'mic':'stop'];
+ });
+ expect(await micState()).toEqual(['false','mic']);
+ await browser.emulateMedia({reducedMotion:'no-preference'});
+ expect(await micAnimations()).toEqual(still);
  await screen.getByRole('button',{name:'Talk to barista',exact:true}).click();
  await expect(screen.getByRole('button',{name:'End conversation',exact:true})).toBeVisible();
  expect(await browser.evaluate(()=>(window as unknown as {counterStarts:number}).counterStarts)).toBe(1);
+ expect(await micState()).toEqual(['true','stop']);
+ await expect.poll(micAnimations).toEqual(['mic-pulse','listening-ring','listening-ring']);
+ await browser.emulateMedia({reducedMotion:'reduce'});
+ await expect.poll(micAnimations).toEqual(still);
+ await browser.emulateMedia({reducedMotion:'no-preference'});
  await screen.getByRole('button',{name:'End conversation',exact:true}).click();
+ await expect.poll(micAnimations).toEqual(still);
+ expect(await micState()).toEqual(['false','mic']);
+ await screen.getByRole('button',{name:'Talk to barista',exact:true}).click();
+ await expect.poll(micState).toEqual(['true','stop']);
+ await screen.getByRole('button',{name:'End conversation',exact:true}).click();
+ await expect.poll(micState).toEqual(['false','mic']);
+ expect(await browser.evaluate(()=>(window as unknown as {counterStarts:number}).counterStarts)).toBe(2);
  await screen.getByRole('button',{name:'Browse menu',exact:true}).click();
  await expect(screen.getByRole('region',{name:'Full menu',exact:true})).toBeVisible();
  expect(await browser.evaluate(()=>document.querySelectorAll('[data-menu-identity]').length)).toBe(313);

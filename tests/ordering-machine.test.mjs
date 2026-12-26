@@ -473,3 +473,66 @@ test('a new item with an unsupported custom request does not falsely confirm it'
   assert.equal(h.context().order.menuItems.length,1);
  }finally{h.actor.stop();}
 });
+
+test('corrects speech before preparation and reuses the request when the final already matches',async t=>{
+ const h=harness(async input=>response(input));
+ t.after(()=>h.actor.stop());
+ h.actor.send({type:'VOICE.START'});
+ h.voice.onInterimTranscript('one Trent a cold brew');
+ h.fire();
+ await flush();
+ assert.equal(h.calls[0].input.text,'one trenta cold brew');
+ h.voice.onTranscript('one trenta cold brew');
+ await flush();
+ assert.equal(h.calls.length,1);
+ assert.equal(h.context().order.revision,1);
+});
+
+test('voice corrections use the current menu line and typed submissions remain literal',async t=>{
+ for(const spoken of [true,false]){
+  const h=harness(()=>new Promise(()=>{}));
+  t.after(()=>h.actor.stop());
+  h.actor.send({type:'ORDER.COMMIT',commands:[{type:'add-menu',identity:'407:Hot',size:'Grande'}]});
+  if(spoken){
+   h.actor.send({type:'VOICE.START'});
+   h.voice.onTranscript('Have the milk.');
+  }else h.actor.send({type:'ORDER.SUBMIT',text:'Have the milk.'});
+  assert.equal(h.calls[0].input.text,spoken?'Halve the milk.':'Have the milk.');
+ }
+});
+
+test('same-turn evidence repairs a misheard lead without losing the final modifiers or a prepared request',async t=>{
+ const h=harness(()=>new Promise(()=>{}));
+ t.after(()=>h.actor.stop());
+ h.actor.send({type:'VOICE.START'});
+ h.voice.onInterimTranscript('Make it a grand caramel marshmallow with vanilla');
+ h.voice.onInterimTranscript('Make a grand caramel marshmallow with no drizzle.');
+ h.fire();
+ assert.equal(h.calls[0].input.text,'Make it a grande caramel macchiato with no drizzle.');
+ h.voice.onTranscript('Make a grand caramel marshyato with no drizzle.');
+ assert.equal(h.calls.length,1);
+ assert.equal(h.context().submission.text,h.calls[0].input.text);
+ assert.equal(h.context().messages.at(-1).text,'Make a grand caramel marshyato with no drizzle.');
+});
+
+test('withdrawn speech cannot supply a new voice lead',t=>{
+ const h=harness(()=>new Promise(()=>{}));
+ t.after(()=>h.actor.stop());
+ h.actor.send({type:'VOICE.START'});
+ h.voice.onInterimTranscript('One trenta cold brew');
+ h.voice.onInterimTranscript('');
+ h.voice.onTranscript('Want Trent a cold brew?');
+ assert.equal(h.calls[0].input.text,'Want trenta cold brew?');
+});
+
+test('brief recognition drift retains only a corroborated opening, never a previous drink or modifier',t=>{
+ const h=harness(()=>new Promise(()=>{}));
+ t.after(()=>h.actor.stop());
+ h.actor.send({type:'VOICE.START'});
+ h.voice.onInterimTranscript('Make it a grand caramel latte');
+ h.voice.onInterimTranscript('Make a vibrant caramel marshmallow with no sugar');
+ h.voice.onInterimTranscript('Make a grand caramel marshmallow with no drizzle.');
+ h.voice.onTranscript('Make a grand caramel marshmallow with no drizzle.');
+ assert.equal(h.calls.length,1);
+ assert.equal(h.calls[0].input.text,'Make it a grande caramel macchiato with no drizzle.');
+});

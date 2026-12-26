@@ -1,3 +1,4 @@
+import {workerVoiceUpgrade} from './voice-relay.mjs';
 import {readLimitedJson} from '../limited-json.mjs';
 import {validateOrder,applyCommands} from '../domain/order.mjs';
 import {createRegistry} from '../adapters/registry.mjs';
@@ -55,6 +56,15 @@ async function routeApi(request,env,registry,decisionCache){
  const schedulingValid=['sequential','guarded-overlap'].includes(scheduling);
  const requestedProfile=env.MENU_QUESTION_PROFILE===undefined?DEFAULT_MENU_PROFILE:env.MENU_QUESTION_PROFILE;
  const questionProfile=menuQuestionProfiles.has(requestedProfile)?requestedProfile:null;
+ const upgradeVoice=env.voiceRuntime?.upgrade??(typeof WebSocketPair==='function'?workerVoiceUpgrade:null);
+ const voiceStreaming=Boolean(env.VOICE_STREAMING==='true'&&env.OPENROUTER_API_KEY?.trim()&&upgradeVoice&&admissionConfigured(env));
+ if(path==='/api/voice'){
+  if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return json({error:'WebSocket upgrade required'},426);
+  if(request.headers.get('Origin')!==new URL(request.url).origin||request.headers.get('Sec-Fetch-Site')==='cross-site')return json({error:'Origin not allowed'},403);
+  if(!voiceStreaming)return json({error:'Voice unavailable'},503);
+  const denied=await admitTurn(request,env,'voice');if(denied)return denied;
+  return upgradeVoice(env.OPENROUTER_API_KEY);
+ }
  if(path==='/api/menu-directory'){
   if(request.method!=='GET')return json({error:'Method not allowed'},405);
   const etag=menuDirectoryEtag(menuDirectory),headers={'Cache-Control':'public, max-age=300','ETag':etag,'X-Content-Type-Options':'nosniff'};
@@ -68,7 +78,7 @@ async function routeApi(request,env,registry,decisionCache){
  if(path==='/api/config'&&request.method==='GET'){
   const available=pricingServiceConfigured(env),session=available?readExistingQuoteSession(request):null;
   const cacheScope=session?await quoteCacheScope(session):null;
-  const response=json({provider,model,questionProfile,scheduling:schedulingValid?scheduling:null,liveAvailable:admissionConfigured(env)&&schedulingValid&&questionProfile!==null&&registry.configure(provider,env)!==null,pricing:{estimated:false,taxCalculated:true,available,cacheScope}});
+  const response=json({provider,model,questionProfile,voiceStreaming,scheduling:schedulingValid?scheduling:null,liveAvailable:admissionConfigured(env)&&schedulingValid&&questionProfile!==null&&registry.configure(provider,env)!==null,pricing:{estimated:false,taxCalculated:true,available,cacheScope}});
   return response;
  }
  if(path==='/api/stores'){const denied=await admitTurn(request,env,'stores');if(denied)return denied;return handleStoresApi(request,env);}

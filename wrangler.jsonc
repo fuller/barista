@@ -8,6 +8,7 @@
   "preview_urls": false,
   "build": { "command": "npm run build" },
   "vars": {
+    "VOICE_STREAMING": "true",
     "DECISION_PROVIDER": "decider",
     "DECISION_MODEL": "perplexity/pplx-decider-v1.3:free",
     "MENU_QUESTION_PROFILE": "lean-v10",

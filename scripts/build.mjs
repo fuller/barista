@@ -47,6 +47,11 @@ for (const file of outputFiles) {
   await writeFile(`dist/client${url}`, file.contents);
 }
 
+const processorPath = '/assets/voice-processor.js';
+const processor = await readFile('src/adapters/voice-processor.js','utf8');
+assets[processorPath] = {body: processor, type: types['.js']};
+await writeFile('dist/client' + processorPath, processor);
+
 const template = await readFile('index.html', 'utf8');
 const html = template
   .replace('/src/ui/main.tsx', urls['.js'])
@@ -71,7 +76,7 @@ export default {
     return new Response(request.method === 'HEAD' ? null : asset.body, {
       headers: {
         'Content-Type': asset.type,
-        'Cache-Control': path === '/' ? 'no-cache' : 'public, max-age=31536000, immutable',
+        'Cache-Control': path === '/' || path === '${processorPath}' ? 'no-cache' : 'public, max-age=31536000, immutable',
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'same-origin',
         'Permissions-Policy': 'microphone=(self)',

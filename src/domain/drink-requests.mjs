@@ -120,6 +120,11 @@ export function* drinkRequestPhrases(instructions = [], onUnresolved = () => {},
   const product = { names, form };
   for (const instruction of instructions) {
     let note = instruction.toLowerCase().replaceAll('’', "'").replace(/"[^"]*"|“[^”]*”|‘[^’]*’|(?<!\w)'[^']*'(?!\w)/g, ' [quoted] ');
+    if (/^(?:(?:can|could|would) you (?:please )?|(?:actually|please),? )?halve the milk(?: for me)?(?:,? please)?[.!?]?$/.test(note)
+      && (!note.includes('?') || /^(?:can|could|would) you /.test(note))) {
+      yield 'halve the milk';
+      continue;
+    }
     const cleanNote = cleanClause(note);
     const polite = politeOrder.exec(cleanNote);
     const orderBody = polite && cleanNote.slice(polite[0].length);
