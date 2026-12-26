@@ -8,7 +8,7 @@ function connectProvider(key,signal){
   });
   socket.once('error',reject);
   socket.once('unexpected-response',(_request,response)=>{
-   reject(Object.assign(Error('Voice unavailable'),{status:response.statusCode}));
+   reject(Object.assign(Error('Voice unavailable'),{status:response.statusCode,headers:response.headers}));
    socket.terminate();
   });
   socket.once('open',()=>resolve(socket));

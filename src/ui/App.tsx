@@ -1,3 +1,4 @@
+import {rememberVoiceCooldown} from '../adapters/voice-cooldown.ts';
 import {SpeechSharing} from './SpeechSharing';
 import {loadMaterials} from './drink-textures.mjs';
 import {GuidedExamples} from './GuidedExamples';
@@ -88,6 +89,7 @@ export default function App(){
   fetch('/api/config',{signal:controller.signal}).then(async response=>{
    if(!response.ok)throw new Error('Connection failed');const data=await response.json();if(controller.signal.aborted)return;
    if(typeof data.liveAvailable!=='boolean')throw new Error('Invalid connection response');
+   if(data.voiceCooldownMs>0)rememberVoiceCooldown(data.voiceCooldownMs);
    setConfig({speechSharing:data.speechSharing===true,localDecisions:data.localDecisions===true,voiceStreaming:data.voiceStreaming===true,liveAvailable:data.liveAvailable,model:typeof data.model==='string'?data.model:'',provider:typeof data.provider==='string'?data.provider:'',pricingAvailable:pricingAvailable(data),cacheScope:typeof data.pricing?.cacheScope==='string'?data.pricing.cacheScope:null});
    if(!data.liveAvailable&&!data.localDecisions)setConnectionError('Voice and typed ordering are unavailable. You can still add items from the menu.');
   }).catch(()=>{if(!controller.signal.aborted)setConnectionError('Could not reach your barista. Try again, or add items from the menu.');}).finally(()=>{
@@ -133,7 +135,7 @@ export default function App(){
  const lastRequest=lastUserIndex>=0?messages[lastUserIndex].text:undefined;
  const lastAnswer=messages.slice(lastUserIndex+1).filter(message=>message.role==='assistant').at(-1)?.text;
  const listeningStatus=config.voiceStreaming&&!workflow.streaming?'Listening with browser speech.':'Listening. What can I get you?';
- const voiceState=speaking?'Your barista is speaking…':busy?'Getting that ready…':listening?listeningStatus:conversation?'Just a moment…':voiceSupported?workflow.streaming?'Inworld transcribes via OpenRouter. If its rate limit is reached, your browser may take over. The decision service receives partial text and cart details.':`Your browser transcribes speech. ${config.provider&&config.provider!=='decider'?config.provider:'OpenRouter'} receives order text, including partial phrases, and cart details.`:'Voice isn’t available in this browser. You can type your order.';
+ const voiceState=speaking?'Your barista is speaking…':busy?'Getting that ready…':listening?listeningStatus:conversation?'Just a moment…':voiceSupported?workflow.streaming?'Inworld transcribes via OpenRouter. If streaming is slow to start or rate limited, your browser may transcribe up to five seconds of buffered speech and continue listening. The decision service receives partial text and cart details.':`Your browser transcribes speech. ${config.provider&&config.provider!=='decider'?config.provider:'OpenRouter'} receives order text, including partial phrases, and cart details.`:'Voice isn’t available in this browser. You can type your order.';
  return <div className="page"><main>
   {choosingStore?<StorePicker onConfirm={confirmStore} onCancel={()=>{if(store)confirmStore(store);else setChoosingStore(false);}} cancelLabel={store?'Keep current store':'Keep ordering'} initialError={storeError}/>:<>
    <section className="counter-conversation" aria-label="Order conversation">
@@ -169,8 +171,8 @@ export default function App(){
     <details className="counter-details"><summary>Conversation settings & details</summary>
      {config.speechSharing&&voiceSupported&&<SpeechSharing subscribe={workflow.subscribeSamples} active={conversation||busy||listening||speaking} canStart={order.revision===0&&!pending}/>}
      {config.voiceStreaming&&streamingSupported()&&<label className="spoken-replies">
-      <Checkbox checked={workflow.streaming} disabled={conversation||busy} onCheckedChange={checked=>workflow.selectStreaming(checked===true)}><CheckboxIndicator/></Checkbox>
-      Stream audio to Inworld via OpenRouter
+      <Checkbox checked={workflow.preferStreaming} disabled={conversation||busy} onCheckedChange={checked=>workflow.selectStreaming(checked===true)}><CheckboxIndicator/></Checkbox>
+      Stream audio to Inworld via OpenRouter when available
      </label>}
      <label className="spoken-replies"><Checkbox checked={replies} onCheckedChange={checked=>setReplies(checked===true)}><CheckboxIndicator/></Checkbox> Spoken replies</label><label className="spoken-replies"><Checkbox checked={demoOnly} onCheckedChange={checked=>setDemoOnly(checked===true)}><CheckboxIndicator/></Checkbox> Use demo prices only</label><label className="spoken-replies"><Checkbox checked={debug} onCheckedChange={checked=>setDebug(checked===true)}><CheckboxIndicator/></Checkbox> Debug mode</label>{debug&&<><div className="conversation-history">{messages.map((message,index)=><p key={index}><strong>{message.role==='assistant'?'barista':'You'}</strong> {message.text}</p>)}</div>{localTiming&&<details className="diagnostics" aria-label="Local voice timing"><summary>Local voice timing</summary><p>Milliseconds from microphone click to the next animation callback.</p><pre>{JSON.stringify(localTiming)}</pre></details>}{metrics&&<details className="diagnostics"><summary>Turn diagnostics</summary><p>{metrics.route??'primary'} · {metrics.totalRequests} requests · {Math.round(metrics.totalMs)} ms · {metrics.costUsd==null?'Cost unavailable':'Reported cost $'+metrics.costUsd.toFixed(6)}</p></details>}<p>Decision engine · {config.provider} · {config.model}</p><p>Menu version {order.catalogVersion}</p></>}<Button type="button" onClick={startNewOrder}>Start new order</Button></details>
    <div className="counter-location"><span>{store?store.name:'Default café'}<span className="location-detail"> · {store?[store.address.city,store.address.region].filter(Boolean).join(', '):'Demo prices'}</span></span><Button type="button" onClick={changeStore}>Change store</Button></div>

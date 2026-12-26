@@ -21,7 +21,7 @@ for(const [kind,status,expected] of [
  assert.equal(calls,1);
  if(status===429)assert.equal(result.headers.get('retry-after'),'12');
  const data=await result.json();
- assert.doesNotMatch(JSON.stringify(data),/private|401|simpler request/);
+ assert.doesNotMatch(JSON.stringify(data),/private|(?<![\d.])401(?!\d)|simpler request/);
  assert.match(data.error,/unchanged|not changed/i);
  assert.equal(data.commands,undefined);
 });

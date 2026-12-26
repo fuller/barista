@@ -12,8 +12,9 @@ import {correctTranscript,speechLead} from './transcript.mjs';
 import {buildVoicePreview} from './voice-preview.mjs';
 import {createVoicePreparation} from './voice-preparation.machine.ts';
 import type {PreparedVoiceCandidate} from './voice-preparation.machine.ts';
-import {createStreamingInput,streamingSupported} from '../adapters/streaming-input.ts';
-import {createVoiceInput,createVoiceOutput,type VoiceCallbacks,type VoiceErrorReason} from '../adapters/voice.ts';
+import {voiceCoolingDown} from '../adapters/voice-cooldown.ts';
+import {createStreamingInput,nativeSpeechAvailable,streamingSupported} from '../adapters/streaming-input.ts';
+import {createVoiceInput,createVoiceOutput,type VoiceReplay,type VoiceCallbacks,type VoiceErrorReason} from '../adapters/voice.ts';
 import {createLocalTurnTiming} from '../ui/local-turn-timing.ts';
 import type {LocalTurnTiming} from '../ui/local-turn-timing.ts';
 
@@ -29,7 +30,7 @@ export type OrderingInput={order:Order;silenceMs?:number;request?:typeof request
 type Runtime={callbacks?:VoiceCallbacks;voice:ReturnType<typeof createVoiceInput>|null;output:ReturnType<typeof createVoiceOutput>|null;preparation:Preparation|null;traces:Map<string,ReturnType<Timing['fork']>>};
 const preparedCommits=new WeakMap<Runtime,Order>();
 type BaristaNotice={kind:'question'|'price'|'change';text:string};
-export type OrderingContext={notice:BaristaNotice|null;conversation:boolean;closeoutArmed:boolean;finishAfterFrame:boolean;closeoutQuote:CloseoutQuote|null;reply:string|null;storeId:string|null;order:Order;change:{before:Order;after:Order;diff:ReturnType<typeof diffOrder>}|null;pending:PendingClarification|null;messages:{role:'assistant'|'user';text:string}[];error:string;metrics:DecisionMetrics|null;interim:string;voiceLead:string;preview:Preview;voiceSupported:boolean;streaming:boolean;replies:boolean;localTiming:LocalTurnTiming|null;pendingFrame:{id:string;revision:number}|null;connection:{ready:boolean;available:boolean;error:string};voiceRevision:number|null;submission:Submission|null;input:OrderingInput;timing:Timing;runtime:Runtime};
+export type OrderingContext={notice:BaristaNotice|null;conversation:boolean;closeoutArmed:boolean;finishAfterFrame:boolean;closeoutQuote:CloseoutQuote|null;reply:string|null;storeId:string|null;order:Order;change:{before:Order;after:Order;diff:ReturnType<typeof diffOrder>}|null;pending:PendingClarification|null;messages:{role:'assistant'|'user';text:string}[];error:string;metrics:DecisionMetrics|null;interim:string;voiceLead:string;preview:Preview;voiceSupported:boolean;preferStreaming:boolean;streaming:boolean;replies:boolean;localTiming:LocalTurnTiming|null;pendingFrame:{id:string;revision:number}|null;connection:{ready:boolean;available:boolean;error:string};voiceRevision:number|null;submission:Submission|null;input:OrderingInput;timing:Timing;runtime:Runtime};
 export type SampleEvent={type:'sample';kind:'final';text:string}|{type:'sample';kind:'mixed'|'reset'};
 export type OrderingEvent=
  |{type:'STORE.CHANGED';storeId:string|null}
@@ -38,7 +39,7 @@ export type OrderingEvent=
  |{type:'ORDER.SUBMIT';text:string}|{type:'VOICE.FINAL';text:string;microphone?:true}
  |{type:'CONVERSATION.START'}|{type:'CONVERSATION.END'}|{type:'REPLY.ENDED'}|{type:'REPLY.ERROR'}|{type:'VOICE.START'}|{type:'VOICE.FINISH'}|{type:'VOICE.INTERIM';text:string}
  |{type:'VOICE.CONFIGURE';streaming:boolean}
- |{type:'VOICE.ERROR';message:string;reason?:VoiceErrorReason}|{type:'VOICE.SPEECH_STARTED'}|{type:'VOICE.SPEECH_ENDED'}|{type:'VOICE.READY';supported:boolean}
+ |{type:'VOICE.ERROR';message:string;reason?:VoiceErrorReason}|{type:'VOICE.AUDIO_STARTED'}|{type:'VOICE.SPEECH_STARTED'}|{type:'VOICE.SPEECH_ENDED'}|{type:'VOICE.READY';supported:boolean}
  |{type:'PRICE.CHANGED';quote:CloseoutQuote|null}
  |{type:'PREPARATION.STARTED'}|{type:'PREPARATION.PREVIEW';response:TurnResponse|null;candidate?:Candidate}
  |{type:'ORDER.COMMIT';commands:Command[]}|{type:'ORDER.RESET';catalogVersion:string}
@@ -58,13 +59,13 @@ function clearResources(context:OrderingContext,submittingSpeech=false){
  context.submission?.controller.abort();
  if(!submittingSpeech)context.timing.cancel();
 }
-function selectVoice(context:OrderingContext,enabled:boolean){
+function selectVoice(context:OrderingContext,enabled:boolean,replay?:VoiceReplay){
  const runtime=context.runtime;
  if(!runtime.callbacks)return {};
- const streaming=enabled&&streamingSupported();
+ const streaming=enabled&&streamingSupported()&&!(voiceCoolingDown()&&nativeSpeechAvailable());
  if(streaming===context.streaming)return {};
- runtime.voice?.dispose();
- runtime.voice=(streaming?createStreamingInput:context.input.createVoiceInput??createVoiceInput)(runtime.callbacks);
+ if(!replay)runtime.voice?.dispose();
+ runtime.voice=streaming?createStreamingInput(runtime.callbacks):(context.input.createVoiceInput??createVoiceInput)(runtime.callbacks,replay);
  return {streaming,voiceSupported:runtime.voice.supported};
 }
 function acceptOrder(context:OrderingContext,next:Order){return {order:next,change:{before:context.order,after:next,diff:diffOrder(context.order,next)}};}
@@ -104,7 +105,7 @@ export const orderingMachine=setup({
     onEvent:(name,candidate)=>{if(!candidate)return;if(name==='preparationStarted'){r.traces.set(candidate.turnId,context.timing.fork());sendBack({type:'PREPARATION.STARTED'});}r.traces.get(candidate.turnId)?.mark(name);},
     onPreview:(response,candidate)=>sendBack({type:'PREPARATION.PREVIEW',response,candidate}),
    });
-   r.callbacks={onTranscript:text=>sendBack({type:'VOICE.FINAL',text,microphone:true}),onInterimTranscript:text=>sendBack({type:'VOICE.INTERIM',text}),onError:(message,reason)=>sendBack({type:'VOICE.ERROR',message,reason}),onState:()=>{},onTiming:name=>{context.timing.mark(name);if(name==='speechStart')sendBack({type:'VOICE.SPEECH_STARTED'});if(name==='speechEnd')sendBack({type:'VOICE.SPEECH_ENDED'});}};
+   r.callbacks={onTranscript:text=>sendBack({type:'VOICE.FINAL',text,microphone:true}),onInterimTranscript:text=>sendBack({type:'VOICE.INTERIM',text}),onError:(message,reason)=>sendBack({type:'VOICE.ERROR',message,reason}),onState:()=>{},onTiming:name=>{context.timing.mark(name);if(name==='audioStart')sendBack({type:'VOICE.AUDIO_STARTED'});if(name==='speechStart')sendBack({type:'VOICE.SPEECH_STARTED'});if(name==='speechEnd')sendBack({type:'VOICE.SPEECH_ENDED'});}};
    r.voice=(context.input.createVoiceInput??createVoiceInput)(r.callbacks);
    sendBack({type:'VOICE.READY',supported:r.voice.supported});
    return ()=>{r.preparation?.dispose();r.traces.clear();r.voice?.dispose();r.output?.stop();context.timing.cancel();};
@@ -181,7 +182,7 @@ export const orderingMachine=setup({
   }),
   invalidReset:assign(({event})=>{try{if(event.type==='ORDER.RESET')createOrder(event.catalogVersion);}catch(error){return {error:errorText(error,'Could not update the order.')};}return {};}),
   reset:assign(({context,event})=>{if(event.type!=='ORDER.RESET')return {};const next=createOrder(event.catalogVersion) as Order;clearResources(context);return {...cleared,...acceptOrder(context,next),messages:[greeting],notice:null,closeoutQuote:null,pending:null,error:'',metrics:null};}),
-  startVoice:assign(({context,event})=>{clearResources(context);return {...cleared,notice:context.notice?.kind==='question'?context.notice:null,...beginListening(context),conversation:event.type==='CONVERSATION.START'};}),
+  startVoice:assign(({context,event})=>{clearResources(context);return {...cleared,...selectVoice(context,context.preferStreaming),notice:context.notice?.kind==='question'?context.notice:null,...beginListening(context),conversation:event.type==='CONVERSATION.START'};}),
   resumeVoice:assign(({context})=>{
    return {...beginListening(context),reply:null};
   }),
@@ -204,7 +205,7 @@ export const orderingMachine=setup({
  },
 }).createMachine({
  id:'ordering',initial:'idle',
- context:({input})=>({notice:null,conversation:false,closeoutArmed:false,finishAfterFrame:false,closeoutQuote:null,reply:null,storeId:null,order:input.order,change:null,pending:null,messages:[greeting],error:'',metrics:null,interim:'',voiceLead:'',preview:null,voiceSupported:false,streaming:false,replies:true,localTiming:null,pendingFrame:null,connection:{ready:false,available:false,error:''},voiceRevision:null,submission:null,input,timing:input.timing??createLocalTurnTiming(),runtime:{voice:null,output:null,preparation:null,traces:new Map()}}),
+ context:({input})=>({notice:null,conversation:false,closeoutArmed:false,finishAfterFrame:false,closeoutQuote:null,reply:null,storeId:null,order:input.order,change:null,pending:null,messages:[greeting],error:'',metrics:null,interim:'',voiceLead:'',preview:null,voiceSupported:false,preferStreaming:false,streaming:false,replies:true,localTiming:null,pendingFrame:null,connection:{ready:false,available:false,error:''},voiceRevision:null,submission:null,input,timing:input.timing??createLocalTurnTiming(),runtime:{voice:null,output:null,preparation:null,traces:new Map()}}),
  invoke:{id:'resources',src:'resources',input:({context})=>({context})},
  on:{
   'STORE.CHANGED':{target:'.idle',actions:['clear',assign(({event})=>({storeId:event.storeId,notice:null,closeoutQuote:null,pending:null,error:'',metrics:null}))]},
@@ -217,7 +218,7 @@ export const orderingMachine=setup({
    const notice=context.notice?.kind==='price'?{kind:'price' as const,text:closeoutMessage(context,closeoutQuote)}:context.notice;
    return {closeoutQuote,notice};
   })},
-  'VOICE.CONFIGURE':{guard:({context})=>!context.conversation&&context.voiceRevision===null,actions:assign(({context,event})=>selectVoice(context,event.streaming))},
+  'VOICE.CONFIGURE':{guard:({context})=>!context.conversation&&context.voiceRevision===null,actions:assign(({context,event})=>({preferStreaming:event.streaming,...selectVoice(context,event.streaming)}))},
   'VOICE.READY':{actions:assign(({event})=>({voiceSupported:event.supported}))},
   'CONNECTION.CHANGED':[{guard:({context,event})=>context.conversation&&(!event.ready||!event.available),target:'.idle',actions:['clear',assign(({event})=>({connection:{ready:event.ready,available:event.available,error:event.error},error:event.error}))]},{actions:assign(({context,event})=>({connection:{ready:event.ready,available:event.available,error:event.error},error:context.error==='Connecting to live ordering…'&&event.ready?'':context.error}))}],
   'ERROR.CHANGED':{actions:assign(({event})=>({error:event.message}))},
@@ -237,7 +238,12 @@ export const orderingMachine=setup({
  states:{
   idle:{},clarifying:{},failed:{entry:({context})=>context.runtime.voice?.stop()},
   switchingToBrowser:{
-   entry:['stopCapture',assign(({context})=>selectVoice(context,false))],
+   entry:assign(({context})=>{
+    const runtime=context.runtime;
+    runtime.preparation?.cancel();
+    runtime.traces.clear();
+    return {...selectVoice(context,false,runtime.voice?.takeHandoff?.()),voiceRevision:null,preview:null,interim:'',voiceLead:''};
+   }),
    always:[
     {guard:'voiceAllowed',target:'listening',actions:'resumeVoice'},
     {target:'failed',actions:['clear',assign({error:'Voice limit reached. You can type your order.'})]},
@@ -245,19 +251,22 @@ export const orderingMachine=setup({
   },
   listening:{type:'parallel',states:{
    capture:{initial:'active',states:{
-    active:{tags:['listening'],initial:'capturing',on:{
+    active:{initial:'opening',on:{
      'VOICE.FINISH':{actions:({context})=>context.runtime.voice?.finish()},
      'VOICE.INTERIM':{actions:'interim'},
      'VOICE.FINAL':[{guard:'validSubmit',target:'#ordering.submitting',actions:['submit','sample']},{target:'#ordering.idle',actions:['rejectSubmit','clear']}],
      'VOICE.ERROR':[
-     {guard:({context,event})=>context.streaming&&event.reason==='rate-limit',target:'#ordering.switchingToBrowser'},
+     {guard:({context,event})=>context.streaming&&nativeSpeechAvailable()&&(event.reason==='rate-limit'||event.reason==='startup-timeout'),target:'#ordering.switchingToBrowser'},
      {guard:({context,event})=>context.streaming&&event.reason==='transport',target:'#ordering.failed',actions:['clear',assign(({context})=>{
       const fallback=selectVoice(context,false);
-      return {...fallback,error:fallback.voiceSupported?'Inworld disconnected. Tap the mic to repeat using browser speech.':'Voice disconnected. Type your order instead.'};
+      return {...fallback,preferStreaming:false,error:fallback.voiceSupported?'Inworld disconnected. Tap the mic to repeat using browser speech.':'Voice disconnected. Type your order instead.'};
      })]},{guard:({context,event})=>event.reason==='silence'&&canCloseout(context),target:'ended',actions:'stopCapture'},{target:'#ordering.failed',actions:['clear',assign(({event})=>({error:event.message}))]}],
      'PREPARATION.STARTED':{target:'.preparing'},
      'PREPARATION.PREVIEW':[{guard:({event})=>Boolean(event.response),target:'.preview',actions:'preview'},{target:'.capturing',actions:'preview'}],
-    },states:{capturing:{},preparing:{tags:['preparing']},preview:{}}},
+    },states:{
+     opening:{always:{guard:({context})=>!context.streaming,target:'capturing'},on:{'VOICE.AUDIO_STARTED':'capturing','PREPARATION.PREVIEW':{},'PREPARATION.STARTED':{}}},
+     capturing:{tags:['listening']},preparing:{tags:['listening','preparing']},preview:{tags:['listening']},
+    }},
     ended:{},
    }},
    closeoutTimer:{initial:'waiting',states:{

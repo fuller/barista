@@ -4,9 +4,9 @@ import {installStoreFixture} from './store-fixture';
 
 type StreamHarness = {
   frames:number; malformed:number; audible:boolean; captures:number; sockets:number; closed:number; nativeStarts:number;
-  replies:string[]; overlaps:number; tracks:MediaStreamTrack[];
+  replays:number; replies:string[]; overlaps:number; tracks:MediaStreamTrack[];
   emit(type:string,text?:string):void; disconnect():void; complete():void;
-  quota():void; nativeFinal(text:string):void;
+  releaseWorklet?():void; quota(retryAfterMs?:number):void; nativeFinal(text:string):void;
 };
 declare global {interface Window {streamFixture:StreamHarness}}
 
@@ -16,7 +16,7 @@ async function install(browser:Browser,localDecisions=false){
   await browser.route('**/api/config',r=>r.fulfill({json:{localDecisions,voiceStreaming:true,liveAvailable:true,pricing:{available:false}}}));
   await browser.addInitScript(()=>{
     const h:StreamHarness=window.streamFixture={frames:0,malformed:0,audible:false,captures:0,sockets:0,closed:0,nativeStarts:0,
-      replies:[],overlaps:0,tracks:[],emit(){},disconnect(){},complete(){},quota(){},nativeFinal(){}};
+      replays:0,replies:[],overlaps:0,tracks:[],emit(){},disconnect(){},complete(){},quota(){},nativeFinal(){}};
     let speaking=false;
     Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
       if(speaking)h.overlaps++;
@@ -36,7 +36,7 @@ async function install(browser:Browser,localDecisions=false){
         h.sockets++;
         h.emit=(type,text)=>this.onmessage?.({data:JSON.stringify({type,text})});
         h.disconnect=()=>this.onerror?.();
-        h.quota=()=>this.onmessage?.({data:JSON.stringify({type:'error',reason:'rate-limit'})});
+        h.quota=retryAfterMs=>this.onmessage?.({data:JSON.stringify({type:'error',reason:'rate-limit',retryAfterMs})});
         queueMicrotask(()=>h.emit('ready'));
       }
       send(frame:unknown){
@@ -51,8 +51,11 @@ async function install(browser:Browser,localDecisions=false){
     Object.defineProperty(window,'WebSocket',{configurable:true,value:Socket});
     Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:class{
       onresult?:(event:unknown)=>void;
-      start(){
-        if(speaking||h.tracks.some(track=>track.readyState==='live'))h.overlaps++;
+      onaudiostart?:()=>void;
+      start(input?:MediaStreamTrack){
+        if(input?.readyState==='live'&&input.kind==='audio')h.replays++;
+        if(speaking||h.tracks.filter(track=>track.readyState==='live').length!==(input?1:0))h.overlaps++;
+        this.onaudiostart?.();
         h.nativeStarts++;
         h.nativeFinal=transcript=>this.onresult?.({results:[{isFinal:true,0:{transcript}}]});
       }
@@ -148,6 +151,7 @@ test('quota hands the existing conversation to native speech without another tap
   await expect.poll(()=>browser.evaluate(()=>window.streamFixture.nativeStarts),{timeout:2500}).toBe(1);
   await expect(screen.getByRole('button',{name:'End conversation'})).toBeVisible();
   await expect(screen.getByText('Listening with browser speech.')).toBeVisible();
+  expect(await browser.evaluate(()=>window.streamFixture.replays)).toBe(1);
   await browser.evaluate(()=>{window.streamFixture.nativeFinal('One latte.');return null;});
   await expect.poll(()=>browser.evaluate(()=>window.streamFixture.replies.length)).toBe(1);
   await expect(screen.getByRole('heading',{name:'Caffè Latte',exact:true})).toBeVisible();
@@ -178,6 +182,10 @@ test('quota hands the existing conversation to native speech without another tap
   await screen.getByRole('button',{name:'End conversation'}).click();
   await browser.evaluate(()=>{window.streamFixture.nativeFinal('One mocha.');return null;});
   expect(await browser.evaluate(()=>{const h=window.streamFixture;return [h.nativeStarts,h.sockets,h.closed,h.overlaps,document.querySelectorAll('aside [data-item-id]').length];})).toEqual([5,1,1,0,1]);
+  await app.open('/');
+  await screen.getByRole('button',{name:'Talk to barista'}).click();
+  await expect.poll(()=>browser.evaluate(()=>window.streamFixture.nativeStarts)).toBe(1);
+  expect(await browser.evaluate(()=>window.streamFixture.sockets)).toBe(0);
 });
 
 test('quota between turns waits for the barista, keeps the cart and closes out on silence',async({app,browser,screen})=>{
@@ -212,8 +220,15 @@ test('quota leaves typing available when native recognition is missing',async({a
   await app.open('/');
   await screen.getByRole('button',{name:'Talk to barista'}).click();
   await expect.poll(()=>browser.evaluate(()=>window.streamFixture.frames)).toBeGreaterThan(0);
-  await browser.evaluate(()=>{window.streamFixture.quota();return null;});
+  await browser.evaluate(()=>{window.streamFixture.quota(1500);return null;});
   await expect(screen.getByText(/voice limit reached.*type/i)).toBeVisible();
+  const talk=screen.getByRole('button',{name:'Talk to barista'});
+  await talk.click();
+  expect(await browser.evaluate(()=>window.streamFixture.sockets)).toBe(1);
+  await expect.poll(()=>browser.evaluate(()=>Number(localStorage.getItem('barista.voice.retryAt'))<=Date.now())).toBe(true);
+  await talk.click();
+  await expect.poll(()=>browser.evaluate(()=>window.streamFixture.captures)).toBe(2);
+  await screen.getByRole('button',{name:'End conversation'}).click();
   await screen.getByRole('button',{name:'Type instead'}).click();
   await expect(screen.getByRole('textbox',{name:'Tell us your order'})).toBeVisible();
 });
@@ -242,4 +257,47 @@ test('stream disconnect requires another tap for native fallback and End release
   await expect(talk).toBeVisible();
   expect(await browser.evaluate(()=>document.querySelectorAll('aside [data-item-id]').length)).toBe(0);
   expect(requests).toBe(0);
+});
+
+test('server cooldown skips streaming on the first tap and retries only on a fresh conversation',async({app,browser,screen})=>{
+  await install(browser,true);
+  await browser.route('**/api/config',r=>r.fulfill({json:{localDecisions:true,voiceStreaming:true,voiceCooldownMs:2000,liveAvailable:true,pricing:{available:false}}}));
+  await app.open('/');
+  const talk=screen.getByRole('button',{name:'Talk to barista'});
+  await talk.click();
+  await expect.poll(()=>browser.evaluate(()=>window.streamFixture.nativeStarts)).toBe(1);
+  expect(await browser.evaluate(()=>window.streamFixture.sockets)).toBe(0);
+  await expect.poll(()=>browser.evaluate(()=>Number(localStorage.getItem('barista.voice.retryAt'))<=Date.now())).toBe(true);
+  expect(await browser.evaluate(()=>window.streamFixture.sockets)).toBe(0);
+  await screen.getByRole('button',{name:'End conversation'}).click();
+  await talk.click();
+  await expect.poll(()=>browser.evaluate(()=>window.streamFixture.frames)).toBeGreaterThan(0);
+  await screen.getByRole('button',{name:'End conversation'}).click();
+});
+
+test('the mic stays cancellable and only signals listening once the worklet captures audio',async({app,browser,screen})=>{
+  await install(browser,true);
+  await browser.addInitScript(()=>{
+    window.AudioContext=class extends AudioContext{
+      constructor(options?:AudioContextOptions){
+        super(options);
+        const load=this.audioWorklet.addModule.bind(this.audioWorklet);
+        this.audioWorklet.addModule=async (...args)=>{
+          await new Promise<void>(resolve=>{window.streamFixture.releaseWorklet=resolve;});
+          return load(...args);
+        };
+      }
+    };
+  });
+  await app.open('/');
+  await screen.getByRole('button',{name:'Talk to barista'}).click();
+  await expect.poll(()=>browser.evaluate(()=>window.streamFixture.captures)).toBe(1);
+  const button=screen.getByRole('button',{name:'End conversation'});
+  await expect(button).toBeVisible();
+  const before=await browser.evaluate(()=>document.querySelector('.talk-button')?.getAttribute('data-listening'));
+  await browser.evaluate(()=>{window.streamFixture.releaseWorklet!();return null;});
+  expect(before).toBe(null);
+  await expect.poll(()=>browser.evaluate(()=>window.streamFixture.frames)).toBeGreaterThan(0);
+  await expect(button).toHaveAttribute('data-listening','true');
+  await button.click();
 });

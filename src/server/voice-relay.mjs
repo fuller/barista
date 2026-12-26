@@ -8,20 +8,39 @@ function isRateLimit(error){
  return codes.some(code=>code===429||code==='429'||code==='rate_limit_exceeded'||code==='rate_limited');
 }
 
+// Shared by this process or Worker isolate. Retain only the provider deadline.
+let limitedUntil=0;
+export const voiceCooldownMs=()=>Math.max(0,limitedUntil-Date.now());
+function limitVoice(headers){
+ const now=Date.now();
+ function header(name){
+  const value=typeof headers?.get==='function'?headers.get(name):headers?.[name]??headers?.[name.toLowerCase()];
+  return typeof value==='string'?value.trim():typeof value==='number'?String(value):'';
+ }
+ const retry=header('Retry-After'),reset=header('X-RateLimit-Reset');
+ let delay=/^\d+$/.test(retry)?Number(retry)*1000:Date.parse(retry)-now;
+ if(!(delay>0)&&/^\d{10}(?:\d{3})?$/.test(reset))delay=Number(reset)*(reset.length===10?1000:1)-now;
+ const ms=Number.isFinite(delay)&&delay>0?Math.min(delay,86400000):900000;
+ limitedUntil=Math.max(limitedUntil,now+ms);
+ return limitedUntil-now;
+}
+
 export async function bridgeVoice(client,connect){
  const abort=new AbortController();
  let upstream,ended=false,last=Date.now(),flushUntil=0,bytes=160000,frames=200,idle,hasAudio=false;
  const blankWindowMs=2000,restartGraceMs=200;
  let lastSpokenFinal=-Infinity,silentTail=false;
  const lifetime=setTimeout(()=>stop(true),5*60000);
- function stop(failed,limited=false){
+ function stop(failed,retryAfterMs=0){
   if(ended)return;
   ended=true;
   clearTimeout(lifetime);clearTimeout(idle);
-  if(failed){try{send(client,limited?{type:'error',reason:'rate-limit'}:{type:'error'});}catch{/* Client disconnected. */}}
+  if(failed){try{send(client,retryAfterMs?{type:'error',reason:'rate-limit',retryAfterMs}:{type:'error'});}catch{/* Client disconnected. */}}
   abort.abort();close(upstream);close(client);
  }
  function resetIdle(ms){clearTimeout(idle);idle=setTimeout(()=>stop(true),ms);}
+ const remaining=voiceCooldownMs();
+ if(remaining)return stop(true,remaining);
  resetIdle(10000);
  client.binaryType='arraybuffer';
  client.addEventListener('close',()=>stop(false));
@@ -63,7 +82,10 @@ export async function bridgeVoice(client,connect){
    try{
     if(typeof data!=='string'||data.length>65536||client.bufferedAmount>65536)return stop(true);
     const message=JSON.parse(data);
-    if(message.error||message.result?.error)return stop(true,isRateLimit(message.error)||isRateLimit(message.result?.error));
+    if(message.error||message.result?.error){
+     const limited=[message.error,message.result?.error].find(isRateLimit);
+     return stop(true,limited?limitVoice(limited.metadata?.headers??limited.headers):0);
+    }
     if(message.result?.speechStarted){
      if(!silentTail || Date.now()-lastSpokenFinal>=restartGraceMs)lastSpokenFinal=-Infinity;
      send(client,{type:'start'});
@@ -83,7 +105,7 @@ export async function bridgeVoice(client,connect){
   send(upstream,{audioProtocol:'JSON',transcribeConfig:{language:'en',audioEncoding:'LINEAR16',sampleRateHertz:16000,numberOfChannels:1,prompts:voicePrompts}});
   last=Date.now();flushUntil=last+1000;
   send(client,{type:'ready'});resetIdle(30000);
- }catch(error){stop(true,isRateLimit(error));}
+ }catch(error){stop(true,isRateLimit(error)?limitVoice(error.headers):0);}
 }
 
 export function workerVoiceUpgrade(key){
@@ -95,7 +117,7 @@ export function workerVoiceUpgrade(key){
   const socket=response.webSocket;
   if(!socket){
    await response.body?.cancel();
-   throw Object.assign(Error('Voice unavailable'),{status:response.status});
+   throw Object.assign(Error('Voice unavailable'),{status:response.status,headers:response.headers});
   }
   socket.accept();
   return socket;

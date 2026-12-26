@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import {transform} from 'esbuild';
+import {build} from 'esbuild';
 
-const {code}=await transform(await readFile(new URL('../src/adapters/streaming-input.ts',import.meta.url),'utf8'),{loader:'ts',format:'esm'});
-const {createStreamingInput}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {outputFiles:[{text:code}]}=await build({entryPoints:['src/adapters/streaming-input.ts'],bundle:true,format:'esm',write:false});
+let createStreamingInput;
+test.beforeEach(async t=>{
+  ({createStreamingInput}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64')+'#'+encodeURIComponent(t.name)));
+});
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
 function fixture(t,getMedia){
@@ -152,4 +154,88 @@ test('1000 reproducible transport schedules never submit a stale, partial or dup
  }
  assert.ok(expected.length>100);
  assert.deepEqual(f.events.filter(x=>/^(accepted|partial|duplicate|stale)/.test(x)),expected);
+});
+
+function withReplay(t){
+  const f=fixture(t);
+  window.SpeechRecognition=class {};
+  window.navigator.userAgent='Chrome/145.0';
+  const output={stop(){this.stopped=true;}};
+  window.AudioContext.prototype.createMediaStreamDestination=()=>({stream:{getAudioTracks:()=>[output]}});
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:2000000000000});
+  return {...f,output};
+}
+test('slow setup transfers the first turn once and only starts replay when native audio starts',async t=>{
+  const f=withReplay(t);
+  f.input.start();await tick();
+  const commands=[];
+  f.nodes[0].port.postMessage=data=>commands.push(data);
+  t.mock.timers.tick(3499);
+  assert.deepEqual(f.errors,[]);
+  t.mock.timers.tick(1);
+  assert.equal(f.errors[0]?.[1],'startup-timeout');
+  assert.deepEqual(commands,[]);
+  const replay=f.input.takeHandoff();
+  assert.equal(replay.track,f.output);
+  assert.equal(f.input.takeHandoff(),undefined);
+  replay.begin();
+  assert.deepEqual(commands,['replay']);
+  assert.ok(!f.track.stopped);
+  f.sockets[0].message('ready');
+  assert.deepEqual(f.sockets[0].sent,[]);
+  replay.release();
+  assert.ok(f.track.stopped&&f.output.stopped);
+});
+test('quota during microphone setup transfers the same mic, never a second capture',async t=>{
+  const f=withReplay(t);f.input.start();
+  f.sockets[0].onmessage({data:JSON.stringify({type:'error',reason:'rate-limit',retryAfterMs:1000})});
+  assert.equal(f.errors.length,0);
+  await tick();
+  assert.equal(f.errors[0]?.[1],'rate-limit');
+  assert.equal(f.input.takeHandoff().track,f.output);
+  assert.ok(!f.track.stopped);
+});
+test('expired history cannot send only the tail of an order',async t=>{
+  const f=withReplay(t);f.input.start();await tick();
+  f.sockets[0].message('ready');
+  f.nodes[0].port.onmessage({data:'expired'});
+  f.sockets[0].onmessage({data:JSON.stringify({type:'error',reason:'rate-limit'})});
+  assert.equal(f.errors[0]?.[1],'transport');
+  assert.ok(f.track.stopped);
+});
+
+test('ready before the deadline or explicit stop prevents fallback',async t=>{
+  const f=withReplay(t);f.input.start();await tick();
+  t.mock.timers.tick(3400);
+  f.sockets[0].message('ready');
+  t.mock.timers.tick(200);
+  f.input.stop();
+  f.input.start();await tick();
+  f.input.stop();
+  t.mock.timers.tick(5000);
+  assert.deepEqual(f.errors,[]);
+  assert.equal(f.input.takeHandoff(),undefined);
+});
+test('no transferable track after capture requests a repeat rather than accepting a partial order',async t=>{
+  const f=withReplay(t);window.navigator.userAgent='Version/18.0 Safari/605.1.15';
+  f.input.start();await tick();
+  f.nodes[0].port.onmessage({data:new ArrayBuffer(1600)});
+  f.sockets[0].onmessage({data:JSON.stringify({type:'error',reason:'rate-limit'})});
+  assert.equal(f.errors[0]?.[1],'transport');
+  assert.ok(f.track.stopped);
+});
+
+test('a late quota reply records cooldown without sending any audio or reentering native',async t=>{
+  const f=withReplay(t);
+  let until;
+  window.localStorage={setItem:(_,v)=>{until=Number(v);},getItem:()=>until};
+  f.input.start();await tick();
+  t.mock.timers.tick(3600);
+  const replay=f.input.takeHandoff();
+  f.sockets[0].onmessage?.({data:JSON.stringify({type:'error',reason:'rate-limit',retryAfterMs:60000})});
+  assert.equal(until,Date.now()+60000);
+  assert.deepEqual(f.sockets[0].sent,[]);
+  assert.equal(f.sockets[0].closed,true);
+  assert.equal(f.errors.length,1);
+  replay.release();
 });

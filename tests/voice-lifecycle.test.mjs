@@ -96,3 +96,31 @@ test('unsupported speech synthesis completes without waiting for a native event'
 test('ending or replacing a microphone session tolerates an already stopped recognizer',()=>{
  const h=setup();h.input.start();h.instances[0].abort=()=>{throw Error('already stopped');};h.input.stop();h.input.start();h.instances[1].abort=()=>{throw Error('already stopped');};h.input.dispose();
 });
+
+test('native speech waits for audio start, releases the replay once and uses normal capture next turn',()=>{
+ const calls=[],instances=[],track={kind:'audio'};
+ globalThis.window={SpeechRecognition:class{
+  constructor(){instances.push(this);}
+  start(input){calls.push(input);}
+  abort(){}
+ }};
+ const input=createVoiceInput({onState(){},onTranscript(){},onError:assert.fail},
+   {track,begin:()=>calls.push('begin'),release:()=>calls.push('release')});
+ input.start();
+ assert.deepEqual(calls,[track]);
+ instances[0].onaudiostart();
+ input.stop();
+ instances[0].onaudiostart();
+ input.start();
+ input.dispose();
+ assert.deepEqual(calls,[track,'begin','release',undefined]);
+});
+
+test('rejected native track releases the original microphone without recording a suffix',()=>{
+ let released=0,failed=0;
+ globalThis.window={SpeechRecognition:class{start(){throw new Error('unsupported');}abort(){}}};
+ const input=createVoiceInput({onState(){},onTranscript:assert.fail,onError(){failed++;}},
+   {track:{},begin:assert.fail,release(){released++;}});
+ input.start();input.dispose();
+ assert.deepEqual([released,failed],[1,1]);
+});

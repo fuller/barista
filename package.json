@@ -20,6 +20,7 @@
     "eval:voice": "node scripts/evaluate-voice.mjs",
     "eval:menu": "node scripts/evaluate-menu.mjs",
     "start": "node scripts/start.mjs",
+    "benchmark:handoff": "node scripts/benchmark-voice-handoff.mjs",
     "benchmark:routing": "node scripts/benchmark-routing.mjs",
     "benchmark:everyday": "node scripts/benchmark-everyday.mjs",
     "benchmark:backup": "node scripts/benchmark-backup.mjs",

@@ -1,5 +1,5 @@
 import {receiveSpeechSample} from './speech-intake.mjs';
-import {workerVoiceUpgrade} from './voice-relay.mjs';
+import {voiceCooldownMs,workerVoiceUpgrade} from './voice-relay.mjs';
 import {readLimitedJson} from '../limited-json.mjs';
 import {validateOrder} from '../domain/order.mjs';
 import {createRegistry} from '../adapters/registry.mjs';
@@ -74,7 +74,8 @@ async function routeApi(request,env,engine){
   const available=pricingServiceConfigured(env),session=available?readExistingQuoteSession(request):null;
   const cacheScope=session?await quoteCacheScope(session):null;
   const info=engine.describe(env);
-  const response=json({...info,voiceStreaming,...(speechSharing?{speechSharing}:{}),liveAvailable:admissionConfigured(env)&&info.liveAvailable,pricing:{estimated:false,taxCalculated:true,available,cacheScope}});
+  const cooldown=voiceStreaming&&(env.voiceRuntime?.voiceCooldownMs??voiceCooldownMs)();
+  const response=json({...info,voiceStreaming,...(cooldown?{voiceCooldownMs:cooldown}:{}),...(speechSharing?{speechSharing}:{}),liveAvailable:admissionConfigured(env)&&info.liveAvailable,pricing:{estimated:false,taxCalculated:true,available,cacheScope}});
   return response;
  }
  if(path==='/api/stores'){const denied=await admitTurn(request,env,'stores');if(denied)return denied;return handleStoresApi(request,env);}
