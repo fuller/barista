@@ -15,6 +15,20 @@ function turn(text, order = createOrder()) {
   return applyCommands(order, commands);
 }
 
+test('spoken ordinal edits change only a single unambiguous cup', () => {
+  const items=[{type:'add-menu',identity:'407:Hot'},{type:'add-menu',identity:'407:Iced'}];
+  const order=applyCommands(createOrder(),items);
+  const text='Make the second one oat milk.';
+  const edited=turn(text,order);
+  assert.deepEqual(edited.menuItems[0],order.menuItems[0]);
+  assert.equal(drinkComposition(edited.menuItems[1]).layers.find(layer=>layer.kind==='milk').label,'Oatmilk');
+  const grouped=applyCommands(createOrder(),[{...items[0],quantity:2},items[1]]);
+  assert.equal(interpretLocal({text,order:grouped},menu),null);
+  assert.equal(interpretLocal({text,order,activeItemId:'menu-1'},menu),null);
+  assert.equal(interpretLocal({text:'Make the third one oat milk.',order},menu),null);
+  assert.equal(interpretLocal({text:'Make the second one oat milk or soy.',order},menu),null);
+});
+
 test('one latte and corrections update the same cup, layers, history and estimate', () => {
   const latte = turn('one latte');
   const [item] = latte.menuItems;

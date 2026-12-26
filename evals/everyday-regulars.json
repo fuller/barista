@@ -1,0 +1,70 @@
+[
+  {"id":"regulars-01","turns":[
+    ["Morning, could I get a large black coffee, please?",[{"type":"add-menu","identity":"480:Hot","size":"Venti"}]],
+    ["And a butter croissant, warmed up.",[{"type":"add-menu","identity":"1033:Single","instructions":["warmed"]}]],
+    ["That's all, thanks.",[{"type":"confirm"}]]
+  ]},
+  {"id":"regulars-02","turns":[
+    ["Hi, just one latte please.",[{"type":"add-menu","identity":"407:Hot"}]],
+    ["Actually, can you add an extra shot?",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["extra shot"]}}]],
+    ["Halve the milk.",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["extra shot","light milk"]}}]],
+    ["No foam on that, please.",[{"type":"update-menu","itemId":"menu-1","changes":{"instructions":["extra shot","light milk","no foam"]}}]]
+  ]},
+  {"id":"regulars-03","turns":[
+    ["Can I do one American and one cold brew please?",[{"type":"add-menu","identity":"406:Hot"},{"type":"add-menu","identity":"2121255:Iced"}]],
+    ["Light ice on the cold brew.",[{"type":"update-menu","itemId":"menu-2","changes":{"instructions":["light ice"]}}]]
+  ]},
+  {"id":"regulars-04","turns":[
+    ["Uh, a medium iced oat milk latte with an extra shot, please.",[{"type":"add-menu","identity":"407:Iced","size":"Grande","instructions":["oatmilk","extra shot"]}]],
+    ["Actually make that a large.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Venti"}}]]
+  ]},
+  {"id":"regulars-05","turns":[
+    ["One small cappuccino and one large iced chai latte.",[{"type":"add-menu","identity":"409:Hot","size":"Tall"},{"type":"add-menu","identity":"466:Iced","size":"Venti"}]],
+    ["Oh, and a chocolate croissant.",[{"type":"add-menu","identity":"1028:Single"}]],
+    ["Scratch the chocolate croissant.",[{"type":"remove","itemId":"menu-3"}]]
+  ]},
+  {"id":"regulars-06","turns":[
+    ["Could I have a grande iced caramel macchiato with extra caramel drizzle?",[{"type":"add-menu","identity":"413:Iced","size":"Grande","instructions":["extra caramel drizzle"]}]],
+    ["Make that a venti instead.",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Venti"}}]]
+  ]},
+  {"id":"regulars-07","turns":[
+    ["Just two tall flat whites and a plain bagel, thanks.",[{"type":"add-menu","identity":"565:Hot","size":"Tall","quantity":2},{"type":"add-menu","identity":"321:Single"}]]
+  ]},
+  {"id":"regulars-08","turns":[
+    ["Hey, can I get an iced mocha, no whip?",[{"type":"add-menu","identity":"408:Iced","instructions":["no whipped cream"]}]],
+    ["Can I add a birthday cake pop too?",[{"type":"add-menu","identity":"784:Single"}]],
+    ["That's it, thanks.",[{"type":"confirm"}]]
+  ]},
+  {"id":"regulars-09","turns":[
+    ["What would it cost to add a shot to an iced latte?",null]
+  ]},
+  {"id":"regulars-10","turns":[
+    ["Could we get a grande hot latte and a tall iced latte please?",[{"type":"add-menu","identity":"407:Hot","size":"Grande"},{"type":"add-menu","identity":"407:Iced","size":"Tall"}]],
+    ["Make the second one oat milk.",[{"type":"update-menu","itemId":"menu-2","changes":{"instructions":["oatmilk"]}}]]
+  ]},
+  {"id":"regulars-11","turns":[
+    ["A venti vanilla sweet cream cold brew, light ice please.",[{"type":"add-menu","identity":"2121859:Iced","size":"Venti","instructions":["light ice"]}]],
+    ["Oh, can I also get two chocolate cake pops?",[{"type":"add-menu","identity":"1015:Single","quantity":2}]]
+  ]},
+  {"id":"regulars-12","turns":[
+    ["I haven't decided between a flat white and a cappuccino.",null]
+  ]},
+  {"id":"regulars-13","turns":[
+    ["One iced matcha latte with oat milk and one grande pink drink.",[{"type":"add-menu","identity":"468:Iced","instructions":["oatmilk"]},{"type":"add-menu","identity":"2122275:Iced","size":"Grande"}]],
+    ["Take off the pink drink please.",[{"type":"remove","itemId":"menu-2"}]]
+  ]},
+  {"id":"regulars-14","turns":[
+    ["Can I get a small hot mocha with no whipped cream?",[{"type":"add-menu","identity":"408:Hot","size":"Tall","instructions":["no whipped cream"]}]],
+    ["And a medium americano.",[{"type":"add-menu","identity":"406:Hot","size":"Grande"}]],
+    ["Could you make the mocha a medium too?",[{"type":"update-menu","itemId":"menu-1","changes":{"size":"Grande"}}]]
+  ]},
+  {"id":"regulars-15","turns":[
+    ["Hi, one large iced black tea, no ice.",[{"type":"add-menu","identity":"457:Iced","size":"Venti","instructions":["no ice"]}]],
+    ["Would another tea be extra?",null]
+  ]},
+  {"id":"regulars-16","turns":[
+    ["I'll do a tall cold brew and a butter croissant.",[{"type":"add-menu","identity":"2121255:Iced","size":"Tall"},{"type":"add-menu","identity":"1033:Single"}]],
+    ["Actually, no croissant.",[{"type":"remove","itemId":"menu-2"}]],
+    ["That's everything.",[{"type":"confirm"}]]
+  ]}
+]

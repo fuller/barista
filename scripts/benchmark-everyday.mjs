@@ -42,7 +42,7 @@ const before=baseline<0?null:(await import(new URL('../'+process.argv[baseline+1
 const priorText=before && (await import(new URL('../'+process.argv[baseline+1]+'/src/application/transcript.mjs',import.meta.url))).correctTranscript;
 const old=summary(),current=summary();
 const development=['dev','regression','validation','blind','counter','pickup','rush','walkin','morning','afternoon','cafe','register','customers','takeout','field','window'];
-const recent=['orders','speech'];
+const recent=['orders','speech','regulars'];
 const developmentSeed=20261214;
 const sampleArg=process.argv.indexOf('--sample');
 const seed=sampleArg>=0?Number(process.argv[sampleArg+1]):null;

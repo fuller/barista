@@ -74,6 +74,11 @@ function edit(body,input,menu){
     }
   }
   const remove=/^(?:remove|drop|scratch|cancel|skip|delete|take off|forget) (.+)$/.exec(body);
+  const ordinalEdit=/^make (the (?:first|second|third|fourth|last) one) (?:with )?(.+)$/.exec(body);
+  if(ordinalEdit && isLocalModifier(ordinalEdit[2])){
+    if(order.menuItems.some(item=>item.quantity!==1))return;
+    body=ordinalEdit[2]+' on '+ordinalEdit[1];
+  }
   const update=/^(?:make|change|switch) ((?:the|my) .+?) (?:to |an? )(.+)$/.exec(body)
     ?? /^(?:make|change|switch) (it|that|this|both of those|both|(?:the|my) .+?) (?:to )?(?:an? )?(.+)$/.exec(body);
   const trailingSize=/^(?:make|change|switch) ((?:the|my) .+?) (?:to )?(?:an? )?(short|tall|grande|venti|trenta|small|medium|large)$/.exec(body);

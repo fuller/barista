@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {handleApi} from '../src/server/api.mjs';
 
@@ -14,6 +15,11 @@ function send(env,data=sample,headers={}){
     origin,'content-type':'application/json','cf-connecting-ip':'192.0.2.3',cookie:'name=private',...headers}}),env);
 }
 async function config(env){return (await handleApi(new Request(origin+'/api/config'),env)).json();}
+
+test('the production Worker has no speech collection binding',()=>{
+  const deployment=JSON.parse(readFileSync(new URL('../wrangler.jsonc',import.meta.url),'utf8'));
+  assert.ok(!deployment.kv_namespaces?.some(namespace=>namespace.binding==='SPEECH_SAMPLES'));
+});
 
 test('sharing requires a private write binding, and provides no client read path',async()=>{
   assert.equal(Boolean((await config({})).speechSharing),false);
