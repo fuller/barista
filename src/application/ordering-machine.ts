@@ -13,7 +13,7 @@ import {buildVoicePreview} from './voice-preview.mjs';
 import {createVoicePreparation} from './voice-preparation.machine.ts';
 import type {PreparedVoiceCandidate} from './voice-preparation.machine.ts';
 import {createStreamingInput,streamingSupported} from '../adapters/streaming-input.ts';
-import {createVoiceInput,createVoiceOutput,type VoiceCallbacks} from '../adapters/voice.ts';
+import {createVoiceInput,createVoiceOutput,type VoiceCallbacks,type VoiceErrorReason} from '../adapters/voice.ts';
 import {createLocalTurnTiming} from '../ui/local-turn-timing.ts';
 import type {LocalTurnTiming} from '../ui/local-turn-timing.ts';
 
@@ -38,7 +38,7 @@ export type OrderingEvent=
  |{type:'ORDER.SUBMIT';text:string}|{type:'VOICE.FINAL';text:string;microphone?:true}
  |{type:'CONVERSATION.START'}|{type:'CONVERSATION.END'}|{type:'REPLY.ENDED'}|{type:'REPLY.ERROR'}|{type:'VOICE.START'}|{type:'VOICE.FINISH'}|{type:'VOICE.INTERIM';text:string}
  |{type:'VOICE.CONFIGURE';streaming:boolean}
- |{type:'VOICE.ERROR';message:string;reason?:'silence'|'transport'}|{type:'VOICE.SPEECH_STARTED'}|{type:'VOICE.SPEECH_ENDED'}|{type:'VOICE.READY';supported:boolean}
+ |{type:'VOICE.ERROR';message:string;reason?:VoiceErrorReason}|{type:'VOICE.SPEECH_STARTED'}|{type:'VOICE.SPEECH_ENDED'}|{type:'VOICE.READY';supported:boolean}
  |{type:'PRICE.CHANGED';quote:CloseoutQuote|null}
  |{type:'PREPARATION.STARTED'}|{type:'PREPARATION.PREVIEW';response:TurnResponse|null;candidate?:Candidate}
  |{type:'ORDER.COMMIT';commands:Command[]}|{type:'ORDER.RESET';catalogVersion:string}
@@ -236,13 +236,22 @@ export const orderingMachine=setup({
  },
  states:{
   idle:{},clarifying:{},failed:{entry:({context})=>context.runtime.voice?.stop()},
+  switchingToBrowser:{
+   entry:['stopCapture',assign(({context})=>selectVoice(context,false))],
+   always:[
+    {guard:'voiceAllowed',target:'listening',actions:'resumeVoice'},
+    {target:'failed',actions:['clear',assign({error:'Voice limit reached. You can type your order.'})]},
+   ],
+  },
   listening:{type:'parallel',states:{
    capture:{initial:'active',states:{
     active:{tags:['listening'],initial:'capturing',on:{
      'VOICE.FINISH':{actions:({context})=>context.runtime.voice?.finish()},
      'VOICE.INTERIM':{actions:'interim'},
      'VOICE.FINAL':[{guard:'validSubmit',target:'#ordering.submitting',actions:['submit','sample']},{target:'#ordering.idle',actions:['rejectSubmit','clear']}],
-     'VOICE.ERROR':[{guard:({context,event})=>context.streaming&&event.reason==='transport',target:'#ordering.failed',actions:['clear',assign(({context})=>{
+     'VOICE.ERROR':[
+     {guard:({context,event})=>context.streaming&&event.reason==='rate-limit',target:'#ordering.switchingToBrowser'},
+     {guard:({context,event})=>context.streaming&&event.reason==='transport',target:'#ordering.failed',actions:['clear',assign(({context})=>{
       const fallback=selectVoice(context,false);
       return {...fallback,error:fallback.voiceSupported?'Inworld disconnected. Tap the mic to repeat using browser speech.':'Voice disconnected. Type your order instead.'};
      })]},{guard:({context,event})=>event.reason==='silence'&&canCloseout(context),target:'ended',actions:'stopCapture'},{target:'#ordering.failed',actions:['clear',assign(({event})=>({error:event.message}))]}],

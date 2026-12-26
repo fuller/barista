@@ -1,7 +1,8 @@
-import type { VoiceCallbacks, VoiceInput } from './voice.ts';
+import type { VoiceCallbacks, VoiceErrorReason, VoiceInput } from './voice.ts';
 
 const silence = 'I didn’t catch any speech. Try the microphone again, or type your order.';
 const transport = 'The voice connection stopped. Try again, or type your order.';
+const limited = 'Voice limit reached. You can type your order.';
 const maxQueuedBytes = 16000 * 2 * 5;
 
 export function streamingSupported(): boolean {
@@ -15,6 +16,7 @@ export function createStreamingInput(callbacks: VoiceCallbacks): VoiceInput & {p
   let stream: MediaStream | undefined, context: AudioContext | undefined;
   let source: MediaStreamAudioSourceNode | undefined, processor: AudioWorkletNode | undefined;
   let awaitingSpeechStart = false;
+  let rateLimited = false;
   let active = false, finishing = false, spoke = false, generation = 0;
   let frames: ArrayBuffer[] = [], bytes = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -46,7 +48,7 @@ export function createStreamingInput(callbacks: VoiceCallbacks): VoiceInput & {p
       old.close();
     }
   }
-  function fail(message: string, reason?: 'transport' | 'silence') {
+  function fail(message: string, reason?: VoiceErrorReason) {
     const notify = active;
     pause(); closeSocket();
     if (notify) {
@@ -79,6 +81,11 @@ export function createStreamingInput(callbacks: VoiceCallbacks): VoiceInput & {p
       if (socket !== current) return;
       let message;
       try { message = JSON.parse(event.data); } catch { fail(transport, 'transport'); return; }
+      if (message?.type === 'error' && message.reason === 'rate-limit') {
+        rateLimited = true;
+        fail(limited, finishing ? 'transport' : 'rate-limit');
+        return;
+      }
       if (!message || message.type === 'error') { fail(transport, 'transport'); return; }
       if (message.type === 'ready') {
         if (ready) return;
@@ -151,6 +158,7 @@ export function createStreamingInput(callbacks: VoiceCallbacks): VoiceInput & {p
       if (disposed || active) return;
       if (dirty) closeSocket();
       active = true; finishing = false; spoke = false;
+      if (rateLimited) { fail(limited, 'rate-limit'); return; }
       const turn = ++generation;
       try { if (!socket) connect(); }
       catch { fail(transport, 'transport'); return; }

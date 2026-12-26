@@ -1,6 +1,7 @@
 export interface VoiceInput { supported: boolean; start():void; pauseTurn?():void; finish():void; stop():void; dispose():void }
 export type VoiceTimingEvent = 'recognitionStart'|'audioStart'|'speechStart'|'speechEnd'|'interimTranscript'|'finalTranscript';
-export interface VoiceCallbacks { onTiming?(event:VoiceTimingEvent):void; onInterimTranscript?(text:string):void; onTranscript(text:string):void; onState(listening:boolean):void; onError(message:string,reason?:'silence'|'transport'):void }
+export type VoiceErrorReason='silence'|'transport'|'rate-limit';
+export interface VoiceCallbacks { onTiming?(event:VoiceTimingEvent):void; onInterimTranscript?(text:string):void; onTranscript(text:string):void; onState(listening:boolean):void; onError(message:string,reason?:VoiceErrorReason):void }
 interface RecognitionEvent { results: ArrayLike<{isFinal:boolean; [index:number]:{transcript:string}}> }
 interface Recognition { lang:string; continuous:boolean; interimResults:boolean; onaudiostart:(()=>void)|null; onspeechstart:(()=>void)|null; onspeechend:(()=>void)|null; onresult:((e:RecognitionEvent)=>void)|null; onend:(()=>void)|null; onerror:((e:{error:string})=>void)|null; start():void; stop():void; abort():void }
 const noSpeechMessage='I didn’t catch any speech. Try the microphone again, or type your order.';

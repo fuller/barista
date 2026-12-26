@@ -132,7 +132,8 @@ export default function App(){
  const lastUserIndex=messages.reduce((index,message,current)=>message.role==='user'?current:index,-1);
  const lastRequest=lastUserIndex>=0?messages[lastUserIndex].text:undefined;
  const lastAnswer=messages.slice(lastUserIndex+1).filter(message=>message.role==='assistant').at(-1)?.text;
- const voiceState=speaking?'Your barista is speaking…':busy?'Getting that ready…':listening?'Listening. What can I get you?':conversation?'Just a moment…':voiceSupported?workflow.streaming?'Inworld transcribes audio via OpenRouter. The decision service receives partial text and cart details.':`Your browser transcribes speech. ${config.provider&&config.provider!=='decider'?config.provider:'OpenRouter'} receives order text, including partial phrases, and cart details.`:'Voice isn’t available in this browser. You can type your order.';
+ const listeningStatus=config.voiceStreaming&&!workflow.streaming?'Listening with browser speech.':'Listening. What can I get you?';
+ const voiceState=speaking?'Your barista is speaking…':busy?'Getting that ready…':listening?listeningStatus:conversation?'Just a moment…':voiceSupported?workflow.streaming?'Inworld transcribes via OpenRouter. If its rate limit is reached, your browser may take over. The decision service receives partial text and cart details.':`Your browser transcribes speech. ${config.provider&&config.provider!=='decider'?config.provider:'OpenRouter'} receives order text, including partial phrases, and cart details.`:'Voice isn’t available in this browser. You can type your order.';
  return <div className="page"><main>
   {choosingStore?<StorePicker onConfirm={confirmStore} onCancel={()=>{if(store)confirmStore(store);else setChoosingStore(false);}} cancelLabel={store?'Keep current store':'Keep ordering'} initialError={storeError}/>:<>
    <section className="counter-conversation" aria-label="Order conversation">

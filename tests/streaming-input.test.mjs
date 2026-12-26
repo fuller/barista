@@ -56,6 +56,35 @@ test('transport failure releases capture, ignores late callbacks',async t=>{
   s.message('final','late');assert.equal(f.errors[0][1],'transport');
   assert.equal(f.track.stopped,true);assert.ok(!f.events.includes('late'));
 });
+test('provider quota before ready drops queued audio and reports once even on late close',async t=>{
+  const f=fixture(t);f.input.start();await tick();
+  const [socket]=f.sockets;
+  const late=socket.onmessage;
+  f.nodes[0].port.onmessage({data:new ArrayBuffer(1600)});
+  late({data:JSON.stringify({type:'error',reason:'rate-limit'})});
+  late({data:JSON.stringify({type:'ready'})});
+  assert.equal(f.track.stopped,true);
+  assert.equal(socket.closed,true);
+  assert.deepEqual(socket.sent,[]);
+  assert.deepEqual(f.errors.map(([,reason])=>reason),['rate-limit']);
+});
+test('quota while paused waits for the next listen and does not redial the provider',async t=>{
+  const f=fixture(t);f.input.start();await tick();
+  const [s]=f.sockets;s.message('ready');
+  f.nodes[0].port.onmessage({data:new ArrayBuffer(1600)});
+  s.message('final','one latte');
+  s.onmessage({data:JSON.stringify({type:'error',reason:'rate-limit'})});
+  assert.deepEqual(f.errors,[]);
+  f.input.start();await tick();
+  assert.equal(f.sockets.length,1);
+  assert.deepEqual(f.errors.map(([,reason])=>reason),['rate-limit']);
+});
+test('rate limit after explicitly finishing capture does not request a new microphone',async t=>{
+  const f=fixture(t);f.input.start();await tick();f.input.finish();
+  f.sockets[0].onmessage({data:JSON.stringify({type:'error',reason:'rate-limit'})});
+  assert.equal(f.errors.length,1);
+  assert.notEqual(f.errors[0][1],'rate-limit');
+});
 test('permission denial leaves fallback choice to caller',async t=>{
   const f=fixture(t,async()=>{throw new DOMException('denied','NotAllowedError');});
   f.input.start();await tick();assert.match(f.errors[0][0],/permission/i);assert.equal(f.errors[0][1],undefined);

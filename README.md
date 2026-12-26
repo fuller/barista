@@ -25,7 +25,7 @@ npm run dev
 
 Open http://127.0.0.1:4173. Restart after source or configuration changes. Keep credentials on the server; never commit `.env`.
 
-With `VOICE_STREAMING=true` and an OpenRouter key, tapping the mic sends audio through the app server to Inworld via OpenRouter. Turn off **Stream audio to Inworld via OpenRouter** under conversation settings to use browser recognition where available. Unsupported browsers use native speech when possible. If streaming disconnects, the next tap uses browser speech if available. Repeat the interrupted request. No audio is replayed to the fallback. You can always type.
+With `VOICE_STREAMING=true` and an OpenRouter key, tapping the mic sends audio through the app server to Inworld via OpenRouter. Turn off **Stream audio to Inworld via OpenRouter** under conversation settings to use browser recognition where available. If Inworld reaches its OpenRouter rate limit, supported browsers switch to their own speech service automatically. The cart stays intact. Repeat any words spoken before the switch that didn't reach the cart. Audio is never replayed. Other connection failures require another tap. Typing remains available.
 
 The browser handles exact menu names and common edits locally. Try “one latte,” “add an extra shot,” “halve the milk,” and “remove the foam.” The same cup updates with each turn. Debug mode shows the decision route, elapsed time, request count and reported model cost. Audio transcription and store pricing run separately.
 

@@ -7,6 +7,10 @@ function connectProvider(key,signal){
    headers:{Authorization:'Bearer '+key},handshakeTimeout:10000,maxPayload:65536,perMessageDeflate:false,signal
   });
   socket.once('error',reject);
+  socket.once('unexpected-response',(_request,response)=>{
+   reject(Object.assign(Error('Voice unavailable'),{status:response.statusCode}));
+   socket.terminate();
+  });
   socket.once('open',()=>resolve(socket));
  });
 }

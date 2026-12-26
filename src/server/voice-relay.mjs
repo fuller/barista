@@ -3,6 +3,10 @@ import {voicePrompts} from '../catalog/voice-prompts.mjs';
 export const voiceUrl='https://openrouter.ai/api/alpha/realtime?model=inworld/inworld-stt-1.5-realtime:free';
 const send=(socket,message)=>socket.send(JSON.stringify(message));
 function close(socket){try{socket?.close(1000);}catch{/* Already disconnected. */}}
+function isRateLimit(error){
+ const codes=[error?.status,error?.statusCode,error?.code,error?.type];
+ return codes.some(code=>code===429||code==='429'||code==='rate_limit_exceeded'||code==='rate_limited');
+}
 
 export async function bridgeVoice(client,connect){
  const abort=new AbortController();
@@ -10,11 +14,11 @@ export async function bridgeVoice(client,connect){
  const blankWindowMs=2000,restartGraceMs=200;
  let lastSpokenFinal=-Infinity,silentTail=false;
  const lifetime=setTimeout(()=>stop(true),5*60000);
- function stop(failed){
+ function stop(failed,limited=false){
   if(ended)return;
   ended=true;
   clearTimeout(lifetime);clearTimeout(idle);
-  if(failed){try{send(client,{type:'error'});}catch{/* Client disconnected. */}}
+  if(failed){try{send(client,limited?{type:'error',reason:'rate-limit'}:{type:'error'});}catch{/* Client disconnected. */}}
   abort.abort();close(upstream);close(client);
  }
  function resetIdle(ms){clearTimeout(idle);idle=setTimeout(()=>stop(true),ms);}
@@ -59,7 +63,7 @@ export async function bridgeVoice(client,connect){
    try{
     if(typeof data!=='string'||data.length>65536||client.bufferedAmount>65536)return stop(true);
     const message=JSON.parse(data);
-    if(message.error||message.result?.error)return stop(true);
+    if(message.error||message.result?.error)return stop(true,isRateLimit(message.error)||isRateLimit(message.result?.error));
     if(message.result?.speechStarted){
      if(!silentTail || Date.now()-lastSpokenFinal>=restartGraceMs)lastSpokenFinal=-Infinity;
      send(client,{type:'start'});
@@ -79,7 +83,7 @@ export async function bridgeVoice(client,connect){
   send(upstream,{audioProtocol:'JSON',transcribeConfig:{language:'en',audioEncoding:'LINEAR16',sampleRateHertz:16000,numberOfChannels:1,prompts:voicePrompts}});
   last=Date.now();flushUntil=last+1000;
   send(client,{type:'ready'});resetIdle(30000);
- }catch{stop(true);}
+ }catch(error){stop(true,isRateLimit(error));}
 }
 
 export function workerVoiceUpgrade(key){
@@ -89,7 +93,10 @@ export function workerVoiceUpgrade(key){
  void bridgeVoice(server,async signal=>{
   const response=await fetch(voiceUrl,{headers:{Upgrade:'websocket',Authorization:'Bearer '+key},redirect:'manual',signal});
   const socket=response.webSocket;
-  if(!socket){await response.body?.cancel();throw Error('Voice unavailable');}
+  if(!socket){
+   await response.body?.cancel();
+   throw Object.assign(Error('Voice unavailable'),{status:response.status});
+  }
   socket.accept();
   return socket;
  });

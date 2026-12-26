@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bridgeVoice} from '../src/server/voice-relay.mjs';
+import {bridgeVoice,workerVoiceUpgrade} from '../src/server/voice-relay.mjs';
 import {handleApi} from '../src/server/api.mjs';
 class Socket extends EventTarget {
  sent=[]; closed=false;
@@ -78,6 +78,46 @@ test('unavailable upstream yields generic failure and cleans client',async()=>{
  assert.deepEqual(client.sent,[{type:'error'}]);
  assert.ok(client.closed);
 });
+const limited={type:'error',reason:'rate-limit'};
+test('provider errors expose only structured rate limits and close both sockets',async()=>{
+ for(const [message,expected] of [
+  [{error:{code:429,message:'private'}},limited],
+  [{result:{error:{code:'429',message:'private'}}},limited],
+  [{error:{status:429}},limited],
+  [{error:{type:'rate_limit_exceeded',message:'private'}},limited],
+  [{result:{error:{code:'rate_limited'}}},limited],
+  [{error:{code:503,message:'private 429 rate limit'}},{type:'error'}],
+  [{result:{error:'private 429'}},{type:'error'}]
+ ]){
+  const client=new Socket(),provider=new Socket();
+  await bridgeVoice(client,async()=>provider);
+  provider.message(JSON.stringify(message));
+  provider.dispatchEvent(new Event('close'));
+  assert.deepEqual(client.sent,[{type:'ready'},expected]);
+  assert.ok(client.closed&&provider.closed);
+ }
+});
+test('Worker cancels rejected upgrades and exposes only HTTP 429',async t=>{
+ const previousPair=globalThis.WebSocketPair,previousResponse=globalThis.Response;
+ t.after(()=>{
+  if(previousPair===undefined)delete globalThis.WebSocketPair;
+  else globalThis.WebSocketPair=previousPair;
+  globalThis.Response=previousResponse;
+ });
+ let status,canceled;
+ t.mock.method(globalThis,'fetch',async()=>({status,body:{cancel(){canceled=true;}}}));
+ globalThis.Response=class {constructor(body,options){Object.assign(this,options);}};
+ for(status of [429,503]){
+  canceled=false;
+  const server=new Socket();
+  server.accept=()=>{};
+  globalThis.WebSocketPair=class {client={}; upstream=server;};
+  assert.equal(workerVoiceUpgrade('fixture').status,101);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(canceled&&server.closed);
+  assert.deepEqual(server.sent,[status===429?limited:{type:'error'}]);
+ }
+});
 test('upgrade requires same-origin and admission before connecting provider',async()=>{
  const env={VOICE_STREAMING:'true',OPENROUTER_API_KEY:'test',REQUIRE_TURN_RATE_LIMIT:'true',TURN_RATE_LIMITER:{limit:async({key})=>{assert.equal(key,'voice:1');return {success:false};}},voiceRuntime:{upgrade:()=>assert.fail()}};
  const call=(path,headers)=>handleApi(new Request('https://barista.test'+path,{headers}),env);
@@ -89,23 +129,51 @@ test('upgrade requires same-origin and admission before connecting provider',asy
  assert.equal((await (await call('/api/config')).json()).voiceStreaming,false);
 });
 
-test('Node upgrade accepts browser PCM and forwards provider finals',{timeout:5000},async t=>{
+async function nodeVoiceFixture(t,connect){
  const {createServer}=await import('node:http');
  const {once}=await import('node:events');
  const {default:WebSocket}=await import('ws');
  const {attachNodeVoice}=await import('../src/server/voice-node.mjs');
  const server=createServer();
- const provider=new Socket();
  const env={VOICE_STREAMING:'true',OPENROUTER_API_KEY:'fixture'};
- const closeVoice=attachNodeVoice(server,{fetch:handleApi},env,async key=>{
-  assert.equal(key,'fixture');return provider;
- });
+ const closeVoice=attachNodeVoice(server,{fetch:handleApi},env,connect);
  t.after(()=>{closeVoice();server.close();});
  server.listen(0,'127.0.0.1');
  await once(server,'listening');
  const address='127.0.0.1:'+server.address().port;
  const socket=new WebSocket('ws://'+address+'/api/voice',{origin:'http://'+address});
  t.after(()=>socket.terminate());
+ return socket;
+}
+test('Node rejects upstream HTTP failures and releases the handshake socket',{timeout:5000},async t=>{
+ const {createServer,request}=await import('node:http');
+ const {default:https}=await import('node:https');
+ const {once}=await import('node:events');
+ let status,closed;
+ const upstream=createServer((req,res)=>{
+  closed=once(req.socket,'close');
+  res.writeHead(status);
+  res.write('private 429');
+ });
+ upstream.listen(0,'127.0.0.1');
+ t.after(()=>{upstream.closeAllConnections();upstream.close();});
+ await once(upstream,'listening');
+ t.mock.method(https,'request',()=>request({host:'127.0.0.1',port:upstream.address().port}));
+ for(status of [429,503]){
+  const socket=await nodeVoiceFixture(t);
+  const messages=[];
+  socket.on('message',data=>messages.push(JSON.parse(data)));
+  await once(socket,'close');
+  await closed;
+  assert.deepEqual(messages,[status===429?limited:{type:'error'}]);
+ }
+});
+test('Node upgrade accepts browser PCM and forwards provider finals',{timeout:5000},async t=>{
+ const {once}=await import('node:events');
+ const provider=new Socket();
+ const socket=await nodeVoiceFixture(t,async key=>{
+  assert.equal(key,'fixture');return provider;
+ });
  const [ready]=await once(socket,'message');
  assert.deepEqual(JSON.parse(ready),{type:'ready'});
  const forwarded=new Promise(resolve=>{
