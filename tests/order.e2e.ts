@@ -49,16 +49,16 @@ test('edits, duplicates, undoes, and preserves the cart after a contradiction', 
   await expect(order.getByText('$5.75', { exact: true }).first()).toBeVisible();
 
   await submitTurn('Add another but hot');
-  await expect(order.getByText('2 drinks', { exact: true })).toBeVisible();
+  await expect(order.getByRole('region',{name:'Order ticket'}).getByText('2 drinks', { exact: true })).toBeVisible();
   await expect(order.getByText('$11.50', { exact: true }).first()).toBeVisible();
 
   await submitTurn('undo');
-  await expect(order.getByText('1 drink', { exact: true })).toBeVisible();
+  await expect(order.getByRole('region',{name:'Order ticket'}).getByText('1 drink', { exact: true })).toBeVisible();
   await expect(order.getByText('$5.75', { exact: true }).first()).toBeVisible();
 
   await submitTurn('a latte or mocha');
   await expect(screen.getByRole('region',{name:'Order conversation'}).getByText('Please request one drink or one clear change at a time.', { exact: true })).toBeVisible();
-  await expect(order.getByText('1 drink', { exact: true })).toBeVisible();
+  await expect(order.getByRole('region',{name:'Order ticket'}).getByText('1 drink', { exact: true })).toBeVisible();
   await expect(order.getByText('$5.75', { exact: true }).first()).toBeVisible();
 });
 

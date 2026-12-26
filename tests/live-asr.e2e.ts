@@ -12,5 +12,5 @@ for(const phrase of ['one cold brew and one americano','one American and one col
  await expect(order.getByRole('heading',{name:'Cold Brew',exact:true})).toBeVisible();
  await expect(order.getByText('Demo estimate',{exact:true})).toBeVisible();
  await expect(order.getByText('Tax not included',{exact:true})).toBeVisible();
- await expect(order.getByText('2 drinks',{exact:true})).toBeVisible();
+ await expect(order.getByRole('region',{name:'Order ticket'}).getByText('2 drinks',{exact:true})).toBeVisible();
 });

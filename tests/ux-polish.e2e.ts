@@ -15,7 +15,7 @@ test('empty search recovers the full menu and rapid adds remain available',async
  await add.click();await expect(add).toHaveText('✓ Added');await add.click();
  const cart=screen.getByRole('complementary',{name:'Your order'});
  await expect(cart.getByRole('heading',{name:'Caffè Latte',exact:true})).toHaveCount(2);
- await expect(cart.getByText('2 items',{exact:true})).toBeVisible();
+ await expect(cart.getByRole('region',{name:'Order ticket'}).getByText('2 items',{exact:true})).toBeVisible();
 });
 
 test('cart keeps rejected request drafts and exposes editing only when requested',async({app,screen})=>{

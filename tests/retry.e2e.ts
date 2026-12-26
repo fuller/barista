@@ -31,7 +31,7 @@ test('a generic live retry leaves the next complete order fresh and recoverable'
  await input.fill('a latte');
  await send.click();
  await expect(order.getByRole('heading',{name:'Caffè Latte'})).toBeVisible();
- await expect(order.getByText('1 drink',{exact:true})).toBeVisible();
+ await expect(order.getByRole('region',{name:'Order ticket'}).getByText('1 drink',{exact:true})).toBeVisible();
  await expect(order.getByText('Demo estimate',{exact:true})).toBeVisible();
  await expect(order.getByText('Tax not included',{exact:true})).toBeVisible();
  expect(turns.length).toBe(2);
